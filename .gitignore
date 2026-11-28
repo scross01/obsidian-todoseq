@@ -1,5 +1,5 @@
 # vscode
-.vscode 
+.vscode
 
 # Intellij
 *.iml
@@ -54,17 +54,16 @@ tests/integration/test-results/
 # Keep the committed baseline plugin-settings fixture (deterministic test start)
 !tests/integration/fixtures/baseline-plugin-data.json
 
-
-# AI agents and skills
-# exclude kilocode files
+# exclude local AI agents and skills
 CLAUDE.md
 .agents/
 .claude/
-.kilo/
-.poolside/
-.mimocode/
 .impeccable/
-
+.kilo/
+.mimocode/
+.minimax/
+.poolside/
 skills-lock.json
+
 wiki/
 test-results/
