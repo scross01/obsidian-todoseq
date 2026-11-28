@@ -1,5 +1,9 @@
 # Change Log
 
+## 0.24.0
+
+-
+
 ## 0.23.2
 
 - Fixed embedded task lists to render more consistently in Reading view, Live Preview, and inside third-party rendered blocks such as Virtual Content.
