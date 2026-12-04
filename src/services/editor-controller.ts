@@ -228,9 +228,15 @@ export class EditorController {
    * Prepare an editor line for a state change: drop slash-command text at the
    * cursor and any trailing slash token, then return the live line content.
    * Must run before parse so identity.rawText matches what verification reads.
+   * Cursor cleanup only applies when the cursor is on this line — after
+   * date-line resolution the target may be the parent task above the cursor.
    */
   private cleanLineForStateChange(editor: Editor, lineNumber: number): string {
-    const atCursor = this.cleanSlashCommandFromEditorLine(editor, lineNumber);
+    const cursor = editor.getCursor();
+    const atCursor =
+      cursor.line === lineNumber
+        ? this.cleanSlashCommandFromEditorLine(editor, lineNumber)
+        : null;
     const line = atCursor ?? editor.getLine(lineNumber);
     const stripped = this.stripTrailingSlashCommand(line);
     if (stripped !== line) {

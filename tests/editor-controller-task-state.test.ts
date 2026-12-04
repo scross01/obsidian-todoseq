@@ -250,6 +250,28 @@ describe('Editor Controller - Task State Methods', () => {
       ).toHaveBeenCalled();
     });
 
+    it('does not cursor-clean a mid-line slash when the cursor is on another line', async () => {
+      // Date-line resolution can point lineNumber at the parent task while the
+      // cursor stays on the SCHEDULED line below. A coincidental /-word at the
+      // cursor column on the task line must not be deleted.
+      mockEditor.getLine = (n: number) =>
+        n === 0 ? 'TODO keep /this mid-line' : 'SCHEDULED: <2026-01-01>';
+      mockEditor.getCursor = () => ({ line: 1, ch: 10 });
+
+      await editorController.handleUpdateTaskStateAtLine(
+        false,
+        0,
+        mockEditor as any,
+        mockView as any,
+      );
+
+      // No cursor-based rewrite of line 0 (only possible trailing strip is a no-op)
+      expect(mockEditor.replaceRange).not.toHaveBeenCalled();
+      expect(
+        mockPlugin.taskUpdateCoordinator.updateTaskByPath,
+      ).toHaveBeenCalled();
+    });
+
     it('removes a slash word under the cursor before update', async () => {
       mockEditor.getLine = () => 'TODO AAA /toggle';
       // Cursor inside /toggle
