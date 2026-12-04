@@ -1191,13 +1191,11 @@
 /* Task list */
 .todoseq-embedded-task-list {
   list-style: none;
-  padding: var(--size-2-3) var(--size-2-2);
-  margin: 0;
 }
 
-/* Embedded rows carry their own indentation; never inherit Obsidian's
-   list/task indentation, which differs between Reading view, Live Preview,
-   This keeps the list grid identical in every container. */
+/* Rows carry their own indentation; Obsidian and themes indent lists
+   differently per container, so the box model is re-asserted below at
+   context-qualified specificity to stay identical in every container. */
 ul.todoseq-embedded-task-list,
 .markdown-rendered ul.todoseq-embedded-task-list,
 .markdown-preview-view ul.todoseq-embedded-task-list,
@@ -1205,13 +1203,15 @@ ul.todoseq-embedded-task-list,
 .cm-content ul.todoseq-embedded-task-list,
 .virtual-footer-dynamic-content-element ul.todoseq-embedded-task-list {
   margin: 0;
-  padding-inline-start: var(--size-2-2);
+  padding: var(--size-2-3) var(--size-2-2);
 }
 
 li.todoseq-embedded-task-item,
 .markdown-rendered li.todoseq-embedded-task-item,
 .markdown-preview-view li.todoseq-embedded-task-item,
-.markdown-source-view li.todoseq-embedded-task-item {
+.markdown-source-view li.todoseq-embedded-task-item,
+.cm-content li.todoseq-embedded-task-item,
+.virtual-footer-dynamic-content-element li.todoseq-embedded-task-item {
   margin-inline-start: 0;
 }
 
