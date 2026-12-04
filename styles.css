@@ -1109,7 +1109,7 @@
 
 /* Main container */
 .todoseq-embedded-task-list-container {
-  padding: var(--size-4-1) var(--size-4-3);
+  padding: var(--size-4-2) var(--size-4-3);
   border-radius: var(--code-radius);
   background-color: var(--background-secondary);
   border: 1px solid var(--background-modifier-border);
@@ -1191,9 +1191,8 @@
 /* Task list */
 .todoseq-embedded-task-list {
   list-style: none;
-  padding: 0;
+  padding: var(--size-2-3) var(--size-2-2);
   margin: 0;
-  margin-inline-start: -2ch;
 }
 
 /* Individual task item */

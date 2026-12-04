@@ -411,6 +411,10 @@ An invalid sort or filter option shows an error explaining what is wrong and how
 ![TODOseq embedded task list errors](./assets/todoseq-embedded-list-error.png){.ts-img-dark}
 ![TODOseq embedded task list errors](./assets/todoseq-embedded-list-error-light.png){.ts-img-light}
 
+## Virtual Content
+
+Embedded task lists carry their own row indentation, so they render identically in Reading view, Live Preview, and inside [Virtual Content](https://github.com/Signynt/virtual-content) header or footer groups — with the same spacing between the list and any dashboard that follows it.
+
 ## See Also
 
 If you want aggregated counts instead of the tasks themselves — workload by
