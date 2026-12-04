@@ -1,5 +1,9 @@
 # Change Log
 
+## 0.23.2
+
+- Fixed embedded task lists to render more consistently in Reading view, Live Preview, and inside third-party rendered blocks such as Virtual Content.
+
 ## 0.23.1
 
 - Fixed **Toggle task state** appearing available on lines that are not tasks and silently doing nothing; use **Cycle task state** to add a task keyword to a plain list item. #94

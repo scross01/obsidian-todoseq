@@ -1195,6 +1195,26 @@
   margin: 0;
 }
 
+/* Embedded rows carry their own indentation; never inherit Obsidian's
+   list/task indentation, which differs between Reading view, Live Preview,
+   This keeps the list grid identical in every container. */
+ul.todoseq-embedded-task-list,
+.markdown-rendered ul.todoseq-embedded-task-list,
+.markdown-preview-view ul.todoseq-embedded-task-list,
+.markdown-source-view ul.todoseq-embedded-task-list,
+.cm-content ul.todoseq-embedded-task-list,
+.virtual-footer-dynamic-content-element ul.todoseq-embedded-task-list {
+  margin: 0;
+  padding-inline-start: var(--size-2-2);
+}
+
+li.todoseq-embedded-task-item,
+.markdown-rendered li.todoseq-embedded-task-item,
+.markdown-preview-view li.todoseq-embedded-task-item,
+.markdown-source-view li.todoseq-embedded-task-item {
+  margin-inline-start: 0;
+}
+
 /* Individual task item */
 .todoseq-embedded-task-item {
   display: flex;
