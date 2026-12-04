@@ -785,7 +785,7 @@ Use the Obsidian Hotkeys setting to add or remove hotkeys for command palette ac
 - Set priority high/medium/low
 - Copy/move/migrate task to today
 
-All editor commands only appear in the command palette when your cursor is on a valid task line.
+Most editor commands only appear in the command palette when your cursor is on a valid task line. **Cycle task state** is the exception: it is available on any line that can contain a task, including list items with no task keyword yet.
 
 ## Experimental Features
 

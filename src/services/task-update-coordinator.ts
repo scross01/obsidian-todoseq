@@ -433,7 +433,16 @@ export class TaskUpdateCoordinator {
   ): Promise<QueuedSourceResolution> {
     const recovered = this.recoveredFileTasks.get(context.filePath);
     if (recovered) {
-      return this.selectVerifiedTask(recovered, identity);
+      const match = this.selectVerifiedTask(recovered, identity);
+      if (match) return match;
+      // Recovery only reparses tasks. A keywordless line that is still the
+      // request's raw source may still be verified against the note itself.
+      if (this.isKeywordlessIdentity(identity)) {
+        return this.resolveKeywordlessIdentity(identity);
+      }
+      // Recovery is persisted truth. If it cannot identify the request, a
+      // position alone must not substitute whatever now occupies the line.
+      return null;
     }
 
     if (context.source !== 'editor') {
@@ -446,7 +455,66 @@ export class TaskUpdateCoordinator {
 
     const live = await this.liveFileTasks(identity.path);
     if (!live) return context.source === 'editor' ? identity : undefined;
-    return this.selectVerifiedTask(live, identity);
+    const match = this.selectVerifiedTask(live, identity);
+    if (match) return match;
+    // Keywordless lines never parse as tasks, so a cycle that introduces the
+    // first keyword must verify its synthetic identity against the raw line.
+    if (this.isKeywordlessIdentity(identity)) {
+      return this.resolveKeywordlessIdentity(identity);
+    }
+    return null;
+  }
+
+  /** Synthetic first-keyword targets: no stable id/anchor and no keyword yet. */
+  private isKeywordlessIdentity(identity: Task): boolean {
+    return identity.state === '' && !hasStableTaskIdentity(identity);
+  }
+
+  /**
+   * Verify a keywordless request by matching its raw source line. Returns the
+   * identity (rebased if the line moved uniquely) or null when the note no
+   * longer contains that exact line.
+   */
+  private async resolveKeywordlessIdentity(
+    identity: Task,
+  ): Promise<Task | null> {
+    const file = this.plugin.app.vault.getAbstractFileByPath?.(identity.path);
+    if (!(file instanceof TFile)) return null;
+
+    let content: string;
+    const markdownView =
+      this.plugin.app.workspace.getActiveViewOfType?.(MarkdownView);
+    if (markdownView?.file?.path === identity.path && markdownView.editor) {
+      content = markdownView.editor.getValue();
+    } else {
+      try {
+        content = await this.plugin.app.vault.read(file);
+      } catch (error) {
+        console.debug(
+          '[TaskUpdateCoordinator] Could not verify keywordless line:',
+          error,
+        );
+        return null;
+      }
+    }
+
+    const lines = content.split('\n');
+    if (
+      identity.line >= 0 &&
+      identity.line < lines.length &&
+      lines[identity.line] === identity.rawText
+    ) {
+      return identity;
+    }
+
+    const matches: number[] = [];
+    for (let i = 0; i < lines.length; i++) {
+      if (lines[i] === identity.rawText) matches.push(i);
+    }
+    if (matches.length === 1) {
+      return { ...identity, line: matches[0] };
+    }
+    return null;
   }
 
   /**

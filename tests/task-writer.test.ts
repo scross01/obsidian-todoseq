@@ -169,6 +169,74 @@ describe('TaskWriter.generateTaskLine', () => {
       expect(result.newLine).toBe('');
       expect(result.completed).toBe(false);
     });
+
+    test('should add TODO onto a keywordless bullet line', () => {
+      const task = createBaseTask({
+        rawText: '- plain item',
+        listMarker: '- ',
+        text: 'plain item',
+        state: '',
+        completed: false,
+      });
+      const result = TaskWriter.generateTaskLine(
+        task,
+        'TODO',
+        true,
+        createTestKeywordManager(),
+      );
+      expect(result.newLine).toBe('- TODO plain item');
+      expect(result.completed).toBe(false);
+    });
+
+    test('should add TODO onto a keywordless checkbox line', () => {
+      const task = createCheckboxTask({
+        rawText: '- [ ] plain item',
+        listMarker: '- [ ] ',
+        text: 'plain item',
+        state: '',
+        completed: false,
+      });
+      const result = TaskWriter.generateTaskLine(
+        task,
+        'TODO',
+        true,
+        createTestKeywordManager(),
+      );
+      expect(result.newLine).toBe('- [ ] TODO plain item');
+      expect(result.completed).toBe(false);
+    });
+
+    test('should complete the no-keyword → TODO → … → no-keyword cycle shape', () => {
+      const keywordManager = createTestKeywordManager();
+      const keywordless = createCheckboxTask({
+        rawText: '- [ ] cycle me',
+        listMarker: '- [ ] ',
+        text: 'cycle me',
+        state: '',
+        completed: false,
+      });
+
+      const withTodo = TaskWriter.generateTaskLine(
+        keywordless,
+        'TODO',
+        true,
+        keywordManager,
+      );
+      expect(withTodo.newLine).toBe('- [ ] TODO cycle me');
+
+      const cleared = TaskWriter.generateTaskLine(
+        {
+          ...keywordless,
+          state: 'DONE',
+          completed: true,
+          rawText: '- [x] DONE cycle me',
+        },
+        '',
+        true,
+        keywordManager,
+      );
+      expect(cleared.newLine).toBe('- [ ] cycle me');
+    });
   });
 
   describe('Priority handling', () => {

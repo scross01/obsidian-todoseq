@@ -257,7 +257,36 @@ describe('Editor Controller - Task State Methods', () => {
 
       expect(
         mockPlugin.taskUpdateCoordinator.updateTaskState,
-      ).toHaveBeenCalled();
+      ).toHaveBeenCalledWith(
+        expect.objectContaining({
+          state: '',
+          text: 'This is a normal line',
+          listMarker: '- ',
+          rawText: '- This is a normal line',
+        }),
+        'TODO',
+        'editor',
+      );
+    });
+
+    it('surfaces a failed keywordless cycle write as a Notice', async () => {
+      mockEditor.getLine = () => '- This is a normal line';
+      mockPlugin.taskUpdateCoordinator.updateTaskState.mockResolvedValueOnce({
+        status: 'failed',
+        reason: 'Could not verify the task row before writing.',
+      });
+
+      await editorController.handleUpdateTaskCycleStateAtLine(
+        false,
+        0,
+        mockEditor as any,
+        mockView as any,
+      );
+      await new Promise((resolve) => setTimeout(resolve, 0));
+
+      expect(Notice).toHaveBeenCalledWith(
+        'Could not verify the task row before writing.',
+      );
     });
 
     it('should set specific state when newState parameter is provided', async () => {
@@ -302,7 +331,44 @@ describe('Editor Controller - Task State Methods', () => {
       expect(result).toBe(true);
     });
 
-    it('handleToggleTaskStateAtCursor should return true', () => {
+    it('handleCycleTaskStateAtCursor stays available on non-task lines', () => {
+      mockEditor.getLine = () => '- This is a normal line';
+
+      const checking = editorController.handleCycleTaskStateAtCursor(
+        true,
+        mockEditor as any,
+        mockView as any,
+      );
+      const executing = editorController.handleCycleTaskStateAtCursor(
+        false,
+        mockEditor as any,
+        mockView as any,
+      );
+
+      expect(checking).toBe(true);
+      expect(executing).toBe(true);
+      expect(
+        mockPlugin.taskUpdateCoordinator.updateTaskState,
+      ).toHaveBeenCalledWith(
+        expect.objectContaining({ state: '', text: 'This is a normal line' }),
+        'TODO',
+        'editor',
+      );
+    });
+
+    it('handleCycleTaskStateAtCursor returns false when vault scanner is missing', () => {
+      mockPlugin.getVaultScanner = () => null;
+
+      const result = editorController.handleCycleTaskStateAtCursor(
+        true,
+        mockEditor as any,
+        mockView as any,
+      );
+
+      expect(result).toBe(false);
+    });
+
+    it('handleToggleTaskStateAtCursor should return true on a task line', () => {
       const result = editorController.handleToggleTaskStateAtCursor(
         false,
         mockEditor as any,
@@ -310,6 +376,45 @@ describe('Editor Controller - Task State Methods', () => {
       );
 
       expect(result).toBe(true);
+      expect(
+        mockPlugin.taskUpdateCoordinator.updateTaskByPath,
+      ).toHaveBeenCalled();
+    });
+
+    it('handleToggleTaskStateAtCursor returns false on non-task lines', () => {
+      mockEditor.getLine = () => '- This is a normal line';
+
+      const checking = editorController.handleToggleTaskStateAtCursor(
+        true,
+        mockEditor as any,
+        mockView as any,
+      );
+      const executing = editorController.handleToggleTaskStateAtCursor(
+        false,
+        mockEditor as any,
+        mockView as any,
+      );
+
+      expect(checking).toBe(false);
+      expect(executing).toBe(false);
+      expect(
+        mockPlugin.taskUpdateCoordinator.updateTaskByPath,
+      ).not.toHaveBeenCalled();
+      expect(
+        mockPlugin.taskUpdateCoordinator.updateTaskState,
+      ).not.toHaveBeenCalled();
+    });
+
+    it('handleToggleTaskStateAtCursor returns false when vault scanner is missing', () => {
+      mockPlugin.getVaultScanner = () => null;
+
+      const result = editorController.handleToggleTaskStateAtCursor(
+        true,
+        mockEditor as any,
+        mockView as any,
+      );
+
+      expect(result).toBe(false);
     });
 
     it('handleAddScheduledDateAtCursor should delegate to handleAddDateAtLine', () => {

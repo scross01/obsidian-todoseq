@@ -1277,10 +1277,25 @@ describe('Editor Controller - Operations (copy, move, migrate, context menu)', (
 
       expect(spy).toHaveBeenCalledWith(false, 0, mockEditor, mockView);
     });
+
+    it('propagates availability from handleUpdateTaskCycleStateAtLine', () => {
+      const spy = jest
+        .spyOn(editorController, 'handleUpdateTaskCycleStateAtLine' as any)
+        .mockReturnValue(false);
+
+      const result = editorController.handleCycleTaskStateAtCursor(
+        true,
+        mockEditor as any,
+        mockView as any,
+      );
+
+      expect(result).toBe(false);
+      expect(spy).toHaveBeenCalledWith(true, 0, mockEditor, mockView);
+    });
   });
 
   describe('handleToggleTaskStateAtCursor', () => {
-    it('should return true', () => {
+    it('should return true on a task line', () => {
       const result = editorController.handleToggleTaskStateAtCursor(
         false,
         mockEditor as any,
@@ -1302,6 +1317,28 @@ describe('Editor Controller - Operations (copy, move, migrate, context menu)', (
         mockView as any,
       );
 
+      expect(spy).toHaveBeenCalledWith(false, 0, mockEditor, mockView);
+    });
+
+    it('propagates false from handleUpdateTaskStateAtLine on non-task lines', () => {
+      const spy = jest
+        .spyOn(editorController, 'handleUpdateTaskStateAtLine' as any)
+        .mockReturnValue(false);
+
+      const checking = editorController.handleToggleTaskStateAtCursor(
+        true,
+        mockEditor as any,
+        mockView as any,
+      );
+      const executing = editorController.handleToggleTaskStateAtCursor(
+        false,
+        mockEditor as any,
+        mockView as any,
+      );
+
+      expect(checking).toBe(false);
+      expect(executing).toBe(false);
+      expect(spy).toHaveBeenCalledWith(true, 0, mockEditor, mockView);
       expect(spy).toHaveBeenCalledWith(false, 0, mockEditor, mockView);
     });
   });

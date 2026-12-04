@@ -415,7 +415,7 @@ export class EditorController {
    * @param checking - Whether this is just a check to see if the command is available
    * @param editor - The editor instance
    * @param view - The markdown view
-   * @returns boolean indicating if the command is available (always returns true)
+   * @returns boolean indicating if the command is available (true on any line that can hold a task)
    */
   handleCycleTaskStateAtCursor(
     checking: boolean,
@@ -425,9 +425,14 @@ export class EditorController {
     // Get the current line from the editor
     const cursor = editor.getCursor();
 
-    // Use the extracted method to handle the line-based logic
-    this.handleUpdateTaskCycleStateAtLine(checking, cursor.line, editor, view);
-    return true;
+    // Cycle is available on any line (including keywordless list items); the
+    // line handler returns false only when the vault scanner is unavailable.
+    return this.handleUpdateTaskCycleStateAtLine(
+      checking,
+      cursor.line,
+      editor,
+      view,
+    );
   }
 
   /**
@@ -571,7 +576,11 @@ export class EditorController {
       if (task) {
         taskUpdateCoordinator
           .updateTaskState(task, targetState, 'editor')
+          .then((outcome) =>
+            this.reportTableUpdateFailure(outcome, 'Failed to update task'),
+          )
           .catch((error) => {
+            new Notice('Failed to update task');
             console.error(
               `[TODOseq] Failed to update task cycle state at line ${lineNumber}:`,
               error,
@@ -612,7 +621,11 @@ export class EditorController {
 
         taskUpdateCoordinator
           .updateTaskState(basicTask, targetState, 'editor')
+          .then((outcome) =>
+            this.reportTableUpdateFailure(outcome, 'Failed to update task'),
+          )
           .catch((error) => {
+            new Notice('Failed to update task');
             console.error(
               `[TODOseq] Failed to update task cycle state at line ${lineNumber}:`,
               error,
@@ -634,7 +647,7 @@ export class EditorController {
    * @param checking - Whether this is just a check to see if the command is available
    * @param editor - The editor instance
    * @param view - The markdown view
-   * @returns boolean indicating if the command is available (always returns true)
+   * @returns boolean indicating if the command is available (false on non-task lines)
    */
   handleToggleTaskStateAtCursor(
     checking: boolean,
@@ -644,9 +657,14 @@ export class EditorController {
     // Get the current line from the editor
     const cursor = editor.getCursor();
 
-    // Use the extracted method to handle the line-based logic
-    this.handleUpdateTaskStateAtLine(checking, cursor.line, editor, view);
-    return true;
+    // Propagate availability: Toggle only applies to lines that already parse
+    // as a task. Non-task lines need Cycle task state instead.
+    return this.handleUpdateTaskStateAtLine(
+      checking,
+      cursor.line,
+      editor,
+      view,
+    );
   }
 
   /**
