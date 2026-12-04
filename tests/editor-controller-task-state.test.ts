@@ -205,6 +205,107 @@ describe('Editor Controller - Task State Methods', () => {
         mockPlugin.taskUpdateCoordinator.updateTaskByPath,
       ).toHaveBeenCalled();
     });
+
+    it('strips a trailing /toggle token before parsing for update', async () => {
+      mockEditor.getLine = () => 'TODO AAA /toggle';
+      mockEditor.getCursor = () => ({ line: 0, ch: 0 });
+
+      await editorController.handleUpdateTaskStateAtLine(
+        false,
+        0,
+        mockEditor as any,
+        mockView as any,
+      );
+
+      expect(
+        mockPlugin.taskUpdateCoordinator.updateTaskByPath,
+      ).toHaveBeenCalledWith('test.md', 0, 'DOING', 'editor', undefined);
+      // replaceRange was asked to rewrite the line without the slash token
+      expect(mockEditor.replaceRange).toHaveBeenCalledWith(
+        'TODO AAA',
+        { line: 0, ch: 0 },
+        { line: 0, ch: 16 },
+      );
+    });
+
+    it('strips a partial /tog token even when the cursor is not on it', async () => {
+      mockEditor.getLine = () => 'TODO AAA /tog';
+      // Cursor stays at start of line — trailing strip still applies
+      mockEditor.getCursor = () => ({ line: 0, ch: 0 });
+
+      await editorController.handleUpdateTaskStateAtLine(
+        false,
+        0,
+        mockEditor as any,
+        mockView as any,
+      );
+
+      expect(mockEditor.replaceRange).toHaveBeenCalledWith(
+        'TODO AAA',
+        { line: 0, ch: 0 },
+        { line: 0, ch: 13 },
+      );
+      expect(
+        mockPlugin.taskUpdateCoordinator.updateTaskByPath,
+      ).toHaveBeenCalled();
+    });
+
+    it('removes a slash word under the cursor before update', async () => {
+      mockEditor.getLine = () => 'TODO AAA /toggle';
+      // Cursor inside /toggle
+      mockEditor.getCursor = () => ({ line: 0, ch: 12 });
+
+      await editorController.handleUpdateTaskStateAtLine(
+        false,
+        0,
+        mockEditor as any,
+        mockView as any,
+      );
+
+      expect(mockEditor.replaceRange).toHaveBeenCalledWith(
+        'TODO AAA',
+        { line: 0, ch: 0 },
+        { line: 0, ch: 16 },
+      );
+      expect(
+        mockPlugin.taskUpdateCoordinator.updateTaskByPath,
+      ).toHaveBeenCalled();
+    });
+
+    it('surfaces a failed toggle write as a Notice', async () => {
+      mockPlugin.taskUpdateCoordinator.updateTaskByPath.mockResolvedValueOnce({
+        status: 'failed',
+        reason: 'Could not verify the task row before writing.',
+      });
+
+      await editorController.handleUpdateTaskStateAtLine(
+        false,
+        0,
+        mockEditor as any,
+        mockView as any,
+      );
+      await new Promise((resolve) => setTimeout(resolve, 0));
+
+      expect(Notice).toHaveBeenCalledWith(
+        'Could not verify the task row before writing.',
+      );
+    });
+
+    it('surfaces a not-found toggle write as a Notice', async () => {
+      mockPlugin.taskUpdateCoordinator.updateTaskByPath.mockResolvedValueOnce({
+        status: 'not-found',
+      });
+
+      await editorController.handleUpdateTaskStateAtLine(
+        false,
+        0,
+        mockEditor as any,
+        mockView as any,
+      );
+      await new Promise((resolve) => setTimeout(resolve, 0));
+
+      expect(Notice).toHaveBeenCalledWith('Failed to update task');
+    });
   });
 
   describe('handleUpdateTaskCycleStateAtLine', () => {
@@ -265,6 +366,64 @@ describe('Editor Controller - Task State Methods', () => {
           rawText: '- This is a normal line',
         }),
         'TODO',
+        'editor',
+      );
+    });
+
+    it('strips a trailing /cycle token before cycling a non-task line', async () => {
+      mockEditor.getLine = () => '- plain item /cycle';
+      mockEditor.getCursor = () => ({ line: 0, ch: 0 });
+
+      await editorController.handleUpdateTaskCycleStateAtLine(
+        false,
+        0,
+        mockEditor as any,
+        mockView as any,
+      );
+
+      expect(mockEditor.replaceRange).toHaveBeenCalledWith(
+        '- plain item',
+        { line: 0, ch: 0 },
+        { line: 0, ch: 19 },
+      );
+      expect(
+        mockPlugin.taskUpdateCoordinator.updateTaskState,
+      ).toHaveBeenCalledWith(
+        expect.objectContaining({
+          state: '',
+          rawText: '- plain item',
+          text: 'plain item',
+        }),
+        'TODO',
+        'editor',
+      );
+    });
+
+    it('strips a partial /cycl token before cycling an existing task', async () => {
+      mockEditor.getLine = () => 'TODO Test task /cycl';
+      mockEditor.getCursor = () => ({ line: 0, ch: 0 });
+
+      await editorController.handleUpdateTaskCycleStateAtLine(
+        false,
+        0,
+        mockEditor as any,
+        mockView as any,
+      );
+
+      expect(mockEditor.replaceRange).toHaveBeenCalledWith(
+        'TODO Test task',
+        { line: 0, ch: 0 },
+        { line: 0, ch: 20 },
+      );
+      expect(
+        mockPlugin.taskUpdateCoordinator.updateTaskState,
+      ).toHaveBeenCalledWith(
+        expect.objectContaining({
+          state: 'TODO',
+          rawText: 'TODO Test task',
+          text: 'Test task',
+        }),
+        'DOING',
         'editor',
       );
     });

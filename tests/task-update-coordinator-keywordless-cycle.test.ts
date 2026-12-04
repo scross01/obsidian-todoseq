@@ -64,12 +64,20 @@ function createHarness(initialContent: string) {
   const file = new TFile();
   file.path = 'notes/cycle.md';
   let content = initialContent;
+  // Populated on the first failed write so the next attempt exercises the
+  // recovery branch (recoveredFileTasks) rather than the live-parse path.
+  let recoveredAfterFailure: Task[] | null = null;
   const vaultScanner = {
     addSkipIncrementalChange: jest.fn(),
     completeFileWrite: jest.fn(),
     processIncrementalChange: jest.fn(),
     getParser: () => parser,
     getParserForPath: () => parser,
+    reconcileFileAfterFailedWrite: jest.fn(async () => {
+      const result = recoveredAfterFailure ?? [];
+      recoveredAfterFailure = null;
+      return result;
+    }),
   };
   const app = {
     vault: {
@@ -105,6 +113,10 @@ function createHarness(initialContent: string) {
     getContent: () => content,
     setContent: (next: string) => {
       content = next;
+    },
+    /** Arrange the recovery map that a failed write will publish. */
+    setRecoveredAfterFailure: (tasks: Task[] | null) => {
+      recoveredAfterFailure = tasks;
     },
   };
 }
@@ -185,5 +197,92 @@ describe('TaskUpdateCoordinator cycle onto keywordless lines', () => {
 
     expect(outcome).toMatchObject({ status: 'failed' });
     expect(harness.taskEditor.updateTaskState).not.toHaveBeenCalled();
+  });
+
+  it('retries a restored keywordless line through the recovery branch', async () => {
+    // First attempt carries a stale rawText → verification fails and recovery
+    // publishes an empty task list (keywordless lines are not tasks). The
+    // retry must then verify against the raw note, not position-substitute.
+    const harness = createHarness('- plain item\n');
+    harness.setRecoveredAfterFailure([]);
+
+    const stale = createKeywordlessTask(0, '- stale text', 'notes/cycle.md');
+    const first = await harness.coordinator.updateTaskState(
+      stale,
+      'TODO',
+      'editor',
+    );
+    expect(first).toMatchObject({ status: 'failed' });
+    expect(harness.taskEditor.updateTaskState).not.toHaveBeenCalled();
+    expect(
+      harness.vaultScanner.reconcileFileAfterFailedWrite,
+    ).toHaveBeenCalled();
+
+    // Recovery map is now populated; the restored identity must still apply.
+    const restored = createKeywordlessTask(0, '- plain item', 'notes/cycle.md');
+    const second = await harness.coordinator.updateTaskState(
+      restored,
+      'TODO',
+      'editor',
+    );
+
+    expect(second).toEqual({ status: 'applied' });
+    expect(harness.taskEditor.updateTaskState).toHaveBeenCalledWith(
+      expect.objectContaining({ rawText: '- plain item', state: '' }),
+      'TODO',
+    );
+  });
+
+  it('refuses a stale keywordless line when its raw text appears twice', async () => {
+    const harness = createHarness('- plain item\nmiddle\n- plain item\n');
+    // Position no longer holds the raw text; the rebase scan finds two
+    // candidates and must not pick one.
+    const task = createKeywordlessTask(1, '- plain item', 'notes/cycle.md');
+
+    const outcome = await harness.coordinator.updateTaskState(
+      task,
+      'TODO',
+      'editor',
+    );
+
+    expect(outcome).toMatchObject({ status: 'failed' });
+    expect(harness.taskEditor.updateTaskState).not.toHaveBeenCalled();
+  });
+
+  it('does not rebase a deleted keywordless line onto a fenced code copy', async () => {
+    const harness = createHarness(
+      ['intro', '```', '- plain item', '```', 'outro'].join('\n'),
+    );
+    // Original prose line is gone; only a fenced duplicate remains.
+    const task = createKeywordlessTask(0, '- plain item', 'notes/cycle.md');
+
+    const outcome = await harness.coordinator.updateTaskState(
+      task,
+      'TODO',
+      'editor',
+    );
+
+    expect(outcome).toMatchObject({ status: 'failed' });
+    expect(harness.taskEditor.updateTaskState).not.toHaveBeenCalled();
+  });
+
+  it('rebases a moved keywordless line when the unique match is outside fences', async () => {
+    const harness = createHarness(
+      ['intro', '```', '- fenced copy', '```', '- plain item'].join('\n'),
+    );
+    // Stale line 0; unique real match is line 4 (outside the fence).
+    const task = createKeywordlessTask(0, '- plain item', 'notes/cycle.md');
+
+    const outcome = await harness.coordinator.updateTaskState(
+      task,
+      'TODO',
+      'editor',
+    );
+
+    expect(outcome).toEqual({ status: 'applied' });
+    expect(harness.taskEditor.updateTaskState).toHaveBeenCalledWith(
+      expect.objectContaining({ line: 4, rawText: '- plain item' }),
+      'TODO',
+    );
   });
 });

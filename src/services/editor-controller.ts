@@ -215,6 +215,36 @@ export class EditorController {
   }
 
   /**
+   * Strip a trailing slash-command token (complete or partial, e.g. `/toggle`,
+   * `/cycl`) that invoking Obsidian's slash menu can leave on the line. Only a
+   * trailing `/<word>` is removed so ordinary prose with mid-line slashes is
+   * untouched. Returns the line unchanged when there is no such token.
+   */
+  private stripTrailingSlashCommand(line: string): string {
+    return line.replace(/\s+\/[A-Za-z][A-Za-z0-9-]*$/, '');
+  }
+
+  /**
+   * Prepare an editor line for a state change: drop slash-command text at the
+   * cursor and any trailing slash token, then return the live line content.
+   * Must run before parse so identity.rawText matches what verification reads.
+   */
+  private cleanLineForStateChange(editor: Editor, lineNumber: number): string {
+    const atCursor = this.cleanSlashCommandFromEditorLine(editor, lineNumber);
+    const line = atCursor ?? editor.getLine(lineNumber);
+    const stripped = this.stripTrailingSlashCommand(line);
+    if (stripped !== line) {
+      editor.replaceRange(
+        stripped,
+        { line: lineNumber, ch: 0 },
+        { line: lineNumber, ch: line.length },
+      );
+      return stripped;
+    }
+    return line;
+  }
+
+  /**
    * Handle the toggle or update of task state at a specific line
    * @param checking - Whether this is just a check to see if the command is available
    * @param line - The line number to toggle
@@ -356,10 +386,13 @@ export class EditorController {
       return true;
     }
 
+    // Drop slash-command text before parse so identity.rawText matches the
+    // note verification will read (Obsidian's slash menu can leave /toggle etc.)
+    const cleanLine = this.cleanLineForStateChange(editor, lineNumber);
     const filePath = view.file?.path || '';
 
-    // Parse the task from the line for the file operation
-    const task = this.parseTaskFromLine(line, lineNumber, filePath);
+    // Parse the task from the cleaned line for the file operation
+    const task = this.parseTaskFromLine(cleanLine, lineNumber, filePath);
 
     if (task) {
       // Determine the target state
@@ -385,6 +418,9 @@ export class EditorController {
             targetState,
             'editor',
             task.tableCell?.cellIndex,
+          )
+          .then((outcome) =>
+            this.reportTableUpdateFailure(outcome, 'Failed to update task'),
           )
           .catch((error) => {
             new Notice('Failed to update task');
@@ -442,7 +478,7 @@ export class EditorController {
    * @param editor - The editor instance
    * @param view - The markdown view
    * @param newState - Optional specific state to set
-   * @returns boolean indicating if the command is available (checking returns true without verifying vault scanner)
+   * @returns boolean indicating if the command is available (false when the vault scanner is missing; otherwise true while checking, or after dispatching an update)
    */
   handleUpdateTaskCycleStateAtLine(
     checking: boolean,
@@ -466,7 +502,7 @@ export class EditorController {
     lineNumber = this.resolveTaskLineFromCursor(editor, lineNumber);
 
     // Get the line from the editor
-    const line = editor.getLine(lineNumber);
+    let line = editor.getLine(lineNumber);
 
     // Table cell task detection
     if (
@@ -548,7 +584,11 @@ export class EditorController {
       return true;
     }
 
-    // Parse the task from the line (this will return null for lines without task keywords)
+    // Drop slash-command text before parse so identity.rawText matches the
+    // note verification will read (Obsidian's slash menu can leave /cycle etc.)
+    line = this.cleanLineForStateChange(editor, lineNumber);
+
+    // Parse the task from the cleaned line (null for lines without task keywords)
     const task = this.parseTaskFromLine(
       line,
       lineNumber,

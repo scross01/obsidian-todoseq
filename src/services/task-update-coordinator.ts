@@ -216,6 +216,34 @@ interface PendingFileQueue {
  */
 type QueuedSourceResolution = Task | null | undefined;
 
+/**
+ * Per-line fence map: true when the line is a fence delimiter or sits between
+ * a matching pair of ``` / ~~~ fences. Used so keywordless rebase never lands
+ * inside a code block.
+ */
+function linesInsideFencedCode(lines: readonly string[]): boolean[] {
+  const inside = new Array<boolean>(lines.length);
+  let open = false;
+  let marker = '';
+  for (let i = 0; i < lines.length; i++) {
+    const match = lines[i].match(/^\s*(`{3,}|~{3,})/);
+    if (match) {
+      const fence = match[1];
+      inside[i] = true;
+      if (!open) {
+        open = true;
+        marker = fence[0];
+      } else if (fence[0] === marker) {
+        open = false;
+        marker = '';
+      }
+      continue;
+    }
+    inside[i] = open;
+  }
+  return inside;
+}
+
 export class TaskUpdateCoordinator {
   private recurrenceCoordinator: RecurrenceCoordinator;
   private urgencyCoefficients: UrgencyCoefficients = getDefaultCoefficients();
@@ -473,7 +501,7 @@ export class TaskUpdateCoordinator {
   /**
    * Verify a keywordless request by matching its raw source line. Returns the
    * identity (rebased if the line moved uniquely) or null when the note no
-   * longer contains that exact line.
+   * longer contains that exact line outside a fenced code block.
    */
   private async resolveKeywordlessIdentity(
     identity: Task,
@@ -499,17 +527,21 @@ export class TaskUpdateCoordinator {
     }
 
     const lines = content.split('\n');
+    const inFence = linesInsideFencedCode(lines);
     if (
       identity.line >= 0 &&
       identity.line < lines.length &&
+      !inFence[identity.line] &&
       lines[identity.line] === identity.rawText
     ) {
       return identity;
     }
 
+    // Unique rebase only: never substitute a same-string line that lives in a
+    // fenced code block — parsed-task verification cannot hit that either.
     const matches: number[] = [];
     for (let i = 0; i < lines.length; i++) {
-      if (lines[i] === identity.rawText) matches.push(i);
+      if (!inFence[i] && lines[i] === identity.rawText) matches.push(i);
     }
     if (matches.length === 1) {
       return { ...identity, line: matches[0] };

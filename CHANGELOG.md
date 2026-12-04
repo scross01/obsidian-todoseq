@@ -4,6 +4,7 @@
 
 - Fixed **Toggle task state** appearing available on lines that are not tasks and silently doing nothing; use **Cycle task state** to add a task keyword to a plain list item. #94
 - Fixed **Cycle task state** failing to re-add a keyword on a line that has none, including after `DONE` clears the keyword; the cycle is again `no keyword → TODO → DOING → DONE → no keyword`. #94
+- Fixed Toggle and Cycle failing with a verification error when a trailing slash command such as `/toggle` or `/cycl` was left on the line; that text is now ignored before the state change.
 
 ## 0.23.0
 
