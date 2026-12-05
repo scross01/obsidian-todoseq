@@ -569,7 +569,9 @@ export class TaskListView extends ItemView {
     setIcon(settingsBtn, 'lucide-sliders-horizontal');
 
     // Create expandable settings section below the first row
-    const settingsSection = toolbar.createDiv({ cls: 'search-params' });
+    const settingsSection = toolbar.createDiv({
+      cls: 'todoseq-tasklist-settings',
+    });
     settingsSection.addClass('todoseq-settings-section-hidden'); // Start hidden
 
     // Add "Show completed tasks" dropdown

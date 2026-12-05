@@ -56,6 +56,13 @@ Located at the top of the Task List, the toolbar contains:
 - **Sort method dropdown**: Choose how tasks are ordered
 - **Task count**: Shows "X of Y tasks" based on current filters
 
+The **sliders button** (last in the toolbar) expands and collapses a compact
+settings panel below the search row with three dropdowns — **Completed tasks:**
+and **Future dated tasks:** control which tasks are shown, and **Task
+descriptions:** controls whether descriptions are included. The panel's rows
+stay compact with small labels; on mobile it keeps a card background and
+padding.
+
 ### 2. Task List
 
 The main area displays all detected tasks with the following information:

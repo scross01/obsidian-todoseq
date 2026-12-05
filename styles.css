@@ -2605,13 +2605,39 @@ li.todoseq-embedded-task-item,
   transform: translate(-50%, -50%);
 }
 
+/* Task List settings panel */
+.todoseq-tasklist-settings {
+  display: flex;
+  flex-direction: column;
+  gap: var(--size-4-2);
+  margin: var(--size-4-1) var(--size-4-4);
+}
+
+.todoseq-tasklist-settings .setting-item {
+  padding: 0;
+  border: none;
+  background-color: transparent;
+}
+
+.todoseq-tasklist-settings .setting-item-name {
+  font-size: var(--font-ui-small);
+}
+
+/* Core gave the mobile panel a card; keep that on our own class */
+.is-mobile .todoseq-tasklist-settings {
+  background: var(--background-secondary);
+  border-radius: var(--touch-size-xxs);
+  margin: var(--size-4-1) var(--size-4-3) var(--size-4-2);
+  padding: var(--size-4-4) var(--size-4-4) var(--size-4-3);
+}
+
 /* Settings section toggle visibility */
 .todoseq-settings-section-hidden {
   display: none;
 }
 
 .todoseq-settings-section-visible {
-  display: block;
+  display: flex;
 }
 
 /* Generic hidden helper (avoids inline style.display assignments) */

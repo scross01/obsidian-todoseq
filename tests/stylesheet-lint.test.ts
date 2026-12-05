@@ -16,6 +16,10 @@ import { stripCssComments } from '../scripts/screenshots/css-slices';
  * reintroduced by the next person who finds `:has()` is the shortest way to
  * write the selector. Failing here is cheaper than failing review again.
  */
+const VIEW_SRC = fs.readFileSync(
+  path.resolve(__dirname, '..', 'src/view/task-list/task-list-view.ts'),
+  'utf8',
+);
 const STYLES_PATH = path.resolve(__dirname, '..', 'styles.css');
 
 /**
@@ -258,6 +262,82 @@ describe('stylesheet lint', () => {
           new RegExp(`${selector}\\s*\\{[^}]*opacity:`, 's'),
         );
       }
+    });
+  });
+  describe('Task List settings panel', () => {
+    // The panel used to borrow Obsidian's `.search-params` class for its
+    // layout. Core removed that class in 1.16, so the panel's styles are ours
+    // now; the class must stay a plugin class and keep the compact layout.
+    it('uses the plugin container class, not core search-params', () => {
+      expect(VIEW_SRC).toContain("cls: 'todoseq-tasklist-settings'");
+      expect(VIEW_SRC).not.toContain('search-params');
+    });
+
+    it('keeps the container layout from the old search-params panel', () => {
+      const decls = declarationsForSelector(
+        selectors,
+        '.todoseq-tasklist-settings',
+      );
+      expect(decls).toContain('display: flex');
+      expect(decls).toContain('flex-direction: column');
+      expect(decls).toContain('gap: var(--size-4-2)');
+      expect(decls).toContain('margin: var(--size-4-1) var(--size-4-4)');
+    });
+
+    it('resets rows without zeroing their bottom margin', () => {
+      const decls = declarationsForSelector(
+        selectors,
+        '.todoseq-tasklist-settings .setting-item',
+      );
+      expect(decls).toContain('padding: 0');
+      expect(decls).toContain('border: none');
+      expect(decls).toContain('background-color: transparent');
+      expect(decls).not.toContain('margin-bottom');
+    });
+
+    it('keeps the small row labels', () => {
+      const decls = declarationsForSelector(
+        selectors,
+        '.todoseq-tasklist-settings .setting-item-name',
+      );
+      expect(decls).toContain('font-size: var(--font-ui-small)');
+    });
+
+    it('carries the mobile card over to the plugin class', () => {
+      const decls = declarationsForSelector(
+        selectors,
+        '.is-mobile .todoseq-tasklist-settings',
+      );
+      expect(decls).toContain('background: var(--background-secondary)');
+      expect(decls).toContain('border-radius: var(--touch-size-xxs)');
+      expect(decls).toContain(
+        'padding: var(--size-4-4) var(--size-4-4) var(--size-4-3)',
+      );
+    });
+
+    it('makes the visible state flex and keeps the hidden state after it', () => {
+      const visible = declarationsForSelector(
+        selectors,
+        '.todoseq-settings-section-visible',
+      );
+      const hidden = declarationsForSelector(
+        selectors,
+        '.todoseq-settings-section-hidden',
+      );
+      expect(visible).toContain('display: flex');
+      expect(hidden).toContain('display: none');
+
+      // Both visibility rules must follow the container rules so the panel's
+      // own styles are not overridden by the toggle classes.
+      const containerOffset = selectors.indexOf('.todoseq-tasklist-settings');
+      const hiddenOffset = selectors.indexOf(
+        '.todoseq-settings-section-hidden',
+      );
+      const visibleOffset = selectors.indexOf(
+        '.todoseq-settings-section-visible',
+      );
+      expect(hiddenOffset).toBeGreaterThan(containerOffset);
+      expect(visibleOffset).toBeGreaterThan(containerOffset);
     });
   });
 });

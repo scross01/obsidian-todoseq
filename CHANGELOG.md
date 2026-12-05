@@ -2,7 +2,8 @@
 
 ## 0.24.0
 
--
+- Fixed the Task List settings panel's spacing and row borders so it keeps its
+  compact layout on Obsidian 1.16.
 
 ## 0.23.2
 
