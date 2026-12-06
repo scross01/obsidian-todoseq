@@ -603,7 +603,7 @@ export class DashboardRenderer {
       cls: 'todoseq-dashboard-donut-total',
       text: String(result.total),
     });
-    center.createDiv({ cls: 'todoseq-dashboard-donut-unit', text: 'tasks' });
+    center.createDiv({ cls: 'todoseq-dashboard-donut-unit', text: 'Tasks' });
 
     const legend = wrap.createDiv({ cls: 'todoseq-dashboard-legend' });
     result.groups.forEach((group) => {

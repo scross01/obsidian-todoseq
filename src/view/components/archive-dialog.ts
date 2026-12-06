@@ -519,7 +519,7 @@ export class ArchiveDialog {
       });
       container.createSpan({
         cls: 'todoseq-archive-criteria-input',
-        text: 'days ago',
+        text: 'Days ago',
       });
 
       for (const preset of DAYS_PRESETS) {
