@@ -1162,9 +1162,13 @@ graph LR
 **MobileUtils** (`src/utils/mobile-utils.ts`)
 
 - **Responsibility**: Mobile device detection utilities for distinguishing phones from tablets
-- **Key Patterns**: Viewport-based detection, platform check
+- **Key Patterns**: Platform-based device mode detection
 - **Interface**: `isPhoneDevice()`
-- **Logic**: Phone = `Platform.isMobile` AND viewport width ≤ 768px (TABLET_BREAKPOINT)
+- **Logic**: Phone = `Platform.isPhone` (Obsidian's device mode): true in mobile
+  apps with very limited screen space, false on tablets and desktop. Landscape
+  phones, folded/unfolded iPhone Duo widths, and live phone/tablet layout
+  switches are classified by the mode Obsidian reports, not a viewport-width
+  guess.
 - **Used by**: BaseDialog, DatePicker, TaskContextMenu
 
 **OrgPatterns** (`src/utils/org-patterns.ts`)
