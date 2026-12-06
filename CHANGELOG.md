@@ -4,6 +4,8 @@
 
 - Fixed the Task List settings panel so its three options stay compact under
   the toolbar instead of rendering as full setting cards on Obsidian 1.16.
+- Fixed date filters and date comparisons ignoring page properties that include
+  a time, such as a _Date & time_ property written `2026-02-06T09:30`.
 
 ## 0.23.2
 

@@ -118,6 +118,31 @@ export class PropertyEvaluator {
         return parsed;
       }
 
+      // Obsidian's "Date & time" properties (and many other tools) store a
+      // full timestamp: 2026-05-13T10:00, with optional seconds and offset.
+      // A date filter asks which day the value falls on, so take the calendar
+      // date as written — never convert through the timezone, or the same note
+      // would match a different day per reader.
+      const dateTimeMatch = propValue
+        .trim()
+        .match(
+          /^(\d{4})-(\d{2})-(\d{2})[T ](?:[01]\d|2[0-3]):[0-5]\d(?::[0-5]\d(?:\.\d+)?)?(?:Z|[+-](?:[01]\d|2[0-3]):[0-5]\d)?$/,
+        );
+      if (dateTimeMatch) {
+        const [, yearText, monthText, dayText] = dateTimeMatch;
+        const year = Number(yearText);
+        const month = Number(monthText);
+        const day = Number(dayText);
+        const date = DateUtils.createDate(year, month - 1, day);
+        // createDate normalizes overflow (2026-02-30 -> March 2), so validate
+        // the components: an impossible date must fail closed like a query.
+        return date.getFullYear() === year &&
+          date.getMonth() === month - 1 &&
+          date.getDate() === day
+          ? date
+          : null;
+      }
+
       // Try DateUtils.parseDateValue for more complex formats
       const parsedDate = DateUtils.parseDateValue(propValue);
       if (

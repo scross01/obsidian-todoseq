@@ -98,6 +98,78 @@ describe('PropertyEvaluator', () => {
     test('returns null for boolean input', () => {
       expect(PropertyEvaluator.parsePropertyValueAsDate(true)).toBeNull();
     });
+    test('parses an ISO datetime value by its calendar date', () => {
+      const result =
+        PropertyEvaluator.parsePropertyValueAsDate('2026-05-13T10:00');
+      expect(result).not.toBeNull();
+      expect(result!.getFullYear()).toBe(2026);
+      expect(result!.getMonth()).toBe(4);
+      expect(result!.getDate()).toBe(13);
+    });
+
+    test('parses an ISO datetime with seconds and a UTC offset', () => {
+      const result = PropertyEvaluator.parsePropertyValueAsDate(
+        '2026-05-13T00:30:00Z',
+      );
+      expect(result!.getDate()).toBe(13); // the date as written, not converted
+    });
+
+    test('parses a date and time separated by a space', () => {
+      const result =
+        PropertyEvaluator.parsePropertyValueAsDate('2026-05-13 10:00');
+      expect(result!.getDate()).toBe(13);
+    });
+
+    test('still parses a plain ISO date and a Date instance', () => {
+      expect(
+        PropertyEvaluator.parsePropertyValueAsDate('2026-05-13')!.getDate(),
+      ).toBe(13);
+      const date = new Date(2026, 4, 13);
+      expect(PropertyEvaluator.parsePropertyValueAsDate(date)).toBe(date);
+    });
+
+    test('rejects an invalid calendar date with a time (fail closed)', () => {
+      expect(
+        PropertyEvaluator.parsePropertyValueAsDate('2026-02-30T10:00'),
+      ).toBeNull();
+    });
+
+    test('leaves the query-side parser date-only', () => {
+      // The value side accepts a timestamp; the query grammar must not.
+      expect(
+        PropertyEvaluator.parseDateForComparison('2026-05-13T10:00'),
+      ).toBeNull();
+    });
+
+    test('parses a fractional-second timestamp by its calendar date', () => {
+      const result = PropertyEvaluator.parsePropertyValueAsDate(
+        '2026-05-13T09:30:00.123',
+      );
+      expect(result!.getDate()).toBe(13);
+    });
+
+    test('keeps the written day for an offset that would shift it', () => {
+      // 2026-05-13T23:30-02:00 is the 14th in UTC; the written day is the 13th.
+      const result = PropertyEvaluator.parsePropertyValueAsDate(
+        '2026-05-13T23:30-02:00',
+      );
+      expect(result!.getDate()).toBe(13);
+    });
+
+    test('rejects invalid time components and suffixes', () => {
+      expect(
+        PropertyEvaluator.parsePropertyValueAsDate('2026-05-13T99:99junk'),
+      ).toBeNull();
+      expect(
+        PropertyEvaluator.parsePropertyValueAsDate('2026-05-13T09:60'),
+      ).toBeNull();
+      expect(
+        PropertyEvaluator.parsePropertyValueAsDate('2026-05-13T09:30+25:00'),
+      ).toBeNull();
+      expect(
+        PropertyEvaluator.parsePropertyValueAsDate('2026-05-13T09:30draft'),
+      ).toBeNull();
+    });
   });
 
   describe('compareDate', () => {
