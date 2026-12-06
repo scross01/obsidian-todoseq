@@ -33,7 +33,6 @@ export default [
       // Off on purpose: all DOM checks must use native `instanceof` — the
       // plugin rule only understands the deprecated wrapper. Enforced below.
       'obsidianmd/prefer-instanceof': 'off',
-      'obsidianmd/hardcoded-config-path': 'off',
     },
   },
   {
@@ -70,6 +69,14 @@ export default [
       'obsidianmd/no-unsupported-api': 'error',
       'obsidianmd/prefer-create-el': 'warn',
       'obsidianmd/prefer-file-manager-trash-file': 'warn',
+      'obsidianmd/ui/sentence-case': [
+        'error',
+        {
+          // DESCRIPTION: is a case-sensitive syntax token the parser matches
+          // exactly; it is echoed into the UI verbatim, not prose.
+          ignoreRegex: ['^DESCRIPTION:$'],
+        },
+      ],
       // New code must use native `instanceof`, never the deprecated
       // Node.instanceOf() helper.
       'no-restricted-syntax': [

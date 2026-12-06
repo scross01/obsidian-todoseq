@@ -796,7 +796,7 @@ export class TaskListView extends ItemView {
       cls: 'search-results-result-count',
     });
     const searchResultsCount = searchResultsWarp.createSpan();
-    searchResultsCount.setText('0 Of 0 tasks');
+    searchResultsCount.setText('0 of 0 tasks');
 
     this.issuesIndicatorEl = searchResultsInfo.createDiv({
       cls: 'todoseq-issues-indicator clickable-icon todoseq-hidden',
