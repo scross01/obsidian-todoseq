@@ -323,8 +323,8 @@ export class ArchiveDialog {
     if (activeDocument.querySelector('.todoseq-archive-backdrop')) return;
 
     // Capture by capability, not by the main realm's HTMLElement constructor:
-    // in a pop-out window every element fails `instanceof HTMLElement`, which
-    // used to leave `lastFocused` null and lose focus restoration.
+    // focus restoration must survive pop-out windows. Native `instanceof`
+    // matches across windows for HTMLElement on 1.16+, but capability capture
     const openingDocument = activeDocument;
     const active = openingDocument.activeElement as HTMLElement | null;
     this.lastFocused =

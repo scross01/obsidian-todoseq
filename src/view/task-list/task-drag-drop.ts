@@ -61,6 +61,9 @@ export class TaskDragDropHandler {
 
   private onDragStart = (evt: DragEvent): void => {
     const target = (evt.target as HTMLElement)?.closest?.('.todoseq-task-item');
+    // Native `instanceof` is cross-window safe for `HTMLElement` on Obsidian
+    // 1.16+ (minAppVersion), so a task row in a pop-out/sidebar document
+    // still matches the main window's constructor.
     if (!target || !(target instanceof HTMLElement)) return;
 
     const path = target.getAttribute('data-path');
@@ -105,6 +108,8 @@ export class TaskDragDropHandler {
 
   private onDragEnd = (evt: DragEvent): void => {
     const target = (evt.target as HTMLElement)?.closest?.('.todoseq-task-item');
+    // Cross-window safe: `instanceof HTMLElement` matches across windows on
+    // Obsidian 1.16+ (see onDragStart).
     if (target instanceof HTMLElement) {
       target.removeClass('todoseq-task-dragging');
     }
@@ -150,6 +155,7 @@ export class TaskDragDropHandler {
 
   private isOverValidDropTarget(evt: DragEvent): boolean {
     const target = evt.target;
+    // Cross-window safe on Obsidian 1.16+ (see onDragStart).
     if (!(target instanceof HTMLElement)) return false;
     return !!target.closest('.markdown-source-view');
   }
