@@ -198,10 +198,16 @@ loads that file.
 - See which version is actually running by checking the asar the live process
   has open: `lsof -p $(pgrep -f "/Obsidian") | grep .asar` — look for
   `obsidian-<version>.asar` under `~/Library/Application Support/obsidian/`.
-- The isolated test harness uses a fresh `--user-data-dir`, so its updater stub
-  falls back to the bundle's `Resources/obsidian.asar`. To run tests against the
-  real running version, copy the staged `obsidian-<version>.asar` into the
-  fixture `USER_DATA_DIR` before launch.
+- The isolated test harness stages the newest asar the standard profile's
+  updater has downloaded
+  (`~/Library/Application Support/obsidian/obsidian-<version>.asar`) into the
+  fixture `USER_DATA_DIR`, so the tests run the build the desktop app loaded.
+  It uses the installed bundle when the staged file is older, refuses to run
+  when the chosen runtime is below `manifest.json`'s `minAppVersion` (set
+  `OBSIDIAN_ALLOW_UNSUPPORTED_RUNTIME=1` to override), and stages from
+  `OBSIDIAN_RUNTIME_DIR` instead of the macOS profile path when that is set.
+- The launch log prints the staged choice before launch and the renderer's
+  `document.title` / `navigator.userAgent` after connecting.
 - In a renderer session `document.title` reflects the loaded asar, while
   `navigator.userAgent`'s `obsidian/<ver>` can be stale shell metadata — trust
   the title/asar, not the UA.
