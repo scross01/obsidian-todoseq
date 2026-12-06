@@ -281,7 +281,9 @@ describe('stylesheet lint', () => {
       expect(decls).toContain('display: flex');
       expect(decls).toContain('flex-direction: column');
       expect(decls).toContain('gap: var(--size-4-2)');
-      expect(decls).toContain('margin: var(--size-4-1) var(--size-4-4)');
+      // Same side inset as the toolbar's `.search-row` margin, so the
+      // dropdowns line up with the search field instead of sitting 4px in.
+      expect(decls).toContain('margin: var(--size-4-1) var(--size-4-3)');
     });
 
     it('resets rows without zeroing their bottom margin', () => {
@@ -303,16 +305,62 @@ describe('stylesheet lint', () => {
       expect(decls).toContain('font-size: var(--font-ui-small)');
     });
 
-    it('carries the mobile card over to the plugin class', () => {
+    it('right-aligns the dropdown values', () => {
+      const decls = declarationsForSelector(
+        selectors,
+        '.todoseq-tasklist-settings select',
+      );
+      expect(decls).toContain('text-align-last: right');
+      // Core's base `select` rule applies `padding: var(--dropdown-padding)`,
+      // reserving 2.4em of end padding for the chevron that only `.dropdown`
+      // draws. These selects carry `mod-small` alone, so that padding is empty
+      // space holding the value off the edge; mirror the start padding instead.
+      expect(decls).toContain(
+        'padding-inline-end: var(--dropdown-padding-start)',
+      );
+    });
+
+    it('keeps the mobile card outlined, with no theme fill', () => {
       const decls = declarationsForSelector(
         selectors,
         '.is-mobile .todoseq-tasklist-settings',
       );
-      expect(decls).toContain('background: var(--background-secondary)');
-      expect(decls).toContain('border-radius: var(--touch-size-xxs)');
+      // The dark mobile theme paints the drawer --background-secondary, so a
+      // secondary fill vanishes into it, and --background-primary-alt is
+      // --color-base-10 (#111 in the dark theme), which reads as a near-black
+      // block. The border alone carries the card on the drawer and the tab.
+      // Match the shorthand too: a reintroduced `background:` would slip past
+      // a check for the longhand alone. The border's
+      // `--background-modifier-border` token does not match.
+      expect(decls).not.toMatch(/background(-color)?:/);
+      expect(decls).toContain(
+        'border: 1px solid var(--background-modifier-border)',
+      );
+      expect(decls).toContain('border-radius: var(--radius-l)');
       expect(decls).toContain(
         'padding: var(--size-4-4) var(--size-4-4) var(--size-4-3)',
       );
+    });
+
+    it('tightens mobile row spacing without touching desktop', () => {
+      const mobileRows = declarationsForSelector(
+        selectors,
+        '.is-mobile .todoseq-tasklist-settings .setting-item',
+      );
+      expect(mobileRows).toContain('margin-bottom: 0');
+
+      // Desktop keeps core's row margin, so the panel does not gain or lose
+      // vertical rhythm there.
+      const desktopRows = declarationsForSelector(
+        selectors,
+        '.todoseq-tasklist-settings .setting-item',
+      );
+      expect(desktopRows).not.toContain('margin-bottom');
+    });
+
+    it('links the settings button to the panel it controls', () => {
+      expect(VIEW_SRC).toContain("settingsBtn.setAttr('aria-controls'");
+      expect(VIEW_SRC).toContain("settingsSection.setAttr('id'");
     });
 
     it('makes the visible state flex and keeps the hidden state after it', () => {
