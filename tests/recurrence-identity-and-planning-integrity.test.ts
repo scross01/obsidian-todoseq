@@ -497,8 +497,7 @@ describe('Plan 126 nested-quoted recurrence', () => {
     expect(rolled?.id).toBe('nested-repeat');
     expect(rolled?.embedReference).toBe('^nested-anchor');
     expect(
-      reparsed.find((candidate) => candidate.text === 'sibling')
-        ?.scheduledDate,
+      reparsed.find((candidate) => candidate.text === 'sibling')?.scheduledDate,
     ).toBeNull();
   });
 });
@@ -1682,7 +1681,7 @@ describe('Plan 123 recurrence drawer ownership', () => {
     expect(output).toContain('> :ID: unrelated-quoted');
   });
 
-  it('uses a quoted task\'s owned drawer', async () => {
+  it("uses a quoted task's owned drawer", async () => {
     const source = [
       '> TODO Recurring task',
       '> SCHEDULED: <2026-06-24 Wed +1d>',
@@ -1705,7 +1704,7 @@ describe('Plan 123 recurrence drawer ownership', () => {
     expect(output).toContain('> :ID: quoted-owner');
   });
 
-  it('still rejects a changed ID in the quoted task\'s own drawer', async () => {
+  it("still rejects a changed ID in the quoted task's own drawer", async () => {
     const source = [
       '> TODO Recurring task',
       '> SCHEDULED: <2026-06-24 Wed +1d>',

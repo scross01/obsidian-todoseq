@@ -2218,9 +2218,7 @@ describe('TaskWriter Instance Methods', () => {
       mockApp.vault.process.mockImplementation(
         (_file: any, updateFn: (content: string) => string) => {
           return Promise.resolve(
-            updateFn(
-              '> > TODO Task text\n> > > SCHEDULED: <2026-03-05 Thu>',
-            ),
+            updateFn('> > TODO Task text\n> > > SCHEDULED: <2026-03-05 Thu>'),
           );
         },
       );
@@ -2228,8 +2226,7 @@ describe('TaskWriter Instance Methods', () => {
       const result = await taskWriter.removeTaskScheduledDate(task);
 
       expect(result.scheduledDate).toBeNull();
-      const content =
-        '> > TODO Task text\n> > > SCHEDULED: <2026-03-05 Thu>';
+      const content = '> > TODO Task text\n> > > SCHEDULED: <2026-03-05 Thu>';
       const updateFn = mockApp.vault.process.mock.calls[0][1];
       expect(updateFn(content)).toBe(content);
     });

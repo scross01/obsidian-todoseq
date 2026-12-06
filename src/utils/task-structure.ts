@@ -88,9 +88,9 @@ export function buildTaskStructure(
 
   const paths = new Set<string>([...byPath.keys(), ...entriesByPath.keys()]);
   for (const path of paths) {
-    const fileTasks = (byPath.get(path) ?? []).slice().sort(
-      (a, b) => a.line - b.line,
-    );
+    const fileTasks = (byPath.get(path) ?? [])
+      .slice()
+      .sort((a, b) => a.line - b.line);
     const taskLines = new Set(fileTasks.map((task) => task.line));
     const entries = (entriesByPath.get(path) ?? []).filter(
       (entry) => !taskLines.has(entry.line),

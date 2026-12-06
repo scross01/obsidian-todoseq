@@ -1342,10 +1342,7 @@ describe('task-line-utils', () => {
 
   describe('nested-quoted date ownership', () => {
     it('finds a date at the task quote depth', () => {
-      const lines = [
-        '> > TODO test',
-        '> > SCHEDULED: <2026-03-20 Fri>',
-      ];
+      const lines = ['> > TODO test', '> > SCHEDULED: <2026-03-20 Fri>'];
       expect(findDateLine(lines, 1, 'SCHEDULED', '> > ', keywordManager)).toBe(
         1,
       );
@@ -1362,10 +1359,7 @@ describe('task-line-utils', () => {
     });
 
     it('finds a depth-one date under a nested task', () => {
-      const lines = [
-        '> > TODO test',
-        '> SCHEDULED: <2026-03-20 Fri>',
-      ];
+      const lines = ['> > TODO test', '> SCHEDULED: <2026-03-20 Fri>'];
       expect(findDateLine(lines, 1, 'SCHEDULED', '> > ', keywordManager)).toBe(
         1,
       );
@@ -1382,10 +1376,7 @@ describe('task-line-utils', () => {
     });
 
     it('does not find a date quoted deeper than the task', () => {
-      const lines = [
-        '> > TODO test',
-        '> > > SCHEDULED: <2026-03-20 Fri>',
-      ];
+      const lines = ['> > TODO test', '> > > SCHEDULED: <2026-03-20 Fri>'];
       expect(findDateLine(lines, 1, 'SCHEDULED', '> > ', keywordManager)).toBe(
         -1,
       );

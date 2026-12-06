@@ -128,9 +128,7 @@ function collectMarkdownEntries(
           quote,
           headingLevel: heading[1].length,
           text,
-          archived: keyword
-            ? keywordManager.isArchived(keyword)
-            : false,
+          archived: keyword ? keywordManager.isArchived(keyword) : false,
         }),
       );
       continue;
@@ -160,9 +158,7 @@ function collectMarkdownEntries(
 
     if (keyword) {
       if (keywordManager.isArchived(keyword)) {
-        entries.push(
-          entry('archived', path, line, { indent, quote }),
-        );
+        entries.push(entry('archived', path, line, { indent, quote }));
       }
       continue;
     }
@@ -199,9 +195,7 @@ function collectOrgEntries(
         entry('heading', path, line, {
           headingLevel: heading[1].length,
           text,
-          archived: keyword
-            ? keywordManager.isArchived(keyword)
-            : false,
+          archived: keyword ? keywordManager.isArchived(keyword) : false,
         }),
       );
       continue;

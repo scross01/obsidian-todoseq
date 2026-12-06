@@ -163,9 +163,7 @@ export class EditorController {
           prev.match(/^[ \t]*(?:>[ \t]*)+/)?.[0] ??
           prev.match(/^[ \t]*/)?.[0] ??
           '';
-        return getOwnedDateLineType(line, taskIndent) !== null
-          ? i
-          : lineNumber;
+        return getOwnedDateLineType(line, taskIndent) !== null ? i : lineNumber;
       }
       // Stop at empty line
       if (prev.trim() === '') break;

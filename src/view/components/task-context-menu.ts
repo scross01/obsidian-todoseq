@@ -42,7 +42,9 @@ export type TaskContextMenuCallbacks = {
   ) => void | Promise<void>;
   onCompleteAnyway?: (
     task: Task,
-  ) => void | Promise<import('../../services/task-update-coordinator').TaskUpdateOutcome | void>;
+  ) => void | Promise<
+    import('../../services/task-update-coordinator').TaskUpdateOutcome | void
+  >;
 };
 
 /**

@@ -7,9 +7,7 @@ import type {
 } from '../src/search/search-types';
 import { createBaseTask, createBaseSettings } from './helpers/test-helper';
 
-function propertyFilterNode(
-  descriptor: PropertyQueryDescriptor,
-): SearchNode {
+function propertyFilterNode(descriptor: PropertyQueryDescriptor): SearchNode {
   return {
     type: 'property_filter',
     property: descriptor,
@@ -319,13 +317,43 @@ describe('Search.filterTasks (bulk per-row-parity path)', () => {
         { ...base, key: 'k:1' },
         { ...base, exact: true },
         { ...base, keyExact: true },
-        { key: 'k\\1', kind: 'string', value: 'v\\2', exact: false, keyExact: false },
-        { key: 'k|1', kind: 'string', value: 'v|2', exact: false, keyExact: false },
-        { key: '😀|k', kind: 'string', value: '🧪:v\\|', exact: true, keyExact: true },
+        {
+          key: 'k\\1',
+          kind: 'string',
+          value: 'v\\2',
+          exact: false,
+          keyExact: false,
+        },
+        {
+          key: 'k|1',
+          kind: 'string',
+          value: 'v|2',
+          exact: false,
+          keyExact: false,
+        },
+        {
+          key: '😀|k',
+          kind: 'string',
+          value: '🧪:v\\|',
+          exact: true,
+          keyExact: true,
+        },
         { key: 'k', kind: 'string', value: '', exact: true, keyExact: false },
         // These two collide under a naive `key|value` join.
-        { key: 'a|b', kind: 'string', value: 'c', exact: false, keyExact: false },
-        { key: 'a', kind: 'string', value: 'b|c', exact: false, keyExact: false },
+        {
+          key: 'a|b',
+          kind: 'string',
+          value: 'c',
+          exact: false,
+          keyExact: false,
+        },
+        {
+          key: 'a',
+          kind: 'string',
+          value: 'b|c',
+          exact: false,
+          keyExact: false,
+        },
       ];
       const localTasks = descriptors.map((_, index) =>
         createBaseTask({
