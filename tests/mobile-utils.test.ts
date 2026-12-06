@@ -3,14 +3,17 @@
  */
 
 import { isPhoneDevice } from '../src/utils/mobile-utils';
-import { TABLET_BREAKPOINT } from '../src/utils/constants';
 
+let mockIsPhone = false;
 let mockIsMobile = false;
 
 jest.mock('obsidian', () => ({
   Platform: {
     get isMobile() {
       return mockIsMobile;
+    },
+    get isPhone() {
+      return mockIsPhone;
     },
   },
 }));
@@ -25,7 +28,9 @@ function setViewportWidth(width: number): void {
 
 describe('isPhoneDevice', () => {
   beforeEach(() => {
+    mockIsPhone = false;
     mockIsMobile = false;
+    setViewportWidth(1024);
   });
 
   it('returns false on desktop regardless of viewport width', () => {
@@ -36,36 +41,37 @@ describe('isPhoneDevice', () => {
     expect(isPhoneDevice()).toBe(false);
   });
 
-  it('returns false on mobile when viewport exceeds breakpoint (tablet)', () => {
+  it('returns false on a tablet', () => {
     mockIsMobile = true;
-    setViewportWidth(TABLET_BREAKPOINT + 1);
-    expect(isPhoneDevice()).toBe(false);
-
     setViewportWidth(1024);
     expect(isPhoneDevice()).toBe(false);
   });
 
-  it('returns true on mobile when viewport equals breakpoint', () => {
+  it('returns true on a phone', () => {
     mockIsMobile = true;
-    setViewportWidth(TABLET_BREAKPOINT);
-    expect(isPhoneDevice()).toBe(true);
-  });
-
-  it('returns true on mobile with narrow viewport', () => {
-    mockIsMobile = true;
+    mockIsPhone = true;
     setViewportWidth(375);
     expect(isPhoneDevice()).toBe(true);
   });
 
-  it('returns true on mobile with typical large phone viewport', () => {
+  it('returns true on a landscape phone (width is irrelevant)', () => {
     mockIsMobile = true;
-    setViewportWidth(430);
+    mockIsPhone = true;
+    setViewportWidth(932);
     expect(isPhoneDevice()).toBe(true);
   });
 
-  it('returns true on mobile at boundary between phone and tablet widths', () => {
+  it('returns true on a folded Duo in phone mode', () => {
     mockIsMobile = true;
-    setViewportWidth(600);
+    mockIsPhone = true;
+    setViewportWidth(800);
     expect(isPhoneDevice()).toBe(true);
+  });
+
+  it('returns false when an unfolded Duo switches to tablet mode', () => {
+    mockIsMobile = true;
+    mockIsPhone = false;
+    setViewportWidth(800);
+    expect(isPhoneDevice()).toBe(false);
   });
 });

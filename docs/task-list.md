@@ -15,7 +15,7 @@ The list follows the vault. Edits, renames and deletions made in Obsidian — or
 
 ### Ribbon
 
-On mobile, TODOseq adds an `Open TODOseq` ribbon icon for opening the Task List. If the ribbon is hidden, turn on **Settings → Interface → Show ribbon**. The [Command Palette](#command-palette) command works whether or not the ribbon is visible.
+On mobile, TODOseq adds an `Open TODOseq` ribbon icon for opening the Task List. If the ribbon is hidden, turn on **Settings → Interface → Show ribbon**. The [Command Palette](#command-palette) command works whether or not the ribbon is visible. Phone chrome follows Obsidian's device mode, so a phone in landscape or with the keyboard open keeps the phone layout instead of switching to tablet/desktop popups.
 
 ### Command Palette
 

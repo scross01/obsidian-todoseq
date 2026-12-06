@@ -7,6 +7,9 @@
   the toolbar instead of rendering as full setting cards on Obsidian 1.16.
 - Fixed date filters and date comparisons ignoring page properties that include
   a time, such as a _Date & time_ property written `2026-02-06T09:30`.
+- Fixed the phone layout on landscape phones and in Obsidian's phone mode
+  after the layout switches, so task menus and the date picker stay centered
+  with a backdrop instead of opening as desktop popups.
 
 ## 0.23.2
 
