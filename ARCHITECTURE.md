@@ -429,6 +429,7 @@ The unified `updateTask` entry is also the blocked-completion gate. Before it re
 - **Responsibility**: Context menu generation for task state changes
 - **Key Patterns**: Dynamic menu building, state categorization
 - **Interface**: `getSelectableStatesForMenu()`, menu generation
+- **Menu policy**: Forces a DOM menu on desktop (macOS `nativeMenus` vault config defaults to true); leaves the menu native on mobile, where Obsidian 1.16 renders `Menu` natively and owns placement inside the sidebar document.
 
 **TodoseqCodeBlockProcessor** (`src/view/embedded-task-list/code-block-processor.ts`)
 

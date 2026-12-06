@@ -12,6 +12,8 @@
   with a backdrop instead of opening as desktop popups.
 - Fixed task menus and date pickers opened from the phone sidebar so they stay
   centered, respond to the keyboard, and dismiss when the sidebar scrolls.
+- On phones, the menu for changing a task's state now uses the device's native
+  menu like the rest of the app's menus, instead of a custom popup.
 
 ## 0.23.2
 
