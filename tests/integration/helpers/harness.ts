@@ -1,5 +1,6 @@
 import fs from 'fs';
 import path from 'path';
+import { homedir } from 'os';
 import { fileURLToPath } from 'url';
 import { TEST_VAULT_DIR, writeVaultMarkdown } from './vault-setup';
 import { parseCdpPort } from './process-owner';
@@ -199,3 +200,70 @@ export const CDP_PORT = parseCdpPort(process.env.OBSIDIAN_CDP_PORT);
 export const OBSIDIAN_PATH =
   process.env.OBSIDIAN_PATH ||
   '/Applications/Obsidian.app/Contents/MacOS/Obsidian';
+
+/**
+ * The standard profile's staged updater bundle, if present. The in-app
+ * updater stages newer builds at
+ * `~/Library/Application Support/obsidian/obsidian-<version>.asar` and the
+ * running app loads that file — not the bundle's `Resources/obsidian.asar`.
+ * The isolated harness copies it into the fixture user-data-dir: the updater
+ * stub ignores symlinks (verified: a symlink falls back to the bundle asar)
+ * and requires a regular file.
+ */
+export interface StagedRuntime {
+  /** Version from the staged asar filename, or null on bundle fallback. */
+  version: string | null;
+  source: 'staged' | 'bundle';
+}
+
+const STANDARD_OBSIDIAN_DATA_DIR = path.join(
+  homedir(),
+  'Library',
+  'Application Support',
+  'obsidian',
+);
+
+function asarVersion(name: string): number {
+  const match = /^obsidian-(\d+)\.(\d+)\.(\d+)\.asar$/.exec(name);
+  if (!match) return -1;
+  return (
+    Number(match[1]) * 1_000_000 +
+    Number(match[2]) * 1_000 +
+    Number(match[3])
+  );
+}
+
+export function stageLatestRuntimeAsar(): StagedRuntime {
+  let staged: { name: string; full: string; mtime: number } | null = null;
+  try {
+    const candidates = fs
+      .readdirSync(STANDARD_OBSIDIAN_DATA_DIR, { withFileTypes: true })
+      .filter((e) => e.isFile() && asarVersion(e.name) >= 0)
+      .map((e) => {
+        const full = path.join(STANDARD_OBSIDIAN_DATA_DIR, e.name);
+        return {
+          name: e.name,
+          full,
+          mtime: fs.statSync(full).mtimeMs,
+        };
+      });
+    candidates.sort((a, b) => {
+      const va = asarVersion(a.name);
+      const vb = asarVersion(b.name);
+      return vb - va || b.mtime - a.mtime;
+    });
+    staged = candidates[0] ?? null;
+  } catch {
+    // Profile missing or unreadable: fall back to the bundle asar.
+    staged = null;
+  }
+
+  if (!staged) return { version: null, source: 'bundle' };
+
+  const dest = path.join(USER_DATA_DIR, staged.name);
+  fs.copyFileSync(staged.full, dest);
+  return {
+    version: staged.name.match(/^obsidian-(\d+\.\d+\.\d+)\.asar$/)?.[1] ?? null,
+    source: 'staged',
+  };
+}
