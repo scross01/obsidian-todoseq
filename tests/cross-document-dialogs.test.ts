@@ -27,7 +27,6 @@ jest.mock('obsidian', () => ({
 let mockIsPhoneDevice = true;
 jest.mock('../src/utils/mobile-utils', () => ({
   isPhoneDevice: () => mockIsPhoneDevice,
-  TABLET_BREAKPOINT: 768,
 }));
 
 let mockDailyNotesEnabled = false;

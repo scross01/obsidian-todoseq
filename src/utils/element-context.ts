@@ -14,7 +14,10 @@ interface NodeContext {
 export function ownerDocumentOf(node: Node): Document {
   const doc = (node as unknown as NodeContext).doc;
   if (doc) return doc;
-  return node.ownerDocument ?? document;
+  // Fall back to standard DOM ownership when Obsidian's `doc`/`win` are not
+  // exposed (older builds, tests). `activeDocument` is Obsidian's documented
+  // global for the current focus document.
+  return node.ownerDocument ?? activeDocument;
 }
 
 export function ownerWindowOf(node: Node): Window {
