@@ -61,7 +61,7 @@ export class TaskDragDropHandler {
 
   private onDragStart = (evt: DragEvent): void => {
     const target = (evt.target as HTMLElement)?.closest?.('.todoseq-task-item');
-    if (!target || !target.instanceOf(HTMLElement)) return;
+    if (!target || !(target instanceof HTMLElement)) return;
 
     const path = target.getAttribute('data-path');
     const lineStr = target.getAttribute('data-line');
@@ -105,7 +105,7 @@ export class TaskDragDropHandler {
 
   private onDragEnd = (evt: DragEvent): void => {
     const target = (evt.target as HTMLElement)?.closest?.('.todoseq-task-item');
-    if (target?.instanceOf(HTMLElement)) {
+    if (target instanceof HTMLElement) {
       target.removeClass('todoseq-task-dragging');
     }
     this.removeDragoverListener();

@@ -757,7 +757,7 @@ export class TaskItemRenderer {
           cls: 'todo-main-content',
         });
         const todoText = element.querySelector('.todoseq-task-text');
-        if (todoText && todoText.instanceOf(HTMLElement)) {
+        if (todoText && todoText instanceof HTMLElement) {
           // Insert newWrapper before the text wrapper
           const textWrapper = element.querySelector(
             '.todoseq-task-text-wrapper',

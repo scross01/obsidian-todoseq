@@ -493,7 +493,7 @@ export class TaskListView extends ItemView {
       })();
     });
     // Narrow to HTMLInputElement via runtime guard
-    if (!inputEl.instanceOf(HTMLInputElement)) {
+    if (!(inputEl instanceof HTMLInputElement)) {
       throw new Error('Failed to create search input element');
     }
     inputEl.value = this.getSearchQuery();

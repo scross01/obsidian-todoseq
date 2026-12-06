@@ -67,7 +67,7 @@ Click any task keyword (or press `Ctrl+Enter`) to cycle its state in both Edit a
 
 ## Installation
 
-TODOseq requires Obsidian 1.14 or later.
+TODOseq requires Obsidian 1.16 or later.
 
 ### From Obsidian Community Plugins
 
