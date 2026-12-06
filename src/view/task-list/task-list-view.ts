@@ -251,7 +251,8 @@ export class TaskListView extends ItemView {
       () => this.menuBuilder,
       (task, newState) => this.updateTaskState(task, newState),
       (task) => this.openTaskLocationForRenderer(task),
-      (task, evt) => this.taskContextMenu.showAtMouseEvent(task, evt),
+      (task, evt, host) =>
+        this.taskContextMenu.showAtMouseEvent(task, evt, host),
       () => this.plugin?.taskStateManager ?? null,
       () => this.plugin?.taskDependencyManager ?? null,
     );
@@ -2955,7 +2956,8 @@ export class TaskListView extends ItemView {
       () => this.menuBuilder,
       (task, newState) => this.updateTaskState(task, newState),
       (task) => this.openTaskLocationForRenderer(task),
-      (task, evt) => this.taskContextMenu.showAtMouseEvent(task, evt),
+      (task, evt, host) =>
+        this.taskContextMenu.showAtMouseEvent(task, evt, host),
       () => this.plugin?.taskStateManager ?? null,
       () => this.plugin?.taskDependencyManager ?? null,
     );

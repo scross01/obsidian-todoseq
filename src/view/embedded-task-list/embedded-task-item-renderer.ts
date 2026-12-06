@@ -712,7 +712,7 @@ export class EmbeddedTaskItemRenderer {
         li.classList.remove('todoseq-pressed');
       };
       this.taskContextMenu
-        .showAtMouseEvent(task, evt)
+        .showAtMouseEvent(task, evt, li.ownerDocument)
         .then(() => {
           this.clearAllPressed();
           li.classList.add('todoseq-pressed');
@@ -752,7 +752,7 @@ export class EmbeddedTaskItemRenderer {
             bubbles: true,
           });
           this.taskContextMenu
-            .showAtMouseEvent(task, syntheticEvt)
+            .showAtMouseEvent(task, syntheticEvt, li.ownerDocument)
             .catch((error) => {
               new Notice('Failed to show context menu');
               console.error('Error showing context menu:', error);

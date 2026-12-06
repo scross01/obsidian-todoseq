@@ -852,6 +852,7 @@ describe('TaskItemRenderer', () => {
       expect(mockOnContextMenu).toHaveBeenCalledWith(
         task,
         expect.any(MouseEvent),
+        expect.any(Document),
       );
       activeDocument.body.removeChild(li);
     });
