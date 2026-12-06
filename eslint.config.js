@@ -30,6 +30,8 @@ export default [
       'obsidianmd/no-view-references-in-plugin': 'off',
       'obsidianmd/no-unsupported-api': 'off',
       'obsidianmd/prefer-file-manager-trash-file': 'off',
+      // Off on purpose: all DOM checks must use native `instanceof` — the
+      // plugin rule only understands the deprecated wrapper. Enforced below.
       'obsidianmd/prefer-instanceof': 'off',
       'obsidianmd/hardcoded-config-path': 'off',
     },
@@ -68,6 +70,16 @@ export default [
       'obsidianmd/no-unsupported-api': 'error',
       'obsidianmd/prefer-create-el': 'warn',
       'obsidianmd/prefer-file-manager-trash-file': 'warn',
+      // New code must use native `instanceof`, never the deprecated
+      // Node.instanceOf() helper.
+      'no-restricted-syntax': [
+        'error',
+        {
+          selector: "MemberExpression[property.name='instanceOf']",
+          message:
+            'Use native `instanceof`; Node.instanceOf() is deprecated since 1.16.',
+        },
+      ],
     },
   },
   {
