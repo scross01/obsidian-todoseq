@@ -13,6 +13,7 @@ import {
   createProcessOwner,
   setActiveOwner,
 } from './process-owner';
+import { stageLatestRuntimeAsar } from './harness';
 
 const owner = createProcessOwner({
   paths: {
@@ -52,6 +53,12 @@ export default async function globalSetup(): Promise<void> {
     // may still be using.
     fixturesTouched = true;
     bootstrapFixtures();
+    const runtime = stageLatestRuntimeAsar();
+    console.log(
+      runtime.source === 'staged'
+        ? `Obsidian runtime: ${runtime.version} (staged asar)`
+        : 'Obsidian runtime: bundle fallback (Resources/obsidian.asar)',
+    );
     await owner.startControlServer();
     owner.writeDescriptor();
     await owner.start();
