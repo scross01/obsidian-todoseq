@@ -1,10 +1,21 @@
+/**
+ * @jest-environment jsdom
+ */
 import {
   buildArchiveMappingRows,
+  findAliasMappingGroup,
   getMatchKey,
   mergeMappingRowsIntoStored,
   toStateMappings,
   type ArchiveMatchKeyInput,
-} from '../src/view/components/archive-dialog';
+} from '../src/view/components/archive-dialog-model';
+import { installObsidianDomMocks } from './helpers/obsidian-dom-mock';
+import {
+  createDialogFixture,
+  flushDialogWork,
+} from './helpers/archive-dialog-fixture';
+
+installObsidianDomMocks();
 
 describe('buildArchiveMappingRows', () => {
   const completed = ['DONE', 'CANCELLED', 'WAIT-DONE'];
@@ -115,6 +126,139 @@ describe('buildArchiveMappingRows', () => {
     expect(buildArchiveMappingRows(completed, [], [], 'ARCHIVED')).toHaveLength(
       3,
     );
+  });
+});
+
+describe('findAliasMappingGroup (plan 135)', () => {
+  const archived = ['ARCHIVED', 'ABANDONED'];
+
+  it('grouped case: returns the alias pair when their mappings are identical', () => {
+    const rows = buildArchiveMappingRows(
+      ['DONE', 'CANCELED', 'CANCELLED'],
+      archived,
+      [
+        { source: 'CANCELED', enabled: true, target: 'ABANDONED' },
+        { source: 'CANCELLED', enabled: true, target: 'ABANDONED' },
+      ],
+      'ARCHIVED',
+    );
+    const group = findAliasMappingGroup(rows);
+    expect(group?.map((row) => row.source)).toEqual(['CANCELED', 'CANCELLED']);
+  });
+
+  it('divergent case: keeps the rows apart when their stored mappings differ', () => {
+    const rows = buildArchiveMappingRows(
+      ['DONE', 'CANCELED', 'CANCELLED'],
+      archived,
+      [
+        { source: 'CANCELED', enabled: true, target: 'ABANDONED' },
+        { source: 'CANCELLED', enabled: false, target: 'ABANDONED' },
+      ],
+      'ARCHIVED',
+    );
+    expect(findAliasMappingGroup(rows)).toBeNull();
+  });
+
+  it('returns null when either alias keyword is absent', () => {
+    const rows = buildArchiveMappingRows(
+      ['DONE', 'CANCELLED'],
+      archived,
+      [],
+      'ARCHIVED',
+    );
+    expect(findAliasMappingGroup(rows)).toBeNull();
+  });
+});
+
+describe('alias grouping in the dialog (plan 135)', () => {
+  afterEach(() => {
+    activeDocument.body.innerHTML = '';
+  });
+
+  const identicalAliases = [
+    { source: 'DONE', enabled: false, target: 'ARCHIVED' },
+    { source: 'CANCELED', enabled: false, target: 'ABANDONED' },
+    { source: 'CANCELLED', enabled: false, target: 'ABANDONED' },
+  ];
+
+  function openWith(stateMappings: typeof identicalAliases) {
+    const fixture = createDialogFixture({
+      stateMappings,
+      completedKeywords: ['DONE', 'CANCELED', 'CANCELLED'],
+      archivedKeywords: ['ARCHIVED', 'ABANDONED'],
+    });
+    fixture.dialog.open();
+    return fixture;
+  }
+
+  it('renders one grouped row and persistMappings writes both source rows when it is toggled', async () => {
+    const { settings } = openWith(identicalAliases);
+
+    const mappingRows = activeDocument.querySelectorAll(
+      '.todoseq-archive-mapping',
+    );
+    expect(mappingRows).toHaveLength(2); // DONE + the grouped alias row
+    expect(mappingRows[1].textContent).toContain('CANCELED / CANCELLED');
+
+    const toggle = mappingRows[1].querySelector<HTMLInputElement>(
+      'input[type="checkbox"]',
+    );
+    toggle!.click();
+    await flushDialogWork();
+
+    const bySource = new Map(
+      settings.taskArchive.stateMappings.map((m) => [m.source, m]),
+    );
+    expect(bySource.get('CANCELED')).toMatchObject({
+      enabled: true,
+      target: 'ABANDONED',
+    });
+    expect(bySource.get('CANCELLED')).toMatchObject({
+      enabled: true,
+      target: 'ABANDONED',
+    });
+  });
+
+  it('persistMappings writes both source rows when the grouped row target changes', async () => {
+    const { settings } = openWith(identicalAliases);
+
+    const groupedRow = activeDocument.querySelectorAll(
+      '.todoseq-archive-mapping',
+    )[1];
+    const select = groupedRow.querySelector<HTMLSelectElement>('select');
+    select!.value = 'ARCHIVED';
+    select!.dispatchEvent(new Event('change'));
+    await flushDialogWork();
+
+    const bySource = new Map(
+      settings.taskArchive.stateMappings.map((m) => [m.source, m]),
+    );
+    expect(bySource.get('CANCELED')).toMatchObject({
+      enabled: false,
+      target: 'ARCHIVED',
+    });
+    expect(bySource.get('CANCELLED')).toMatchObject({
+      enabled: false,
+      target: 'ARCHIVED',
+    });
+  });
+
+  it('keeps two rows when the stored alias mappings diverge', () => {
+    openWith([
+      { source: 'DONE', enabled: false, target: 'ARCHIVED' },
+      { source: 'CANCELED', enabled: true, target: 'ABANDONED' },
+      { source: 'CANCELLED', enabled: false, target: 'ABANDONED' },
+    ]);
+
+    const mappingRows = activeDocument.querySelectorAll(
+      '.todoseq-archive-mapping',
+    );
+    expect(mappingRows).toHaveLength(3);
+    expect(
+      [...mappingRows].some((row) =>
+        row.textContent?.includes('CANCELED / CANCELLED'),
+      ),
+    ).toBe(false);
   });
 });
 
