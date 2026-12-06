@@ -35,15 +35,17 @@ export class SavedSearchDialog {
 
   constructor(private options: SavedSearchDialogOptions) {}
 
-  open(): void {
+  open(host?: Document): void {
+    const doc = host ?? activeDocument;
+
     // Create backdrop
-    this.backdropEl = activeDocument.body.createDiv({
+    this.backdropEl = doc.body.createDiv({
       cls: 'todoseq-saved-search-backdrop',
     });
     this.backdropEl.addEventListener('click', () => this.cancel());
 
     // Create modal
-    this.modalEl = activeDocument.body.createDiv({
+    this.modalEl = doc.body.createDiv({
       cls: 'todoseq-saved-search-modal',
     });
     this.modalEl.addEventListener('click', (e) => e.stopPropagation());
