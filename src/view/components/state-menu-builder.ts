@@ -1,4 +1,4 @@
-import { Menu } from 'obsidian';
+import { Menu, Platform } from 'obsidian';
 import TodoTracker from '../../main';
 import { KeywordManager } from '../../utils/keyword-manager';
 import { VaultScanner } from '../../services/vault-scanner';
@@ -99,10 +99,15 @@ export class StateMenuBuilder {
   ): Menu {
     const menu = new Menu();
 
-    // Force the DOM menu: on macOS Obsidian defaults the `nativeMenus` vault
-    // config to true, which makes showAtPosition render a native menu (and no
-    // .menu element in the DOM, breaking DOM-based interaction/tests).
-    menu.setUseNativeMenu(false);
+    // Desktop only: on macOS Obsidian defaults the `nativeMenus` vault config to
+    // true, which makes showAtPosition render a native menu (and no `.menu`
+    // element in the DOM, breaking the menu's DOM-based integration coverage).
+    // On mobile, Obsidian 1.16 shows `Menu` natively by default; keep that, so the
+    // state menu matches every other menu on a phone and Obsidian owns placement
+    // inside the sidebar document.
+    if (!Platform.isMobile) {
+      menu.setUseNativeMenu(false);
+    }
 
     const groups = this.getSelectableStatesForMenu(currentState);
 

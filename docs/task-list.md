@@ -141,7 +141,7 @@ The date picker adds a calendar view, a time picker and repeat options.
 
 - **Migrate to today** - Copy the task to today's daily note and replace the original's keyword with the configured [migrated state keyword](settings.md#migrated-state-keyword). Requires the Daily Notes plugin and a configured keyword.
 
-The context menu supports keyboard navigation with arrow keys and Enter to select options, and can be dismissed with Escape. On mobile devices, long-press on a task row opens the context menu. When opened from the phone sidebar (or a pop-out window) the menu and its date picker stay in that document, so they stay centered, keep working from the keyboard, and dismiss when the sidebar scrolls.
+The context menu supports keyboard navigation with arrow keys and Enter to select options, and can be dismissed with Escape. On mobile devices, long-press on a task row opens the context menu. When opened from the phone sidebar (or a pop-out window) the menu and its date picker stay in that document, so they stay centered, keep working from the keyboard, and dismiss when the sidebar scrolls. On phones, the menu for changing a task's state uses the device's native menu.
 
 ### Date Picker
 
