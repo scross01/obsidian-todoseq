@@ -1156,7 +1156,7 @@ graph LR
 - **Responsibility**: Utility class for evaluating property values in search queries, centralizing date parsing, comparison, and evaluation logic
 - **Key Patterns**: Static utility methods, date parsing, comparison operators
 - **Interface**: `matchingKeys()`, `matchesPropertyValue()`, `matchesPropertyFilter()`, `parsePropertyValueAsDate()`, `parseDateForComparison()`, `compareDate()`, `evaluateDateComparison()`
-- **Date Formats**: YYYY-MM-DD, YYYY-MM, YYYY, relative dates (today, tomorrow, overdue), date ranges
+- **Date Formats**: YYYY-MM-DD, YYYY-MM, YYYY, relative dates (today, tomorrow, overdue), date ranges, ISO date-times (value side only: the date is used, the time is ignored)
 - **Used by**: SearchEvaluator, PropertySearchEngine
 
 **MobileUtils** (`src/utils/mobile-utils.ts`)

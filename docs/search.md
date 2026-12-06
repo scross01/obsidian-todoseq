@@ -688,6 +688,11 @@ This type-aware comparison works with numeric values and allows for more precise
 
 Comparison operators also work with date properties, enabling you to filter tasks based on page property date ranges. You can use `>`, `<`, `>=`, and `<=` with dates in `YYYY-MM-DD` format to find tasks with dates before or after a specific point in time. The same operators now also work directly on the task date fields — see [Comparison Operators for Dates](#comparison-operators-for-dates).
 
+A property stored with a time — such as a _Date & time_ property written
+`2026-02-06T09:30` — is compared by its date; the time of day is ignored.
+Date text in a local format such as `06/02/2026` is not parsed, because
+TODOseq cannot tell day-first from month-first.
+
 ```txt
 [deadline:>2026-01-15]
 ```
