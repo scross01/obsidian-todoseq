@@ -202,6 +202,34 @@ async function confirmOwnedPortReleased(): Promise<void> {
 }
 
 /**
+ * Record the runtime the renderer reports once it is connected. The pre-launch
+ * line describes the file the harness copied; this is the only observation of
+ * what Obsidian actually loaded. It does not throw: the title/UA pair can be
+ * absent or stale (see AGENTS.md), and the enforced check is the pre-launch one.
+ */
+async function logObservedRuntime(page: Page): Promise<void> {
+  const observed = await page
+    .evaluate(() => ({
+      title: document.title,
+      userAgent: navigator.userAgent,
+    }))
+    .catch(() => null);
+  if (!observed) {
+    console.debug('[runtime] could not read the renderer title/UA');
+    return;
+  }
+  console.debug(`[runtime] renderer title: ${observed.title}`);
+  console.debug(`[runtime] renderer UA: ${observed.userAgent}`);
+  const fromTitle = /(\d+\.\d+\.\d+)/.exec(observed.title)?.[1];
+  const fromUa = /obsidian\/(\d+\.\d+\.\d+)/i.exec(observed.userAgent)?.[1];
+  if (fromTitle && fromUa && fromTitle !== fromUa) {
+    console.debug(
+      `[runtime] title says ${fromTitle}, UA says ${fromUa}; trust the title (asar), not the UA`,
+    );
+  }
+}
+
+/**
  * Launch an isolated Obsidian instance.
  *
  * Isolation is achieved via `--user-data-dir=<USER_DATA_DIR>`: Obsidian reads
@@ -281,6 +309,8 @@ export async function launchObsidian(): Promise<{
       `Obsidian process ${obsidianProcess.pid ?? 'unknown'} exited while CDP became available (${processLog.describeExit()}). Refusing to use a listener that may belong to an unowned descendant.`,
     );
   }
+
+  await logObservedRuntime(page);
 
   // Resize the actual Electron window via electron.remote.
   // Fallback to window.resizeTo if remote is unavailable (e.g. after update).

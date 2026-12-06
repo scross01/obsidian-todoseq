@@ -4,6 +4,11 @@ import { homedir } from 'os';
 import { fileURLToPath } from 'url';
 import { TEST_VAULT_DIR, writeVaultMarkdown } from './vault-setup';
 import { parseCdpPort } from './process-owner';
+import {
+  chooseRuntime,
+  parseAsarVersion,
+  type RuntimeCandidate,
+} from './runtime-asar';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -211,9 +216,11 @@ export const OBSIDIAN_PATH =
  * and requires a regular file.
  */
 export interface StagedRuntime {
-  /** Version from the staged asar filename, or null on bundle fallback. */
+  /** Chosen version: staged filename or installed bundle, null if unknown. */
   version: string | null;
   source: 'staged' | 'bundle';
+  /** Operator-facing problem from the choice, if any. */
+  warning: string | null;
 }
 
 const STANDARD_OBSIDIAN_DATA_DIR = path.join(
@@ -223,45 +230,90 @@ const STANDARD_OBSIDIAN_DATA_DIR = path.join(
   'obsidian',
 );
 
-function asarVersion(name: string): number {
-  const match = /^obsidian-(\d+)\.(\d+)\.(\d+)\.asar$/.exec(name);
-  if (!match) return -1;
-  return (
-    Number(match[1]) * 1_000_000 + Number(match[2]) * 1_000 + Number(match[3])
-  );
+const MANIFEST_PATH = path.join(REPO_ROOT, 'manifest.json');
+
+function readMinAppVersion(): string {
+  const manifest = JSON.parse(fs.readFileSync(MANIFEST_PATH, 'utf8')) as {
+    minAppVersion?: string;
+  };
+  if (!manifest.minAppVersion) {
+    throw new Error(`manifest.json has no minAppVersion: ${MANIFEST_PATH}`);
+  }
+  return manifest.minAppVersion;
+}
+
+/**
+ * Directory the harness stages a runtime asar from. Defaults to the macOS
+ * profile directory the in-app updater writes to; override with
+ * OBSIDIAN_RUNTIME_DIR on other platforms or for a hand-placed build.
+ */
+function runtimeDir(): string {
+  return process.env.OBSIDIAN_RUNTIME_DIR || STANDARD_OBSIDIAN_DATA_DIR;
+}
+
+/**
+ * Version of the installed app bundle, from the macOS Info.plist next to
+ * OBSIDIAN_PATH. Null when it cannot be read (non-macOS, custom launcher,
+ * OBSIDIAN_COMMAND): the choice then cannot compare against the bundle.
+ */
+function readBundleVersion(): string | null {
+  const contentsDir = path.resolve(path.dirname(OBSIDIAN_PATH), '..');
+  try {
+    const plist = fs.readFileSync(path.join(contentsDir, 'Info.plist'), 'utf8');
+    const shipped =
+      /<key>CFBundleShortVersionString<\/key>\s*<string>([^<]+)<\/string>/.exec(
+        plist,
+      )?.[1];
+    // Take the numeric triple only: a suffix would make compareVersions NaN,
+    // and a NaN comparison silently loses the "staged is older" guard.
+    return /^(\d+\.\d+\.\d+)/.exec(shipped ?? '')?.[1] ?? null;
+  } catch {
+    return null;
+  }
 }
 
 export function stageLatestRuntimeAsar(): StagedRuntime {
-  let staged: { name: string; full: string; mtime: number } | null = null;
+  const directory = runtimeDir();
+  let candidates: RuntimeCandidate[] = [];
   try {
-    const candidates = fs
-      .readdirSync(STANDARD_OBSIDIAN_DATA_DIR, { withFileTypes: true })
-      .filter((e) => e.isFile() && asarVersion(e.name) >= 0)
-      .map((e) => {
-        const full = path.join(STANDARD_OBSIDIAN_DATA_DIR, e.name);
-        return {
-          name: e.name,
-          full,
-          mtime: fs.statSync(full).mtimeMs,
-        };
+    candidates = fs
+      .readdirSync(directory, { withFileTypes: true })
+      .filter(
+        (entry) => entry.isFile() && parseAsarVersion(entry.name) !== null,
+      )
+      .map((entry) => {
+        const full = path.join(directory, entry.name);
+        return { name: entry.name, mtimeMs: fs.statSync(full).mtimeMs };
       });
-    candidates.sort((a, b) => {
-      const va = asarVersion(a.name);
-      const vb = asarVersion(b.name);
-      return vb - va || b.mtime - a.mtime;
-    });
-    staged = candidates[0] ?? null;
   } catch {
     // Profile missing or unreadable: fall back to the bundle asar.
-    staged = null;
+    candidates = [];
   }
 
-  if (!staged) return { version: null, source: 'bundle' };
+  const choice = chooseRuntime({
+    staged: candidates,
+    bundleVersion: readBundleVersion(),
+    minAppVersion: readMinAppVersion(),
+  });
 
-  const dest = path.join(USER_DATA_DIR, staged.name);
-  fs.copyFileSync(staged.full, dest);
-  return {
-    version: staged.name.match(/^obsidian-(\d+\.\d+\.\d+)\.asar$/)?.[1] ?? null,
-    source: 'staged',
-  };
+  if (choice.source === 'bundle' || choice.version === null) {
+    return choice;
+  }
+
+  const source = path.join(directory, `obsidian-${choice.version}.asar`);
+  const destination = path.join(
+    USER_DATA_DIR,
+    `obsidian-${choice.version}.asar`,
+  );
+  try {
+    fs.copyFileSync(source, destination);
+  } catch (error) {
+    throw new Error(
+      `Could not stage ${source} into ${destination}: ${
+        error instanceof Error ? error.message : String(error)
+      }. The isolated instance needs a regular file; set OBSIDIAN_RUNTIME_DIR ` +
+        `to a directory holding obsidian-<version>.asar.`,
+    );
+  }
+  return choice;
 }
