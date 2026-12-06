@@ -2605,12 +2605,13 @@ li.todoseq-embedded-task-item,
   transform: translate(-50%, -50%);
 }
 
-/* Task List settings panel */
+/* Task List settings panel. The 12px side inset matches the toolbar's
+   `.search-row` margin so the dropdowns line up with the search field. */
 .todoseq-tasklist-settings {
   display: flex;
   flex-direction: column;
   gap: var(--size-4-2);
-  margin: var(--size-4-1) var(--size-4-4);
+  margin: var(--size-4-1) var(--size-4-3);
 }
 
 .todoseq-tasklist-settings .setting-item {
@@ -2623,12 +2624,35 @@ li.todoseq-embedded-task-item,
   font-size: var(--font-ui-small);
 }
 
-/* Core gave the mobile panel a card; keep that on our own class */
+/* The values are short (Show, Hide, Sort to end) and the label already carries
+   the wording, so the value reads better against the dropdown's right edge.
+   Core's base `select` rule pads with `var(--dropdown-padding)`, whose end
+   value is 2.4em: room for the chevron that only the `.dropdown` class draws.
+   These selects carry `mod-small` alone, so that 2.4em is empty space. Mirror
+   the start padding so the right-aligned value reaches the edge. */
+.todoseq-tasklist-settings select {
+  padding-inline-end: var(--dropdown-padding-start);
+  text-align-last: right;
+}
+
+/* On mobile the panel is an outlined card, as core's search panel was. The two
+   surfaces differ (the page tab is --background-primary, and the dark mobile
+   theme paints the drawer --background-secondary), and any solid fill lands
+   wrong on one of them: a secondary fill vanishes into the dark drawer, and
+   --background-primary-alt is --color-base-10 (#111 in the dark theme), so it
+   reads as a near-black block. Outlined keeps the card on both. */
 .is-mobile .todoseq-tasklist-settings {
-  background: var(--background-secondary);
-  border-radius: var(--touch-size-xxs);
+  border: 1px solid var(--background-modifier-border);
+  border-radius: var(--radius-l);
   margin: var(--size-4-1) var(--size-4-3) var(--size-4-2);
   padding: var(--size-4-4) var(--size-4-4) var(--size-4-3);
+}
+
+/* Rows are 44px tall on touch, and core's row margin on top of the column gap
+   would space them 16px apart. Drop it on mobile only; desktop keeps core's
+   rhythm. */
+.is-mobile .todoseq-tasklist-settings .setting-item {
+  margin-bottom: 0;
 }
 
 /* Settings section toggle visibility */

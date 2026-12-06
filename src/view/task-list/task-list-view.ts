@@ -561,9 +561,13 @@ export class TaskListView extends ItemView {
     this.saveSearchBtn.addClass('todoseq-hidden');
 
     // Add Settings button to the right side of the first row
+    const settingsPanelId = `todoseq-tasklist-settings-${Math.random()
+      .toString(36)
+      .slice(2, 8)}`;
     const settingsBtn = firstRow.createDiv({ cls: 'clickable-icon' });
     setTooltip(settingsBtn, 'Task List settings');
     settingsBtn.setAttr('aria-label', 'Task List settings');
+    settingsBtn.setAttr('aria-controls', settingsPanelId);
     settingsBtn.setAttr('aria-expanded', String(false));
     settingsBtn.setAttr('tabindex', '0');
     setIcon(settingsBtn, 'lucide-sliders-horizontal');
@@ -572,6 +576,7 @@ export class TaskListView extends ItemView {
     const settingsSection = toolbar.createDiv({
       cls: 'todoseq-tasklist-settings',
     });
+    settingsSection.setAttr('id', settingsPanelId);
     settingsSection.addClass('todoseq-settings-section-hidden'); // Start hidden
 
     // Add "Show completed tasks" dropdown

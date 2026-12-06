@@ -60,8 +60,9 @@ The **sliders button** (last in the toolbar) expands and collapses a compact
 settings panel below the search row with three dropdowns — **Completed tasks:**
 and **Future dated tasks:** control which tasks are shown, and **Task
 descriptions:** controls whether descriptions are included. The panel's rows
-stay compact with small labels; on mobile it keeps a card background and
-padding.
+stay compact with small labels, and each dropdown's value sits right-aligned
+against its edge; on mobile it sits in an outlined card with tighter row
+spacing.
 
 ### 2. Task List
 
