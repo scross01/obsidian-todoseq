@@ -330,13 +330,13 @@ export class ArchiveDialog {
     this.lastFocused =
       active && typeof active.focus === 'function' ? active : null;
 
-    const backdrop = activeDocument.body.createDiv({
+    const backdrop = openingDocument.body.createDiv({
       cls: 'todoseq-archive-backdrop',
     });
     backdrop.addEventListener('click', () => this.close());
     this.backdropEl = backdrop;
 
-    const modal = activeDocument.body.createDiv({
+    const modal = openingDocument.body.createDiv({
       cls: 'todoseq-archive-modal',
     });
     modal.setAttribute('role', 'dialog');

@@ -35,6 +35,7 @@ import { StateMenuBuilder } from '../components/state-menu-builder';
 import { TaskContextMenu } from '../components/task-context-menu';
 import TodoTracker from '../../main';
 import { KeywordManager } from '../../utils/keyword-manager';
+import { ownerDocumentOf } from '../../utils/element-context';
 import { getTaskKey } from '../../utils/task-utils';
 import { VaultScanner } from '../../services/vault-scanner';
 import type { TaskStateTransitionManager } from '../../services/task-state-transition-manager';
@@ -1477,6 +1478,14 @@ export class TaskListView extends ItemView {
   }
 
   /**
+   * Document hosting this view's chrome, for dialogs opened from its toolbar.
+   */
+  private get dialogHostDocument(): Document | undefined {
+    const root = this.containerEl ?? this.contentEl;
+    return root ? ownerDocumentOf(root) : undefined;
+  }
+
+  /**
    * Open save dialog for creating a new saved search
    */
   private openSaveSearchDialog(prefilledQuery?: string): void {
@@ -1506,7 +1515,7 @@ export class TaskListView extends ItemView {
         // No-op
       },
     });
-    dialog.open();
+    dialog.open(this.dialogHostDocument);
   }
 
   /**
@@ -1541,7 +1550,7 @@ export class TaskListView extends ItemView {
         // No-op
       },
     });
-    dialog.open();
+    dialog.open(this.dialogHostDocument);
   }
 
   /**

@@ -9,6 +9,7 @@ import {
   TaskContextMenuCallbacks,
   TaskContextMenuConfig,
 } from '../src/view/components/task-context-menu';
+import { SavedSearchDialog } from '../src/view/components/saved-search-dialog';
 import { installObsidianDomMocks } from './helpers/obsidian-dom-mock';
 import { createBaseTask } from './helpers/test-helper';
 import { App, Vault } from 'obsidian';
@@ -368,5 +369,24 @@ describe('cross-document dialogs (phone sidebar)', () => {
     expect(document.querySelector('.todoseq-task-context-menu')).not.toBeNull();
 
     menu.cleanup();
+  });
+
+  it('the saved-search dialog mounts into its host document', () => {
+    const dialog = new SavedSearchDialog({
+      onSave: jest.fn(),
+      onCancel: jest.fn(),
+    });
+
+    dialog.open(sidebarDoc);
+
+    expect(
+      sidebarDoc.querySelector('.todoseq-saved-search-modal'),
+    ).not.toBeNull();
+    expect(
+      sidebarDoc.querySelector('.todoseq-saved-search-backdrop'),
+    ).not.toBeNull();
+    expect(document.querySelector('.todoseq-saved-search-modal')).toBeNull();
+
+    dialog.close();
   });
 });
