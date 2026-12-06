@@ -1561,9 +1561,7 @@ describe('blocker context-menu routing', () => {
       await Promise.resolve();
       await Promise.resolve();
 
-      expect(updateTaskDependency).toHaveBeenCalledWith(task, 'add', [
-        'dep-1',
-      ]);
+      expect(updateTaskDependency).toHaveBeenCalledWith(task, 'add', ['dep-1']);
     } finally {
       menu.cleanup();
     }

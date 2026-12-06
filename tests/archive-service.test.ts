@@ -460,14 +460,12 @@ describe('ArchiveService.applyArchives', () => {
       makeConfig(),
       REFERENCE,
     );
-    const migrateDependents = jest
-      .fn()
-      .mockResolvedValue({
-        migrated: 1,
-        failures: [
-          { path: 'dependent.md', reference: 'prerequisite', reason: 'stale' },
-        ],
-      });
+    const migrateDependents = jest.fn().mockResolvedValue({
+      migrated: 1,
+      failures: [
+        { path: 'dependent.md', reference: 'prerequisite', reason: 'stale' },
+      ],
+    });
 
     const result = await service.applyArchives(matches, {
       ...deps,

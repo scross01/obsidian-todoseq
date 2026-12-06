@@ -27,10 +27,7 @@ describe('task structure boundaries', () => {
         task({ path: 'tree.md', line: 4, text: 'Gather' }),
       ],
       new Map([
-        [
-          'tree.md',
-          [entry({ line: 2, headingLevel: 2, text: 'Research' })],
-        ],
+        ['tree.md', [entry({ line: 2, headingLevel: 2, text: 'Research' })]],
       ]),
     );
 
@@ -44,9 +41,9 @@ describe('task structure boundaries', () => {
       task({ path: 'tree.md', line: 2, indent: '  ', text: 'Child' }),
     ];
 
-    expect(
-      buildTaskStructure(tasks).parentByKey.get('tree.md:2'),
-    ).toBe('tree.md:0');
+    expect(buildTaskStructure(tasks).parentByKey.get('tree.md:2')).toBe(
+      'tree.md:0',
+    );
 
     const closed = buildTaskStructure(
       tasks,
@@ -101,9 +98,9 @@ describe('task structure boundaries', () => {
         ],
       ]),
     );
-    expect(
-      structure.checkboxEntriesByParentKey.get('tree.md:0'),
-    ).toHaveLength(1);
+    expect(structure.checkboxEntriesByParentKey.get('tree.md:0')).toHaveLength(
+      1,
+    );
   });
 
   it('treats an archived branch as a boundary', () => {

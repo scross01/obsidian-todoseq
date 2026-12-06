@@ -5,11 +5,7 @@
  * lines are deliberately absent: their effect is "preserve the current group",
  * which the structure builder gets by simply not seeing an entry.
  */
-export type StructuralEntryKind =
-  | 'heading'
-  | 'prose'
-  | 'checkbox'
-  | 'archived';
+export type StructuralEntryKind = 'heading' | 'prose' | 'checkbox' | 'archived';
 
 export interface StructuralEntry {
   kind: StructuralEntryKind;

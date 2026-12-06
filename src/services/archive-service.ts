@@ -124,7 +124,9 @@ export interface ApplyArchiveDeps {
    */
   getIncomingReferences?: (
     task: import('../types/task').Task,
-  ) => readonly ArchiveIncomingReference[] | Promise<readonly ArchiveIncomingReference[]>;
+  ) =>
+    | readonly ArchiveIncomingReference[]
+    | Promise<readonly ArchiveIncomingReference[]>;
   migrateDependents?: (
     task: import('../types/task').Task,
     incoming: readonly ArchiveIncomingReference[],
@@ -371,10 +373,7 @@ export class ArchiveService {
             });
             continue;
           }
-          if (
-            outcome?.status === 'failed' ||
-            outcome?.status === 'not-found'
-          ) {
+          if (outcome?.status === 'failed' || outcome?.status === 'not-found') {
             skipped.push({
               path: match.path,
               line: match.line,

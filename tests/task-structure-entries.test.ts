@@ -27,13 +27,13 @@ describe('structural entry collection', () => {
     );
 
     expect(
-      entries.filter((entry) => entry.kind === 'heading').map((entry) => entry.line),
+      entries
+        .filter((entry) => entry.kind === 'heading')
+        .map((entry) => entry.line),
     ).toEqual([0, 2]);
     expect(entries.map((entry) => entry.kind)).toContain('prose');
     expect(
-      entries.find(
-        (entry) => entry.kind === 'checkbox' && entry.line === 6,
-      ),
+      entries.find((entry) => entry.kind === 'checkbox' && entry.line === 6),
     ).toMatchObject({ checked: false, indentLength: 0 });
     expect(entries.find((entry) => entry.line === 8)).toMatchObject({
       kind: 'archived',
@@ -58,7 +58,9 @@ describe('structural entry collection', () => {
     );
 
     expect(
-      entries.filter((entry) => entry.kind === 'heading').map((entry) => entry.line),
+      entries
+        .filter((entry) => entry.kind === 'heading')
+        .map((entry) => entry.line),
     ).toEqual([0, 3]);
     expect(entries.find((entry) => entry.line === 1)).toMatchObject({
       kind: 'checkbox',
