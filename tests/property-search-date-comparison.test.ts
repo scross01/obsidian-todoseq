@@ -48,6 +48,7 @@ const testFilesData = [
     due: '2027-01-15',
     created: '2026-02-06',
   },
+  { path: 'task-no-date.md', target: null, due: null, created: '2026-01-01' },
   {
     path: 'task-datetime.md',
     target: null,
