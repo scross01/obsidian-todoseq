@@ -227,9 +227,7 @@ function asarVersion(name: string): number {
   const match = /^obsidian-(\d+)\.(\d+)\.(\d+)\.asar$/.exec(name);
   if (!match) return -1;
   return (
-    Number(match[1]) * 1_000_000 +
-    Number(match[2]) * 1_000 +
-    Number(match[3])
+    Number(match[1]) * 1_000_000 + Number(match[2]) * 1_000 + Number(match[3])
   );
 }
 
