@@ -93,6 +93,7 @@ Do not `git push` unless the user asks.
 - **Editor refresh**: `refreshVisibleEditorDecorations()` uses `requestMeasure()` + `dispatch()` + `setTimeout` sequence to force decoration updates
 - **Reader view refresh**: `refreshReaderViewFormatter()` iterates leaves and calls `previewMode.rerender(true)`
 - **Regex caching**: `RegexCache` utility caches compiled regex patterns to avoid repeated compilation during vault scans and searches
+- **Native `instanceof` and windows**: Obsidian 1.16 makes `instanceof` match across windows only for `Node`/`UIEvent` derivatives. `File`, `Blob`, `DOMRect` and `URL` still do not, so check those against the owning window (`doc.defaultView!.File`) or duck-type. `.instanceOf()` is deprecated and lint-banned; native checks on those four classes are lint-banned too.
 
 ## Demo Content Guidelines
 
