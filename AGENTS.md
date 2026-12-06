@@ -187,3 +187,21 @@ await page.evaluate(() => {
 ```
 
 Or use the inspection script pattern: bootstrap fixtures, launch Obsidian via the test harness, connect via CDP, then `closeObsidian(browser)` when done. See `obsidian-launcher.ts` for the full setup sequence.
+
+### Validating the installed Obsidian version
+
+The installer's `Info.plist` and `Resources/obsidian.asar` describe the bundle,
+not necessarily the running app: the in-app updater stages newer builds at
+`~/Library/Application Support/obsidian/obsidian-<version>.asar` and the app
+loads that file.
+
+- See which version is actually running by checking the asar the live process
+  has open: `lsof -p $(pgrep -f "/Obsidian") | grep .asar` — look for
+  `obsidian-<version>.asar` under `~/Library/Application Support/obsidian/`.
+- The isolated test harness uses a fresh `--user-data-dir`, so its updater stub
+  falls back to the bundle's `Resources/obsidian.asar`. To run tests against the
+  real running version, copy the staged `obsidian-<version>.asar` into the
+  fixture `USER_DATA_DIR` before launch.
+- In a renderer session `document.title` reflects the loaded asar, while
+  `navigator.userAgent`'s `obsidian/<ver>` can be stale shell metadata — trust
+  the title/asar, not the UA.
