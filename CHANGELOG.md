@@ -2,6 +2,9 @@
 
 ## 0.24.0
 
+- The archive preview now states how many tasks will be archived, shows the
+  state rewrite once instead of on every row, and reports a failed run inside
+  the dialog with a Retry button instead of pointing at the console.
 - TODOseq now requires Obsidian 1.16 or later.
 - Fixed the Task List settings panel so its three options stay compact under
   the toolbar instead of rendering as full setting cards on Obsidian 1.16.

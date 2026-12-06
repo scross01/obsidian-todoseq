@@ -3217,6 +3217,19 @@ li.todoseq-embedded-task-item,
   white-space: nowrap;
 }
 
+/* Shared state rewrite, stated once when every rendered row carries the
+   same mapping (plan 135) — chip styling, sized to its content. */
+.todoseq-archive-preview-mapping {
+  width: fit-content;
+  font-family: var(--font-monospace);
+  font-size: var(--font-ui-smaller);
+  color: var(--text-muted);
+  border: 1px solid var(--background-modifier-border);
+  border-radius: var(--tag-radius, var(--radius-s));
+  padding: var(--size-2-1) var(--size-2-2);
+  white-space: nowrap;
+}
+
 .todoseq-archive-empty {
   border: 1px dashed var(--background-modifier-border);
   border-radius: var(--radius-s);
@@ -3248,6 +3261,26 @@ li.todoseq-embedded-task-item,
   display: flex;
   justify-content: flex-end;
   gap: var(--size-4-2);
+}
+
+/* Inline failure report (plan 135): the run failed before writing anything.
+   Error-toned, with the Retry button beside the message. Its own display:
+   flex would outrank the generic .todoseq-hidden rule, so the hide needs a
+   scoped variant — same pattern as .todoseq-archive-bulk.todoseq-hidden. */
+.todoseq-archive-failure {
+  display: flex;
+  align-items: center;
+  gap: var(--size-4-2);
+  color: var(--text-error);
+  font-size: var(--font-ui-smaller);
+}
+
+.todoseq-archive-failure.todoseq-hidden {
+  display: none;
+}
+
+.todoseq-archive-failure-message {
+  flex: 1;
 }
 
 /* Mobile: full-width centered dialog with larger touch targets. The preview
