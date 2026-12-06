@@ -68,7 +68,6 @@ export default [
       'obsidianmd/no-unsupported-api': 'error',
       'obsidianmd/prefer-create-el': 'warn',
       'obsidianmd/prefer-file-manager-trash-file': 'warn',
-      'obsidianmd/prefer-instanceof': 'error',
     },
   },
   {

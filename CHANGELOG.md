@@ -2,6 +2,7 @@
 
 ## 0.24.0
 
+- TODOseq now requires Obsidian 1.16 or later.
 - Fixed the Task List settings panel so its three options stay compact under
   the toolbar instead of rendering as full setting cards on Obsidian 1.16.
 - Fixed date filters and date comparisons ignoring page properties that include

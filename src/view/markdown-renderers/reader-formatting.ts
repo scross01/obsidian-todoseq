@@ -304,7 +304,7 @@ export class ReaderViewFormatter {
     }
 
     for (const item of taskItems) {
-      if (!item.instanceOf(HTMLElement)) continue;
+      if (!(item instanceof HTMLElement)) continue;
       // A task-list item contains its paragraph; processing both removes the
       // badge the first pass just added. Keep the list item as the owner.
       if (item.closest('.task-list-item') && !item.matches('.task-list-item')) {
@@ -880,7 +880,7 @@ export class ReaderViewFormatter {
     const checkboxes = element.querySelectorAll('.task-list-item-checkbox');
 
     checkboxes.forEach((checkbox) => {
-      if (!checkbox.instanceOf(HTMLElement)) {
+      if (!(checkbox instanceof HTMLElement)) {
         return;
       }
       // Check if this checkbox is inside an embedded transclusion
@@ -1195,7 +1195,7 @@ export class ReaderViewFormatter {
       // Skip if quote/callout blocks are disabled and this element is inside one
       if (
         !includeCalloutBlocks &&
-        taskElement.instanceOf(HTMLElement) &&
+        taskElement instanceof HTMLElement &&
         this.isInQuoteOrCalloutBlock(taskElement)
       ) {
         return;
@@ -1205,7 +1205,7 @@ export class ReaderViewFormatter {
 
       // Get keyword from the formatted keyword element (needed for checkbox styling)
       let keyword: string | null = null;
-      if (taskElement.instanceOf(HTMLElement)) {
+      if (taskElement instanceof HTMLElement) {
         const keywordSpan = taskElement.querySelector(
           '.todoseq-keyword-formatted',
         );
@@ -1215,14 +1215,14 @@ export class ReaderViewFormatter {
       if (taskParagraph) {
         // Process tasks with paragraph elements (standard case)
         this.processParagraphForTasks(taskParagraph);
-      } else if (taskElement.instanceOf(HTMLElement)) {
+      } else if (taskElement instanceof HTMLElement) {
         // Process tasks without paragraph elements (direct text in li)
         this.processTaskListItemDirectly(taskElement);
       }
 
       // Add data-task attribute and checked state for checkbox styling
       // This allows CSS to apply the TODOseq active task style or theme styles
-      if (taskElement.instanceOf(HTMLElement)) {
+      if (taskElement instanceof HTMLElement) {
         const checkbox: HTMLInputElement | null = taskElement.querySelector(
           '.task-list-item-checkbox',
         );
@@ -1275,7 +1275,7 @@ export class ReaderViewFormatter {
         return;
       }
 
-      if (paragraph.instanceOf(HTMLElement)) {
+      if (paragraph instanceof HTMLElement) {
         // Skip if quote/callout blocks are disabled and this paragraph is inside one
         if (!includeCalloutBlocks && this.isInQuoteOrCalloutBlock(paragraph)) {
           return;
@@ -1301,7 +1301,7 @@ export class ReaderViewFormatter {
         return;
       }
 
-      if (heading.instanceOf(HTMLElement)) {
+      if (heading instanceof HTMLElement) {
         // Skip if quote/callout blocks are disabled and this heading is inside one
         if (!includeCalloutBlocks && this.isInQuoteOrCalloutBlock(heading)) {
           return;
@@ -1334,19 +1334,19 @@ export class ReaderViewFormatter {
       // Skip if quote/callout blocks are disabled and this list item is inside one
       if (
         !includeCalloutBlocks &&
-        listItem.instanceOf(HTMLElement) &&
+        listItem instanceof HTMLElement &&
         this.isInQuoteOrCalloutBlock(listItem)
       ) {
         return;
       }
 
-      if (!listItem.instanceOf(HTMLElement)) {
+      if (!(listItem instanceof HTMLElement)) {
         return;
       }
 
       // Try to find a paragraph first (standard case)
       const paragraph = listItem.querySelector('p');
-      if (paragraph?.instanceOf(HTMLElement)) {
+      if (paragraph instanceof HTMLElement) {
         this.processParagraphForTasks(paragraph);
         return;
       }
@@ -1372,7 +1372,7 @@ export class ReaderViewFormatter {
     if (cells.length === 0) return;
 
     cells.forEach((cell) => {
-      if (!cell.instanceOf(HTMLElement)) return;
+      if (!(cell instanceof HTMLElement)) return;
 
       const text = cell.textContent || '';
       if (!text.trim()) return;
@@ -1466,13 +1466,13 @@ export class ReaderViewFormatter {
       // Skip if quote/callout blocks are disabled and this element is inside one
       if (
         !includeCalloutBlocks &&
-        taskItem.instanceOf(HTMLElement) &&
+        taskItem instanceof HTMLElement &&
         this.isInQuoteOrCalloutBlock(taskItem)
       ) {
         return;
       }
 
-      if (!taskItem.instanceOf(HTMLElement)) {
+      if (!(taskItem instanceof HTMLElement)) {
         return;
       }
 
@@ -1492,13 +1492,13 @@ export class ReaderViewFormatter {
       // Skip if quote/callout blocks are disabled and this element is inside one
       if (
         !includeCalloutBlocks &&
-        listItem.instanceOf(HTMLElement) &&
+        listItem instanceof HTMLElement &&
         this.isInQuoteOrCalloutBlock(listItem)
       ) {
         return;
       }
 
-      if (!listItem.instanceOf(HTMLElement)) {
+      if (!(listItem instanceof HTMLElement)) {
         return;
       }
 
@@ -1518,13 +1518,13 @@ export class ReaderViewFormatter {
       // Skip if quote/callout blocks are disabled and this paragraph is inside one
       if (
         !includeCalloutBlocks &&
-        paragraph.instanceOf(HTMLElement) &&
+        paragraph instanceof HTMLElement &&
         this.isInQuoteOrCalloutBlock(paragraph)
       ) {
         return;
       }
 
-      if (!paragraph.instanceOf(HTMLElement)) {
+      if (!(paragraph instanceof HTMLElement)) {
         return;
       }
 
@@ -1558,13 +1558,13 @@ export class ReaderViewFormatter {
       // Skip if quote/callout blocks are disabled and this heading is inside one
       if (
         !includeCalloutBlocks &&
-        heading.instanceOf(HTMLElement) &&
+        heading instanceof HTMLElement &&
         this.isInQuoteOrCalloutBlock(heading)
       ) {
         return;
       }
 
-      if (!heading.instanceOf(HTMLElement)) {
+      if (!(heading instanceof HTMLElement)) {
         return;
       }
 
@@ -1588,7 +1588,7 @@ export class ReaderViewFormatter {
     // Process table cells with task keywords
     const tableCells = element.querySelectorAll('td');
     tableCells.forEach((cell) => {
-      if (!cell.instanceOf(HTMLElement)) return;
+      if (!(cell instanceof HTMLElement)) return;
       this.processPriorityPillsInElement(cell);
     });
   }
@@ -1624,7 +1624,7 @@ export class ReaderViewFormatter {
     const tagLinks = element.querySelectorAll('a.tag');
 
     tagLinks.forEach((tagLink) => {
-      if (!tagLink.instanceOf(HTMLElement)) {
+      if (!(tagLink instanceof HTMLElement)) {
         return;
       }
 
@@ -2710,7 +2710,7 @@ export class ReaderViewFormatter {
     const taskContainers = element.querySelectorAll('.todoseq-task');
 
     taskContainers.forEach((taskContainer) => {
-      if (!taskContainer.instanceOf(HTMLElement)) {
+      if (!(taskContainer instanceof HTMLElement)) {
         return;
       }
 
@@ -2733,7 +2733,7 @@ export class ReaderViewFormatter {
     // Process date keywords inside table cells
     const tableCells = element.querySelectorAll('.table-cell-wrapper, td');
     tableCells.forEach((cell) => {
-      if (!cell.instanceOf(HTMLElement)) return;
+      if (!(cell instanceof HTMLElement)) return;
       const text = cell.textContent || '';
       if (
         !text.includes('SCHEDULED:') &&
@@ -2802,7 +2802,7 @@ export class ReaderViewFormatter {
     // Process DESCRIPTION: inside table cells
     const tableCells = element.querySelectorAll('td');
     tableCells.forEach((cell) => {
-      if (!cell.instanceOf(HTMLElement)) return;
+      if (!(cell instanceof HTMLElement)) return;
       const text = cell.textContent || '';
       if (!text.includes('DESCRIPTION:')) return;
 
@@ -3421,7 +3421,7 @@ export class ReaderViewFormatter {
     const keywords = element.querySelectorAll('.todoseq-keyword-formatted');
 
     keywords.forEach((keyword: Element) => {
-      if (!keyword.instanceOf(HTMLElement)) {
+      if (!(keyword instanceof HTMLElement)) {
         return;
       }
 
