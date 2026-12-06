@@ -487,7 +487,7 @@ The unified `updateTask` entry is also the blocked-completion gate. Before it re
 - **Responsibility**: Abstract base class for modal dialogs providing common functionality for dialog management
 - **Key Patterns**: Single-instance active dialog management, backdrop handling, keyboard navigation, positioning logic
 - **Interface**: `hide()`, `isVisible()`, `cleanup()`, `positionDialog()`, `attachGlobalListeners()`, `detachGlobalListeners()`, `moveFocus()`
-- **Features**: Global menu management (only one menu open at a time); phone-specific backdrop and centered positioning; desktop cursor-based positioning with viewport bounds checking; arrow key navigation; scroll-to-hide behavior; mobile touch suppression delay
+- **Features**: Global menu management (only one menu open at a time); phone-specific backdrop and centered positioning; desktop cursor-based positioning with viewport bounds checking; arrow key navigation; scroll-to-hide behavior; mobile touch suppression delay. Listeners and positioning bind to the host element's `doc`/`win` via `src/utils/element-context.ts`, so popups stay in pop-out windows and the Obsidian 1.16 phone sidebar document.
 - **Subclasses**: DatePicker, TaskContextMenu (`StateMenuBuilder` is a standalone class, not a `BaseDialog` subclass)
 
 **BaseDropdown** (`src/view/components/base-dropdown.ts`)
@@ -495,7 +495,7 @@ The unified `updateTask` entry is also the blocked-completion gate. Before it re
 - **Responsibility**: Abstract base class for dropdown components providing common positioning, event handling, and keyboard navigation
 - **Key Patterns**: Input-relative positioning, visibility change callbacks, blur handling
 - **Interface**: `show()`, `hide()`, `isVisible()`, `handleKeyDown()`, `updatePosition()`, `setOnVisibilityChange()`, `cleanup()`
-- **Features**: Positioned below input element; tracks visibility state; keyboard navigation (ArrowDown, ArrowUp, Enter, Escape, Tab); resize and scroll repositioning
+- **Features**: Positioned below input element; tracks visibility state; keyboard navigation (ArrowDown, ArrowUp, Enter, Escape, Tab); resize and scroll repositioning. Position and events bind to the input's owning document/window via `src/utils/element-context.ts`.
 - **Subclasses**: SearchOptionsDropdown, SearchSuggestionDropdown
 
 **TaskDragDropHandler** (`src/view/task-list/task-drag-drop.ts`)

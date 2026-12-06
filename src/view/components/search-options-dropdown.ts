@@ -660,7 +660,7 @@ export class SearchOptionsDropdown extends BaseDropdown {
       const focusableElements = this.getFocusableElements();
       const firstElement = focusableElements[0];
       const lastElement = focusableElements[focusableElements.length - 1];
-      const activeElement = window.activeDocument.activeElement;
+      const activeElement = this.doc.activeElement;
 
       if (e.key === 'Tab') {
         if (e.shiftKey && activeElement === firstElement) {

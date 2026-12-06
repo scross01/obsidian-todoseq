@@ -10,6 +10,8 @@
 - Fixed the phone layout on landscape phones and in Obsidian's phone mode
   after the layout switches, so task menus and the date picker stay centered
   with a backdrop instead of opening as desktop popups.
+- Fixed task menus and date pickers opened from the phone sidebar so they stay
+  centered, respond to the keyboard, and dismiss when the sidebar scrolls.
 
 ## 0.23.2
 

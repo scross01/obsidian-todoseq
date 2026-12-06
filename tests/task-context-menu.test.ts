@@ -618,6 +618,7 @@ describe('TaskContextMenu', () => {
         null,
         null,
         null,
+        expect.any(Document),
       );
     });
   });
@@ -1083,6 +1084,7 @@ describe('TaskContextMenu', () => {
         null,
         null,
         null,
+        expect.any(Document),
       );
     });
   });

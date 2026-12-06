@@ -10,6 +10,7 @@
  */
 import { Platform } from 'obsidian';
 import { isPhoneDevice } from '../../utils/mobile-utils';
+import { ownerDocumentOf, ownerWindowOf } from '../../utils/element-context';
 
 export abstract class BaseDialog {
   protected containerEl: HTMLElement | null = null;
@@ -23,6 +24,12 @@ export abstract class BaseDialog {
   protected contextmenuHandler: ((e: MouseEvent) => void) | null = null;
   protected keydownHandler: ((e: KeyboardEvent) => void) | null = null;
   protected scrollHandler: (() => void) | null = null;
+
+  // Document/window that owned the listeners and the deferred click timeout,
+  // captured at attach time so detach removes from the exact same objects.
+  private listenerDoc: Document | null = null;
+  private listenerWin: Window | null = null;
+  private deferredClickTimeout: number | null = null;
 
   // Global menu management - only one menu can be open at a time
   private static activeDialog: BaseDialog | null = null;
@@ -71,7 +78,8 @@ export abstract class BaseDialog {
   protected addBackdrop(): void {
     if (!this.containerEl) return;
 
-    this.backdropEl = createDiv({ cls: 'todoseq-backdrop' });
+    const doc = ownerDocumentOf(this.containerEl);
+    this.backdropEl = doc.body.createDiv({ cls: 'todoseq-backdrop' });
     this.backdropEl.addEventListener('click', () => {
       this.hide();
     });
@@ -135,8 +143,9 @@ export abstract class BaseDialog {
     const dialogWidth = rect.width || defaultWidth;
     const dialogHeight = rect.height || defaultHeight;
 
-    const viewportWidth = window.innerWidth;
-    const viewportHeight = window.innerHeight;
+    const win = ownerWindowOf(this.containerEl);
+    const viewportWidth = win.innerWidth;
+    const viewportHeight = win.innerHeight;
 
     let left: number;
     let top: number;
@@ -171,9 +180,15 @@ export abstract class BaseDialog {
   }
 
   /**
-   * Attach global event listeners.
+   * Attach global event listeners to the document/window that own the dialog.
    */
   protected attachGlobalListeners(): void {
+    if (!this.containerEl) return;
+    const doc = ownerDocumentOf(this.containerEl);
+    const win = ownerWindowOf(this.containerEl);
+    this.listenerDoc = doc;
+    this.listenerWin = win;
+
     const suppressUntil = Platform.isMobile ? Date.now() + 500 : 0;
 
     this.documentClickHandler = (e: MouseEvent) => {
@@ -204,47 +219,49 @@ export abstract class BaseDialog {
     // Use setTimeout to avoid the same click that opened the menu from closing it
     const clickHandler = this.documentClickHandler;
     const contextmenuHandler = this.contextmenuHandler;
-    window.setTimeout(() => {
+    this.deferredClickTimeout = win.setTimeout(() => {
       if (clickHandler) {
-        window.activeDocument.addEventListener('click', clickHandler);
+        doc.addEventListener('click', clickHandler);
       }
       if (contextmenuHandler) {
-        window.activeDocument.addEventListener(
-          'contextmenu',
-          contextmenuHandler,
-        );
+        doc.addEventListener('contextmenu', contextmenuHandler);
       }
     }, 0);
-    window.activeDocument.addEventListener('keydown', this.keydownHandler);
-    window.addEventListener('scroll', this.scrollHandler, { passive: true });
+    doc.addEventListener('keydown', this.keydownHandler);
+    win.addEventListener('scroll', this.scrollHandler, { passive: true });
   }
 
   /**
-   * Detach global event listeners.
+   * Detach global event listeners from the document/window that owned them.
    */
   protected detachGlobalListeners(): void {
-    if (this.documentClickHandler) {
-      window.activeDocument.removeEventListener(
-        'click',
-        this.documentClickHandler,
-      );
+    const doc = this.listenerDoc;
+    const win = this.listenerWin;
+
+    if (this.deferredClickTimeout !== null && win) {
+      win.clearTimeout(this.deferredClickTimeout);
+      this.deferredClickTimeout = null;
+    }
+
+    if (doc && this.documentClickHandler) {
+      doc.removeEventListener('click', this.documentClickHandler);
       this.documentClickHandler = null;
     }
-    if (this.contextmenuHandler) {
-      window.activeDocument.removeEventListener(
-        'contextmenu',
-        this.contextmenuHandler,
-      );
+    if (doc && this.contextmenuHandler) {
+      doc.removeEventListener('contextmenu', this.contextmenuHandler);
       this.contextmenuHandler = null;
     }
-    if (this.keydownHandler) {
-      window.activeDocument.removeEventListener('keydown', this.keydownHandler);
+    if (doc && this.keydownHandler) {
+      doc.removeEventListener('keydown', this.keydownHandler);
       this.keydownHandler = null;
     }
-    if (this.scrollHandler) {
-      window.removeEventListener('scroll', this.scrollHandler);
+    if (win && this.scrollHandler) {
+      win.removeEventListener('scroll', this.scrollHandler);
       this.scrollHandler = null;
     }
+
+    this.listenerDoc = null;
+    this.listenerWin = null;
   }
 
   /**

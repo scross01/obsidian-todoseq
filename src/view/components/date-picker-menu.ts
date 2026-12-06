@@ -94,6 +94,7 @@ export class DatePicker extends BaseDialog {
     initialDate?: Date | null,
     initialRepeat?: DateRepeatInfo | null,
     initialWarningPeriod?: WarningPeriodInfo | null,
+    host?: Document,
   ): Promise<void> {
     this.mode = mode;
 
@@ -128,7 +129,7 @@ export class DatePicker extends BaseDialog {
       this.currentMonth = new Date();
     }
 
-    await this.buildPicker();
+    await this.buildPicker(host);
     this.positionDialog(position.x, position.y);
     this.attachGlobalListeners();
 
@@ -192,8 +193,9 @@ export class DatePicker extends BaseDialog {
 
   // ─── DOM Building ──────────────────────────────────────────────
 
-  private async buildPicker(): Promise<void> {
-    this.containerEl = activeDocument.body.createDiv({
+  private async buildPicker(host?: Document): Promise<void> {
+    const doc = host ?? activeDocument;
+    this.containerEl = doc.body.createDiv({
       cls: 'menu todoseq-date-picker',
       attr: { role: 'menu' },
     });
