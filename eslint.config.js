@@ -13,6 +13,7 @@ export default [
       'versions.json',
       'scripts/**',
       'demos/**',
+      'video/**',
       '.*/**',
       'examples/**',
       'docs/**',

@@ -34,6 +34,16 @@ coverage/
 Makefile
 test-results/.last-run.json
 
+# Video renders
+video/out/
+
+# Video asset bundle: rebuilt from the capture and the fetched fonts by
+# `npm run video:assets`, so it is generated, never committed.
+video/src/assets.generated.ts
+
+# Brand fonts: pinned by `video/scripts/fonts.mjs` and fetched on demand.
+video/assets/fonts/
+
 # VitePress build output
 docs/.vitepress/dist
 docs/.vitepress/cache

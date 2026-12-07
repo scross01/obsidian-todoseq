@@ -4,3 +4,4 @@ docs/task-entry.md
 manifest.json
 versions.json
 main.js
+video/src/assets.generated.ts
