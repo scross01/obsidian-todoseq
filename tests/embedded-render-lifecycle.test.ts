@@ -71,6 +71,7 @@ const params = {
   excludeTags: [],
   states: [],
   search: '',
+  searchQuery: '',
 };
 
 function task(text: string): Task {
@@ -363,7 +364,7 @@ describe('dashboard render ownership', () => {
     installObsidianDomMocks();
     jest
       .spyOn(TodoseqDashboardParser, 'parse')
-      .mockReturnValue({ error: null } as never);
+      .mockReturnValue({ error: null, searchQuery: '' } as never);
   });
 
   beforeEach(() => {

@@ -4,6 +4,7 @@ import { EmbeddedTaskListRenderer } from './task-list-renderer';
 import { EmbeddedTaskListManager } from './task-list-manager';
 import { TodoseqCodeBlockParser } from './code-block-parser';
 import { TodoTrackerSettings } from '../../settings/settings-types';
+import { interpolateSearchQuery } from '../../utils/search-interpolation';
 
 /**
  * Handles real-time updates for embedded task lists.
@@ -217,6 +218,10 @@ export class EmbeddedTaskListEventHandler {
         this.renderer.renderError(codeBlock.element, params.error);
         return;
       }
+      params.searchQuery = interpolateSearchQuery(
+        params.searchQuery,
+        codeBlock.filePath,
+      );
 
       // Get all tasks
       const allTasks = this.plugin.getTasks();
