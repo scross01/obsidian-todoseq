@@ -59,7 +59,8 @@ export function buildEmptyStateCopy({
     if (!hasHidden) {
       return {
         title: 'No matching tasks',
-        subtitle: 'Try clearing the search or switching view modes.',
+        subtitle:
+          'Try clearing the search or changing view filters to see more tasks.',
       };
     }
     return {
@@ -91,6 +92,37 @@ export function buildEmptyStateCopy({
 
   return {
     title: 'No matching tasks',
-    subtitle: 'Try clearing the search or switching view modes.',
+    subtitle:
+      'Try clearing the search or changing view filters to see more tasks.',
+  };
+}
+
+/**
+ * The one copy source for the "nothing matched" state on the embedded task
+ * list and the dashboard, so the two surfaces cannot drift back into
+ * different voices (plan 138). Never suggests sorting: no sort order can
+ * reveal a task the filter dropped. Presentation-only — no filtering logic
+ * belongs here.
+ */
+export function buildNoMatchCopy({
+  hasSearchQuery,
+  surface,
+}: {
+  hasSearchQuery: boolean;
+  surface: 'embedded-list' | 'dashboard';
+}): EmptyStateCopy {
+  if (surface === 'embedded-list') {
+    return {
+      title: 'No matching tasks',
+      subtitle: hasSearchQuery
+        ? 'Try clearing the search or changing view filters to see more tasks.'
+        : 'No tasks match the current filter.',
+    };
+  }
+  return {
+    title: 'No matching tasks',
+    subtitle: hasSearchQuery
+      ? 'Try clearing the search or changing view filters to see more tasks.'
+      : 'Add a matching task to see it here.',
   };
 }

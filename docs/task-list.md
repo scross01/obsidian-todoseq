@@ -15,7 +15,7 @@ The list follows the vault. Edits, renames and deletions made in Obsidian — or
 
 ### Ribbon
 
-On mobile, TODOseq adds an `Open TODOseq` ribbon icon for opening the Task List. If the ribbon is hidden, turn on **Settings → Interface → Show ribbon**. The [Command Palette](#command-palette) command works whether or not the ribbon is visible.
+On mobile, TODOseq adds an `Open TODOseq` ribbon icon for opening the Task List. If the ribbon is hidden, turn on **Settings → Interface → Show ribbon**. The [Command Palette](#command-palette) command works whether or not the ribbon is visible. Phone chrome follows Obsidian's device mode, so a phone in landscape or with the keyboard open keeps the phone layout instead of switching to tablet/desktop popups.
 
 ### Command Palette
 
@@ -55,6 +55,14 @@ Located at the top of the Task List, the toolbar contains:
 - **View mode icons**: Three buttons for different task display modes
 - **Sort method dropdown**: Choose how tasks are ordered
 - **Task count**: Shows "X of Y tasks" based on current filters
+
+The **sliders button** (last in the toolbar) expands and collapses a compact
+settings panel below the search row with three dropdowns — **Completed tasks:**
+and **Future dated tasks:** control which tasks are shown, and **Task
+descriptions:** controls whether descriptions are included. The panel's rows
+stay compact with small labels, and each dropdown's value sits right-aligned
+against its edge; on mobile it sits in an outlined card with tighter row
+spacing.
 
 ### 2. Task List
 
@@ -133,7 +141,7 @@ The date picker adds a calendar view, a time picker and repeat options.
 
 - **Migrate to today** - Copy the task to today's daily note and replace the original's keyword with the configured [migrated state keyword](settings.md#migrated-state-keyword). Requires the Daily Notes plugin and a configured keyword.
 
-The context menu supports keyboard navigation with arrow keys and Enter to select options, and can be dismissed with Escape. On mobile devices, long-press on a task row opens the context menu.
+The context menu supports keyboard navigation with arrow keys and Enter to select options, and can be dismissed with Escape. On mobile devices, long-press on a task row opens the context menu. When opened from the phone sidebar (or a pop-out window) the menu and its date picker stay in that document, so they stay centered, keep working from the keyboard, and dismiss when the sidebar scrolls. On phones, the menu for changing a task's state uses the device's native menu.
 
 ### Date Picker
 

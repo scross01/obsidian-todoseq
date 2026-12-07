@@ -145,7 +145,17 @@ describe('property search contract', () => {
       createBaseTask({ path, line: 0 }),
     );
 
-    const present = ['a.md', 'b.md', 'c.md', 'd.md', 'e.md', 'f.md', 'g.md', 'i.md', 'l.md'];
+    const present = [
+      'a.md',
+      'b.md',
+      'c.md',
+      'd.md',
+      'e.md',
+      'f.md',
+      'g.md',
+      'i.md',
+      'l.md',
+    ];
     const cases: Array<[string, string[]]> = [
       ['[place]', present],
       ['[place:]', present],
@@ -213,10 +223,7 @@ describe('property search contract', () => {
       await search({ key: 'place', value: 'Other', exact: true }, true),
     ).toEqual(['i.md']);
     expect(
-      await search(
-        { key: 'Place', value: 'Other', keyExact: true },
-        true,
-      ),
+      await search({ key: 'Place', value: 'Other', keyExact: true }, true),
     ).toEqual(['g.md']);
   });
 

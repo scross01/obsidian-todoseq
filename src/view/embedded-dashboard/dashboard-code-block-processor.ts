@@ -16,6 +16,7 @@ import {
   DashboardParameters,
   TodoseqDashboardParser,
 } from './dashboard-parser';
+import { interpolateSearchQuery } from '../../utils/search-interpolation';
 
 /**
  * Processor for todoseq-dashboard code blocks.
@@ -168,6 +169,10 @@ export class DashboardCodeBlockProcessor {
         this.renderer.renderError(el, params, params.error);
         return;
       }
+      params.searchQuery = interpolateSearchQuery(
+        params.searchQuery,
+        ctx.sourcePath,
+      );
 
       const allTasks = this.filterArchivedTasks(this.plugin.getTasks());
       const result = await this.aggregator.aggregate(allTasks, params);
@@ -266,6 +271,11 @@ export class DashboardCodeBlockProcessor {
         this.renderer.renderError(dashboard.el, params, params.error);
         return;
       }
+      params.searchQuery = interpolateSearchQuery(
+        params.searchQuery,
+        dashboard.sourcePath,
+      );
+
       dashboard.params = params;
 
       const result = await this.aggregator.aggregate(

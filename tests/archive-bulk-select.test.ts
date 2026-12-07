@@ -1,15 +1,26 @@
 /**
+ * @jest-environment jsdom
+ *
  * Unit tests for plan-015 deferred items: bulk select-visible/none in the
  * archive dialog preview header, and the title attribute on ellipsized task
- * text. The dialog's DOM interactions are covered by integration specs; these
- * test the pure decision logic the bulk controls rely on.
+ * text. The pure decision logic the bulk controls rely on is tested directly;
+ * the controls' dialog DOM (labels, cap tooltip, count sync) is tested below.
  */
 import {
   computeBulkInclude,
   reconcileInclusions,
   BULK_INCLUDES_VISIBLE_ONLY,
-} from '../src/view/components/archive-dialog';
+  PREVIEW_RENDER_LIMIT,
+} from '../src/view/components/archive-dialog-model';
 import type { ArchiveMatch } from '../src/services/archive-service';
+import { installObsidianDomMocks } from './helpers/obsidian-dom-mock';
+import {
+  createDialogFixture,
+  flushDialogWork,
+  makeArchiveMatch,
+} from './helpers/archive-dialog-fixture';
+
+installObsidianDomMocks();
 
 function makeMatch(path: string, line: number): ArchiveMatch {
   return {
@@ -128,5 +139,56 @@ describe('reconcileInclusions', () => {
 
     expect(included.has('b.md:2')).toBe(false);
     expect(seen.has('b.md:2')).toBe(true);
+  });
+});
+
+describe('bulk controls in the dialog (plan 135)', () => {
+  afterEach(() => {
+    activeDocument.body.innerHTML = '';
+  });
+
+  function openWithMatches(): void {
+    const matches = Array.from({ length: 3 }, (_, i) =>
+      makeArchiveMatch({ path: 'notes.md', line: i + 1 }),
+    );
+    createDialogFixture({ matches }).dialog.open();
+  }
+
+  it('labels the controls Select/Deselect shown and explains the render cap', () => {
+    openWithMatches();
+
+    const buttons = [
+      ...activeDocument.querySelectorAll<HTMLButtonElement>(
+        '.todoseq-archive-bulk-btn',
+      ),
+    ];
+    expect(buttons.map((button) => button.textContent)).toEqual([
+      'Select shown',
+      'Deselect shown',
+    ]);
+    for (const button of buttons) {
+      expect(button.getAttribute('title')).toContain(
+        String(PREVIEW_RENDER_LIMIT),
+      );
+    }
+  });
+
+  it('keeps the preview header count in sync when the bulk controls run', async () => {
+    openWithMatches();
+
+    const header = activeDocument.querySelector<HTMLElement>(
+      '.todoseq-archive-preview-count',
+    );
+    expect(header!.textContent).toBe('3 tasks match · 3 selected');
+
+    const buttons = [
+      ...activeDocument.querySelectorAll<HTMLButtonElement>(
+        '.todoseq-archive-bulk-btn',
+      ),
+    ];
+    buttons[1]!.click(); // Deselect shown
+    await flushDialogWork();
+
+    expect(header!.textContent).toBe('3 tasks match · 0 selected');
   });
 });

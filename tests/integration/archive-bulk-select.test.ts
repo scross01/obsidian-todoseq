@@ -81,16 +81,16 @@ test.describe('Archive dialog bulk select (plan 015)', () => {
     await page.waitForTimeout(200);
   }
 
-  test('exclude visible unchecks rendered rows and updates the apply label', async () => {
+  test('deselect shown unchecks rendered rows and updates the apply label', async () => {
     await seedTasks(30);
     await openDialog();
 
     await expect(page.locator('.todoseq-archive-preview-count')).toHaveText(
-      '30 tasks match',
+      '30 tasks match · 30 selected',
     );
     await expect(page.locator('.mod-cta')).toHaveText('Archive 30 tasks');
 
-    await page.click('.todoseq-archive-bulk-btn:has-text("Exclude visible")');
+    await page.click('.todoseq-archive-bulk-btn:has-text("Deselect shown")');
 
     await expect(page.locator('.mod-cta')).toHaveText('Archive 0 of 30 tasks');
     await expect(page.locator('.mod-cta')).toBeDisabled();
@@ -105,14 +105,14 @@ test.describe('Archive dialog bulk select (plan 015)', () => {
     await closeDialog();
   });
 
-  test('include visible re-checks rows after exclusion', async () => {
+  test('select shown re-checks rows after exclusion', async () => {
     await seedTasks(10);
     await openDialog();
 
-    await page.click('.todoseq-archive-bulk-btn:has-text("Exclude visible")');
+    await page.click('.todoseq-archive-bulk-btn:has-text("Deselect shown")');
     await expect(page.locator('.mod-cta')).toHaveText('Archive 0 of 10 tasks');
 
-    await page.click('.todoseq-archive-bulk-btn:has-text("Include visible")');
+    await page.click('.todoseq-archive-bulk-btn:has-text("Select shown")');
     await expect(page.locator('.mod-cta')).toHaveText('Archive 10 tasks');
     const allChecked = await page.evaluate(() => {
       const boxes = document.querySelectorAll(
@@ -125,19 +125,19 @@ test.describe('Archive dialog bulk select (plan 015)', () => {
     await closeDialog();
   });
 
-  test('bulk scope is the visible slice: excluding visible leaves the count honest at scale', async () => {
+  test('bulk scope is the visible slice: deselecting shown leaves the count honest at scale', async () => {
     await seedTasks(500);
     await openDialog();
 
     await expect(page.locator('.todoseq-archive-preview-count')).toHaveText(
-      '500 tasks match',
+      '500 tasks match · 500 selected',
     );
     await expect(page.locator('.todoseq-archive-more')).toHaveText(
       '+300 more not shown',
     );
 
-    // Excluding the 200 rendered rows leaves the other 300 included.
-    await page.click('.todoseq-archive-bulk-btn:has-text("Exclude visible")');
+    // Deselecting the 200 rendered rows leaves the other 300 included.
+    await page.click('.todoseq-archive-bulk-btn:has-text("Deselect shown")');
     await expect(page.locator('.mod-cta')).toHaveText(
       'Archive 300 of 500 tasks',
     );

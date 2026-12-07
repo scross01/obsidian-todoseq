@@ -1,8 +1,8 @@
 {
 	"id": "todoseq",
 	"name": "TODOseq",
-	"version": "0.23.2",
-	"minAppVersion": "1.14.0",
+	"version": "0.24.0",
+	"minAppVersion": "1.16.0",
 	"description": "Lightweight keyword-based task tracker using Logseq style keywords.",
 	"author": "Stephen Cross",
 	"authorUrl": "https://stephencross.site/",

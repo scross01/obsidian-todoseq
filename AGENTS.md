@@ -93,6 +93,7 @@ Do not `git push` unless the user asks.
 - **Editor refresh**: `refreshVisibleEditorDecorations()` uses `requestMeasure()` + `dispatch()` + `setTimeout` sequence to force decoration updates
 - **Reader view refresh**: `refreshReaderViewFormatter()` iterates leaves and calls `previewMode.rerender(true)`
 - **Regex caching**: `RegexCache` utility caches compiled regex patterns to avoid repeated compilation during vault scans and searches
+- **Native `instanceof` and windows**: Obsidian 1.16 makes `instanceof` match across windows only for `Node`/`UIEvent` derivatives. `File`, `Blob`, `DOMRect` and `URL` still do not, so check those against the owning window (`doc.defaultView!.File`) or duck-type. `.instanceOf()` is deprecated and lint-banned; native checks on those four classes are lint-banned too.
 
 ## Demo Content Guidelines
 
@@ -187,3 +188,27 @@ await page.evaluate(() => {
 ```
 
 Or use the inspection script pattern: bootstrap fixtures, launch Obsidian via the test harness, connect via CDP, then `closeObsidian(browser)` when done. See `obsidian-launcher.ts` for the full setup sequence.
+
+### Validating the installed Obsidian version
+
+The installer's `Info.plist` and `Resources/obsidian.asar` describe the bundle,
+not necessarily the running app: the in-app updater stages newer builds at
+`~/Library/Application Support/obsidian/obsidian-<version>.asar` and the app
+loads that file.
+
+- See which version is actually running by checking the asar the live process
+  has open: `lsof -p $(pgrep -f "/Obsidian") | grep .asar` — look for
+  `obsidian-<version>.asar` under `~/Library/Application Support/obsidian/`.
+- The isolated test harness stages the newest asar the standard profile's
+  updater has downloaded
+  (`~/Library/Application Support/obsidian/obsidian-<version>.asar`) into the
+  fixture `USER_DATA_DIR`, so the tests run the build the desktop app loaded.
+  It uses the installed bundle when the staged file is older, refuses to run
+  when the chosen runtime is below `manifest.json`'s `minAppVersion` (set
+  `OBSIDIAN_ALLOW_UNSUPPORTED_RUNTIME=1` to override), and stages from
+  `OBSIDIAN_RUNTIME_DIR` instead of the macOS profile path when that is set.
+- The launch log prints the staged choice before launch and the renderer's
+  `document.title` / `navigator.userAgent` after connecting.
+- In a renderer session `document.title` reflects the loaded asar, while
+  `navigator.userAgent`'s `obsidian/<ver>` can be stale shell metadata — trust
+  the title/asar, not the UA.

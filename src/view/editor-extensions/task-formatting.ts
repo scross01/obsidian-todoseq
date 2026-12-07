@@ -1449,7 +1449,7 @@ export const taskKeywordPlugin = (
         if (tableCells.length === 0) return;
 
         tableCells.forEach((cell) => {
-          if (!cell.instanceOf(HTMLElement)) return;
+          if (!(cell instanceof HTMLElement)) return;
 
           const text = cell.textContent || '';
           if (!text.trim()) return;

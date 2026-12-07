@@ -429,6 +429,7 @@ The unified `updateTask` entry is also the blocked-completion gate. Before it re
 - **Responsibility**: Context menu generation for task state changes
 - **Key Patterns**: Dynamic menu building, state categorization
 - **Interface**: `getSelectableStatesForMenu()`, menu generation
+- **Menu policy**: Forces a DOM menu on desktop (macOS `nativeMenus` vault config defaults to true); leaves the menu native on mobile, where Obsidian 1.16 renders `Menu` natively and owns placement inside the sidebar document.
 
 **TodoseqCodeBlockProcessor** (`src/view/embedded-task-list/code-block-processor.ts`)
 
@@ -487,7 +488,7 @@ The unified `updateTask` entry is also the blocked-completion gate. Before it re
 - **Responsibility**: Abstract base class for modal dialogs providing common functionality for dialog management
 - **Key Patterns**: Single-instance active dialog management, backdrop handling, keyboard navigation, positioning logic
 - **Interface**: `hide()`, `isVisible()`, `cleanup()`, `positionDialog()`, `attachGlobalListeners()`, `detachGlobalListeners()`, `moveFocus()`
-- **Features**: Global menu management (only one menu open at a time); phone-specific backdrop and centered positioning; desktop cursor-based positioning with viewport bounds checking; arrow key navigation; scroll-to-hide behavior; mobile touch suppression delay
+- **Features**: Global menu management (only one menu open at a time); phone-specific backdrop and centered positioning; desktop cursor-based positioning with viewport bounds checking; arrow key navigation; scroll-to-hide behavior; mobile touch suppression delay. Listeners and positioning bind to the host element's `doc`/`win` via `src/utils/element-context.ts`, so popups stay in pop-out windows and the Obsidian 1.16 phone sidebar document.
 - **Subclasses**: DatePicker, TaskContextMenu (`StateMenuBuilder` is a standalone class, not a `BaseDialog` subclass)
 
 **BaseDropdown** (`src/view/components/base-dropdown.ts`)
@@ -495,7 +496,7 @@ The unified `updateTask` entry is also the blocked-completion gate. Before it re
 - **Responsibility**: Abstract base class for dropdown components providing common positioning, event handling, and keyboard navigation
 - **Key Patterns**: Input-relative positioning, visibility change callbacks, blur handling
 - **Interface**: `show()`, `hide()`, `isVisible()`, `handleKeyDown()`, `updatePosition()`, `setOnVisibilityChange()`, `cleanup()`
-- **Features**: Positioned below input element; tracks visibility state; keyboard navigation (ArrowDown, ArrowUp, Enter, Escape, Tab); resize and scroll repositioning
+- **Features**: Positioned below input element; tracks visibility state; keyboard navigation (ArrowDown, ArrowUp, Enter, Escape, Tab); resize and scroll repositioning. Position and events bind to the input's owning document/window via `src/utils/element-context.ts`.
 - **Subclasses**: SearchOptionsDropdown, SearchSuggestionDropdown
 
 **TaskDragDropHandler** (`src/view/task-list/task-drag-drop.ts`)
@@ -1156,15 +1157,19 @@ graph LR
 - **Responsibility**: Utility class for evaluating property values in search queries, centralizing date parsing, comparison, and evaluation logic
 - **Key Patterns**: Static utility methods, date parsing, comparison operators
 - **Interface**: `matchingKeys()`, `matchesPropertyValue()`, `matchesPropertyFilter()`, `parsePropertyValueAsDate()`, `parseDateForComparison()`, `compareDate()`, `evaluateDateComparison()`
-- **Date Formats**: YYYY-MM-DD, YYYY-MM, YYYY, relative dates (today, tomorrow, overdue), date ranges
+- **Date Formats**: YYYY-MM-DD, YYYY-MM, YYYY, relative dates (today, tomorrow, overdue), date ranges, ISO date-times (value side only: the date is used, the time is ignored)
 - **Used by**: SearchEvaluator, PropertySearchEngine
 
 **MobileUtils** (`src/utils/mobile-utils.ts`)
 
 - **Responsibility**: Mobile device detection utilities for distinguishing phones from tablets
-- **Key Patterns**: Viewport-based detection, platform check
+- **Key Patterns**: Platform-based device mode detection
 - **Interface**: `isPhoneDevice()`
-- **Logic**: Phone = `Platform.isMobile` AND viewport width ≤ 768px (TABLET_BREAKPOINT)
+- **Logic**: Phone = `Platform.isPhone` (Obsidian's device mode): true in mobile
+  apps with very limited screen space, false on tablets and desktop. Landscape
+  phones, folded/unfolded iPhone Duo widths, and live phone/tablet layout
+  switches are classified by the mode Obsidian reports, not a viewport-width
+  guess.
 - **Used by**: BaseDialog, DatePicker, TaskContextMenu
 
 **OrgPatterns** (`src/utils/org-patterns.ts`)

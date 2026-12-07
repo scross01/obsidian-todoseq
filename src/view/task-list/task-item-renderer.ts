@@ -48,6 +48,7 @@ export type TaskLocationOpenCallback = (task: Task) => void | Promise<void>;
 export type TaskContextMenuCallback = (
   task: Task,
   evt: MouseEvent,
+  host?: Document,
 ) => void | Promise<void>;
 
 /**
@@ -409,7 +410,7 @@ export class TaskItemRenderer {
       evt.preventDefault();
       evt.stopPropagation();
       if (this.onContextMenu) {
-        void this.onContextMenu(task, evt);
+        void this.onContextMenu(task, evt, li.ownerDocument);
       }
     });
 
@@ -440,7 +441,7 @@ export class TaskItemRenderer {
               clientY: touch.clientY,
               bubbles: true,
             });
-            void this.onContextMenu(task, syntheticEvt);
+            void this.onContextMenu(task, syntheticEvt, li.ownerDocument);
           }
         }, LONG_PRESS_MS);
       },
@@ -757,7 +758,7 @@ export class TaskItemRenderer {
           cls: 'todo-main-content',
         });
         const todoText = element.querySelector('.todoseq-task-text');
-        if (todoText && todoText.instanceOf(HTMLElement)) {
+        if (todoText && todoText instanceof HTMLElement) {
           // Insert newWrapper before the text wrapper
           const textWrapper = element.querySelector(
             '.todoseq-task-text-wrapper',

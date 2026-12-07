@@ -1,5 +1,32 @@
 # Change Log
 
+## 0.24.0
+
+- Embedded task lists and dashboards now support `{{title}}`, `{{folder}}`,
+  `{{folderPath}}`, and `{{date}}`/`{{time}}` (with optional Moment.js formats)
+  — the containing note's name, folder, folder path, and the current date/time
+  — in their search queries.
+
+- The Task List, embedded task lists and dashboards now share one message and
+  one presentation for their no-matching-tasks state.
+- Blocked-task overrides are now called Complete anyway in the menu, command
+  palette and documentation.
+- The archive preview now states how many tasks will be archived, shows the
+  state rewrite once instead of on every row, and reports a failed run inside
+  the dialog with a Retry button instead of pointing at the console.
+- TODOseq now requires Obsidian 1.16 or later.
+- Fixed the Task List settings panel so its three options stay compact under
+  the toolbar instead of rendering as full setting cards on Obsidian 1.16.
+- Fixed date filters and date comparisons ignoring page properties that include
+  a time, such as a _Date & time_ property written `2026-02-06T09:30`.
+- Fixed the phone layout on landscape phones and in Obsidian's phone mode
+  after the layout switches, so task menus and the date picker stay centered
+  with a backdrop instead of opening as desktop popups.
+- Fixed task menus and date pickers opened from the phone sidebar so they stay
+  centered, respond to the keyboard, and dismiss when the sidebar scrolls.
+- On phones, the menu for changing a task's state now uses the device's native
+  menu like the rest of the app's menus, instead of a custom popup.
+
 ## 0.23.2
 
 - Fixed embedded task lists to render more consistently in Reading view, Live Preview, and inside third-party rendered blocks such as Virtual Content.

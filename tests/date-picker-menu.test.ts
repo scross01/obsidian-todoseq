@@ -27,8 +27,16 @@ jest.mock('obsidian', () => ({
 let mockIsPhoneDevice = false;
 jest.mock('../src/utils/mobile-utils', () => ({
   isPhoneDevice: () => mockIsPhoneDevice,
-  TABLET_BREAKPOINT: 768,
 }));
+// Mirror the picker's locale-aware month label formatting so the assertions
+// below hold in any runtime locale, consistent with the repo's rule that
+// tests not depend on environment (cf. the timezone-independence rule).
+function formatMonthYear(date: Date): string {
+  return date.toLocaleDateString(undefined, {
+    month: 'short',
+    year: 'numeric',
+  });
+}
 
 describe('DatePicker', () => {
   let picker: DatePicker;
@@ -386,8 +394,9 @@ describe('DatePicker', () => {
       const monthLabel = activeDocument.querySelector(
         '.todoseq-date-picker-calendar-month',
       );
-      expect(monthLabel?.textContent).toContain('May');
-      expect(monthLabel?.textContent).toContain('2026');
+      expect(monthLabel?.textContent).toBe(
+        formatMonthYear(new Date(2026, 4, 10)),
+      );
 
       const selectedCells = activeDocument.querySelectorAll(
         '.todoseq-date-picker-calendar-day.selected',
@@ -436,7 +445,7 @@ describe('DatePicker', () => {
         '.todoseq-date-picker-calendar-month',
       )?.textContent;
       expect(monthAfter).not.toBe(monthBefore);
-      expect(monthAfter).toContain('May');
+      expect(monthAfter).toBe(formatMonthYear(new Date(2026, 4, 1)));
     });
 
     it('should navigate to next month when next button is clicked', async () => {
@@ -454,7 +463,7 @@ describe('DatePicker', () => {
         '.todoseq-date-picker-calendar-month',
       )?.textContent;
       expect(monthAfter).not.toBe(monthBefore);
-      expect(monthAfter).toContain('Feb');
+      expect(monthAfter).toBe(formatMonthYear(new Date(2026, 1, 1)));
     });
 
     it('should update day cells when navigating months', async () => {

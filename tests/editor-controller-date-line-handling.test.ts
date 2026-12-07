@@ -312,10 +312,7 @@ describe('Editor Controller - Date Line Handling', () => {
     });
 
     it('should resolve a same-depth nested quoted date line to its task', () => {
-      setupMockEditor([
-        '> > TODO Parent task',
-        '> > SCHEDULED: <2024-01-15>',
-      ]);
+      setupMockEditor(['> > TODO Parent task', '> > SCHEDULED: <2024-01-15>']);
       expect(
         editorController['resolveTaskLineFromCursor'](mockEditor as any, 1),
       ).toBe(0);

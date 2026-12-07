@@ -6,6 +6,8 @@ import {
 } from './aggregation';
 import { DashboardParameters } from './dashboard-parser';
 import { TodoTrackerSettings } from '../../settings/settings-types';
+import { buildNoMatchCopy } from '../task-list/empty-state-copy';
+import { renderEmptyStateView } from '../components/empty-state-view';
 
 /**
  * Renderer for todoseq-dashboard cards (plan 020).
@@ -366,7 +368,7 @@ export class DashboardRenderer {
       });
     }
     if (result.total === 0 || result.groups.length === 0) {
-      this.renderEmptyState(strip);
+      this.renderEmptyState(strip, Boolean(params.searchQuery));
       renderedKeys.set(strip, '');
       return;
     }
@@ -411,7 +413,7 @@ export class DashboardRenderer {
     options: DashboardRenderOptions = {},
   ): void {
     if (result.total === 0 || (result.groups.length === 0 && !result.days)) {
-      this.renderEmptyState(contentRoot);
+      this.renderEmptyState(contentRoot, Boolean(params.searchQuery));
       renderedKeys.set(contentRoot, '');
       return;
     }
@@ -603,7 +605,7 @@ export class DashboardRenderer {
       cls: 'todoseq-dashboard-donut-total',
       text: String(result.total),
     });
-    center.createDiv({ cls: 'todoseq-dashboard-donut-unit', text: 'tasks' });
+    center.createDiv({ cls: 'todoseq-dashboard-donut-unit', text: 'Tasks' });
 
     const legend = wrap.createDiv({ cls: 'todoseq-dashboard-legend' });
     result.groups.forEach((group) => {
@@ -785,20 +787,16 @@ export class DashboardRenderer {
     scale.createSpan({ text: 'MORE' });
   }
 
-  private renderEmptyState(contentRoot: HTMLElement): void {
-    const empty = contentRoot.createDiv({ cls: 'todoseq-dashboard-empty' });
-    const icon = empty.createDiv({ cls: 'todoseq-dashboard-empty-icon' });
-    setIcon(icon, 'search');
-    // Mockup layout: icon left, title + hint stacked to the right of it
-    const text = empty.createDiv({ cls: 'todoseq-dashboard-empty-text' });
-    text.createDiv({
-      cls: 'todoseq-dashboard-empty-title',
-      text: 'No tasks match',
-    });
-    text.createDiv({
-      cls: 'todoseq-dashboard-empty-hint',
-      text: "Nothing in the vault matches this dashboard's search. Adjust the query, or add matching tasks.",
-    });
+  private renderEmptyState(
+    contentRoot: HTMLElement,
+    hasSearchQuery: boolean,
+  ): void {
+    // One copy source and one presentation shared with the embedded task
+    // list and the Task List (plan 138).
+    renderEmptyStateView(
+      contentRoot,
+      buildNoMatchCopy({ hasSearchQuery, surface: 'dashboard' }),
+    );
   }
 
   // ------------------------------------------------------------------

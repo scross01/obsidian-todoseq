@@ -4,6 +4,7 @@ import {
   CDP_PORT,
   REPO_ROOT,
   rmrf,
+  stageLatestRuntimeAsar,
   TEST_VAULT_DIR,
   USER_DATA_DIR,
 } from './harness';
@@ -52,6 +53,26 @@ export default async function globalSetup(): Promise<void> {
     // may still be using.
     fixturesTouched = true;
     bootstrapFixtures();
+    const runtime = stageLatestRuntimeAsar();
+    console.debug(
+      runtime.source === 'staged'
+        ? `Obsidian runtime: ${runtime.version ?? 'unknown'} (staged asar)`
+        : `Obsidian runtime: ${runtime.version ?? 'unknown'} (installed bundle)`,
+    );
+    if (runtime.warning) {
+      if (process.env.OBSIDIAN_ALLOW_UNSUPPORTED_RUNTIME === '1') {
+        console.debug(
+          `[runtime] ${runtime.warning} (allowed by OBSIDIAN_ALLOW_UNSUPPORTED_RUNTIME)`,
+        );
+      } else {
+        throw new Error(
+          `${runtime.warning} Install a newer Obsidian, set ` +
+            `OBSIDIAN_RUNTIME_DIR to a directory holding a matching ` +
+            `obsidian-<version>.asar, or set ` +
+            `OBSIDIAN_ALLOW_UNSUPPORTED_RUNTIME=1 to run anyway.`,
+        );
+      }
+    }
     await owner.startControlServer();
     owner.writeDescriptor();
     await owner.start();

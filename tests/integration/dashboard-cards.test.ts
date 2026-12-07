@@ -138,7 +138,7 @@ async function openDashboardInReadingMode(): Promise<void> {
       return (
         cards.length >= 2 &&
         cards[0].querySelector('.todoseq-dashboard-bar-row') !== null &&
-        cards[1].querySelector('.todoseq-dashboard-empty') !== null
+        cards[1].querySelector('.todoseq-empty-state') !== null
       );
     },
     { timeout: 15_000 },
@@ -317,12 +317,13 @@ test.describe('Dashboard cards', () => {
       )
       .filter({ hasText: 'Empty check' })
       .first();
-    await expect(emptyCard.locator('.todoseq-dashboard-empty')).toBeVisible();
-    await expect(emptyCard.locator('.todoseq-dashboard-empty')).toContainText(
-      'No tasks match',
+    await expect(emptyCard.locator('.todoseq-empty-state')).toBeVisible();
+    // The card has an active search query: the query-narrowed copy.
+    await expect(emptyCard.locator('.todoseq-empty-state')).toContainText(
+      'No matching tasks',
     );
-    await expect(emptyCard.locator('.todoseq-dashboard-empty')).toContainText(
-      'Nothing in the vault matches',
+    await expect(emptyCard.locator('.todoseq-empty-state')).toContainText(
+      'Try clearing the search or changing view filters to see more tasks.',
     );
   });
 });

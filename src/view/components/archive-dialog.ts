@@ -1,11 +1,19 @@
-import { App, Notice } from 'obsidian';
-import {
-  ArchiveStateMapping,
-  TodoTrackerSettings,
-} from '../../settings/settings-types';
+import { App, Notice, setTooltip } from 'obsidian';
+import { TodoTrackerSettings } from '../../settings/settings-types';
 import { KeywordManager } from '../../utils/keyword-manager';
 import { DateUtils } from '../../utils/date-utils';
 import { Task } from '../../types/task';
+import {
+  ArchiveMappingRow,
+  buildArchiveMappingRows,
+  computeBulkInclude,
+  findAliasMappingGroup,
+  getMatchKey,
+  getSharedMappingLabel,
+  mergeMappingRowsIntoStored,
+  PREVIEW_RENDER_LIMIT,
+  reconcileInclusions,
+} from './archive-dialog-model';
 import {
   ApplyArchiveDeps,
   ArchiveCandidate,
@@ -70,144 +78,6 @@ interface ArchiveDialogPlugin {
 }
 
 /**
- * One settings/mapping row for the Auto-Archive dialog and settings section.
- * Derived from the user's completed-keyword set plus any stored mappings, so
- * it stays valid by construction: only real keywords appear as sources, and
- * only real archived-group keywords are offered as targets.
- */
-export interface ArchiveMappingRow {
-  /** Completed-state keyword this row configures (e.g. DONE, CANCELLED). */
-  source: string;
-  /** Whether this mapping participates in archive runs. */
-  enabled: boolean;
-  /** Target archived-group keyword (e.g. ARCHIVED, ABANDONED). */
-  target: string;
-  /** True when the stored target is no longer a valid archived keyword. */
-  targetInvalid: boolean;
-  /** Valid target options for this row's dropdown (archived keywords, order preserved). */
-  validTargets: string[];
-}
-
-/**
- * Build one mapping row per completed keyword. Stored mappings carry over
- * `enabled`/`target`; unmapped sources default to disabled with the default
- * target. First stored mapping wins when duplicates exist. Targets that are
- * no longer valid archived keywords are flagged (targetInvalid) but left
- * untouched until the user changes them.
- */
-export function buildArchiveMappingRows(
-  completedKeywords: string[],
-  archivedKeywords: string[],
-  stored: ArchiveStateMapping[],
-  defaultTarget: string,
-): ArchiveMappingRow[] {
-  const storedBySource = new Map<string, ArchiveStateMapping>();
-  for (const mapping of stored) {
-    if (!storedBySource.has(mapping.source)) {
-      storedBySource.set(mapping.source, mapping);
-    }
-  }
-
-  return completedKeywords.map((source) => {
-    const mapping = storedBySource.get(source);
-    const target = mapping ? mapping.target : defaultTarget;
-    return {
-      source,
-      enabled: mapping ? mapping.enabled : false,
-      target,
-      targetInvalid:
-        mapping !== undefined && !archivedKeywords.includes(mapping.target),
-      validTargets: archivedKeywords,
-    };
-  });
-}
-
-/**
- * Inverse of buildArchiveMappingRows for persistence: rows → stored
- * mappings. Keeps disabled rows and invalid targets so user configuration
- * survives keyword-set changes (invalid targets are simply unusable at run
- * time — the evaluator validates them).
- */
-export function toStateMappings(
-  rows: ArchiveMappingRow[],
-): ArchiveStateMapping[] {
-  return rows.map((row) => ({
-    source: row.source,
-    enabled: row.enabled,
-    target: row.target,
-  }));
-}
-
-/**
- * Merge dialog rows into the stored mappings WITHOUT dropping concurrent
- * writes for sources the dialog does not render (bugfix: the previous
- * whole-array replacement wiped settings-tab toggle changes made while the
- * dialog was open — the two surfaces are simultaneous writers because the
- * dialog opens from the settings tab).
- *
- * - For every source present in `rows`, the dialog's value wins (the user
- *   just changed it there).
- * - Stored entries for unrendered sources pass through untouched (both
- *   known-but-unrendered keywords and legacy entries for removed keywords).
- *
- * Pure: returns a new array; the caller assigns it.
- */
-export function mergeMappingRowsIntoStored(
-  rows: ArchiveMappingRow[],
-  stored: ArchiveStateMapping[],
-): ArchiveStateMapping[] {
-  const rowSources = new Set(rows.map((row) => row.source));
-  const passthrough = stored.filter((m) => !rowSources.has(m.source));
-  return [...passthrough, ...toStateMappings(rows)];
-}
-
-/** Render cap for the preview list — beyond this, show a muted "N more" footer. */
-const PREVIEW_RENDER_LIMIT = 200;
-
-/**
- * Bulk include controls are scoped to the VISIBLE slice (the rendered rows
- * up to PREVIEW_RENDER_LIMIT), never the whole match set — "select all N"
- * for unrendered rows is a different product decision (plan 015).
- */
-export const BULK_INCLUDES_VISIBLE_ONLY = true;
-
-/**
- * Compute the key sets for a bulk include/exclude of the visible preview
- * rows. Pure so the scope rule stays unit-testable: include mode returns the
- * visible keys to add; exclude mode returns them for removal. Sets are
- * deduplicated and disjoint by construction.
- */
-export function computeBulkInclude(
-  visibleKeys: string[],
-  include: boolean,
-): { includeKeys: string[]; excludeKeys: string[] } {
-  const unique = Array.from(new Set(visibleKeys));
-  if (include) {
-    return { includeKeys: unique, excludeKeys: [] };
-  }
-  return { includeKeys: [], excludeKeys: unique };
-}
-
-/** Canonical selection identity — same shape as getTaskKey (task-utils): table-cell siblings share path:line. */
-export type ArchiveMatchKeyInput = Pick<ArchiveMatch, 'path' | 'line'> & {
-  tableCell?: { cellIndex: number };
-};
-
-/**
- * Canonical selection key for a preview match: `path:line`, or
- * `path:line:cellIndex` for table-cell matches so two task cells in the same
- * table row are selected independently. Built via join (not path/line
- * template interpolation) so the "no raw key interpolation" grep stays
- * meaningful for this file. Pure and DOM-free so its unit tests need no
- * Obsidian environment.
- */
-export function getMatchKey(m: ArchiveMatchKeyInput): string {
-  return m.tableCell
-    ? [m.path, m.line, m.tableCell.cellIndex].join(':')
-    : [m.path, m.line].join(':');
-}
-
-/**
  * Archive-run completion notice: message and (optional) action button laid
  * out in one flex row with a real gap — the raw Notice message element
  * renders its children inline, which jammed the text against the button.
@@ -257,34 +127,6 @@ export function showArchiveRunNotice(
 
 const DAYS_PRESETS = [30, 90, 180, 365];
 
-/**
- * Fold a refreshed match set into the dialog's inclusion state.
- *
- * A task the preview has never shown before defaults to included. A task the
- * user has already excluded stays excluded, which is the whole reason `seen`
- * is separate from `included`: with one set, every refresh re-added every
- * match and quietly undid the exclusions as soon as any criteria field
- * changed. Keys that no longer match are dropped from `included` so a stale
- * entry can never inflate the apply count, but they stay in `seen`, so a task
- * that stops matching and later comes back does not silently regain inclusion.
- */
-export function reconcileInclusions(
-  included: Set<string>,
-  seen: Set<string>,
-  matchKeys: Iterable<string>,
-): void {
-  const matches = new Set(matchKeys);
-  for (const key of matches) {
-    if (!seen.has(key)) {
-      seen.add(key);
-      included.add(key);
-    }
-  }
-  for (const key of Array.from(included)) {
-    if (!matches.has(key)) included.delete(key);
-  }
-}
-
 export class ArchiveDialog {
   private modalEl: HTMLElement | null = null;
   private backdropEl: HTMLElement | null = null;
@@ -302,10 +144,12 @@ export class ArchiveDialog {
   private applyBtn: HTMLButtonElement | null = null;
   private applyLabel = '';
   private previewCountEl: HTMLElement | null = null;
+  private previewMappingEl: HTMLElement | null = null;
   private previewListEl: HTMLElement | null = null;
   private bulkRowEl: HTMLElement | null = null;
   private mappingWarningEl: HTMLElement | null = null;
   private dateModeNoteEl: HTMLElement | null = null;
+  private failureRowEl: HTMLElement | null = null;
 
   constructor(
     private plugin: ArchiveDialogPlugin,
@@ -323,20 +167,20 @@ export class ArchiveDialog {
     if (activeDocument.querySelector('.todoseq-archive-backdrop')) return;
 
     // Capture by capability, not by the main realm's HTMLElement constructor:
-    // in a pop-out window every element fails `instanceof HTMLElement`, which
-    // used to leave `lastFocused` null and lose focus restoration.
+    // focus restoration must survive pop-out windows. Native `instanceof`
+    // matches across windows for HTMLElement on 1.16+, but capability capture
     const openingDocument = activeDocument;
     const active = openingDocument.activeElement as HTMLElement | null;
     this.lastFocused =
       active && typeof active.focus === 'function' ? active : null;
 
-    const backdrop = activeDocument.body.createDiv({
+    const backdrop = openingDocument.body.createDiv({
       cls: 'todoseq-archive-backdrop',
     });
     backdrop.addEventListener('click', () => this.close());
     this.backdropEl = backdrop;
 
-    const modal = activeDocument.body.createDiv({
+    const modal = openingDocument.body.createDiv({
       cls: 'todoseq-archive-modal',
     });
     modal.setAttribute('role', 'dialog');
@@ -519,7 +363,7 @@ export class ArchiveDialog {
       });
       container.createSpan({
         cls: 'todoseq-archive-criteria-input',
-        text: 'days ago',
+        text: 'Days ago',
       });
 
       for (const preset of DAYS_PRESETS) {
@@ -613,56 +457,81 @@ export class ArchiveDialog {
     });
     section.createEl('label', { text: 'State mappings' });
 
+    // Display-only grouping (plan 135): identical CANCELED/CANCELLED rows
+    // collapse into one row that writes both sources; divergent ones stay
+    // honest and separate. Stored mappings remain one-per-keyword.
+    const aliasGroup = findAliasMappingGroup(this.rows);
+    const grouped = new Set(aliasGroup ?? []);
+    let renderedAliasRow = false;
     for (const row of this.rows) {
-      const rowEl = section.createDiv({ cls: 'todoseq-archive-mapping' });
-
-      const toggle = rowEl.createEl('input', {
-        // The visible source keyword is a sibling span, not a label, so the
-        // checkbox needs an explicit accessible name (WCAG 4.1.2) — matching
-        // the target select beside it.
-        attr: { type: 'checkbox', 'aria-label': `Archive ${row.source} tasks` },
-      });
-      toggle.checked = row.enabled;
-      toggle.addEventListener('change', () => {
-        row.enabled = toggle.checked;
-        void this.persistMappings();
-      });
-
-      rowEl.createSpan({
-        cls: 'todoseq-archive-source',
-        text: row.source,
-      });
-      rowEl.createSpan({ cls: 'todoseq-archive-arrow', text: '\u2192' });
-
-      const targetSelect = rowEl.createEl('select', {
-        attr: { 'aria-label': `Target state for ${row.source}` },
-      });
-      for (const target of row.validTargets) {
-        targetSelect.createEl('option', {
-          attr: { value: target },
-          text: target,
-        });
+      if (!grouped.has(row)) {
+        this.buildMappingRow(section, row.source, [row]);
+        continue;
       }
-      // An invalid stored target is shown as an extra (flagged) option so the
-      // user sees what was configured instead of a silent swap.
-      if (row.targetInvalid) {
-        targetSelect.createEl('option', {
-          attr: { value: row.target },
-          text: `${row.target} (invalid)`,
-        });
-        targetSelect.addClass('todoseq-archive-target-invalid');
-      }
-      targetSelect.value = row.target;
-      targetSelect.addEventListener('change', () => {
-        row.target = targetSelect.value;
-        targetSelect.removeClass('todoseq-archive-target-invalid');
-        row.targetInvalid = !row.validTargets.includes(row.target);
-        void this.persistMappings();
-      });
+      if (renderedAliasRow) continue;
+      renderedAliasRow = true;
+      this.buildMappingRow(section, 'CANCELED / CANCELLED', aliasGroup!);
     }
 
     this.mappingWarningEl = section.createDiv({
       cls: 'todoseq-archive-note todoseq-archive-mapping-warning',
+    });
+  }
+
+  /**
+   * Render one mapping row controlling one or more row objects. A single
+   * member is the ordinary per-keyword row; the alias pair shares one
+   * checkbox and target dropdown that write through to both members, so
+   * `persistMappings` still records one stored mapping per keyword.
+   */
+  private buildMappingRow(
+    section: HTMLElement,
+    label: string,
+    members: ArchiveMappingRow[],
+  ): void {
+    const rowEl = section.createDiv({ cls: 'todoseq-archive-mapping' });
+
+    const toggle = rowEl.createEl('input', {
+      // The visible source keyword is a sibling span, not a label, so the
+      // checkbox needs an explicit accessible name (WCAG 4.1.2) — matching
+      // the target select beside it.
+      attr: { type: 'checkbox', 'aria-label': `Archive ${label} tasks` },
+    });
+    toggle.checked = members[0].enabled;
+    toggle.addEventListener('change', () => {
+      for (const row of members) row.enabled = toggle.checked;
+      void this.persistMappings();
+    });
+
+    rowEl.createSpan({ cls: 'todoseq-archive-source', text: label });
+    rowEl.createSpan({ cls: 'todoseq-archive-arrow', text: '\u2192' });
+
+    const targetSelect = rowEl.createEl('select', {
+      attr: { 'aria-label': `Target state for ${label}` },
+    });
+    for (const target of members[0].validTargets) {
+      targetSelect.createEl('option', {
+        attr: { value: target },
+        text: target,
+      });
+    }
+    // An invalid stored target is shown as an extra (flagged) option so the
+    // user sees what was configured instead of a silent swap.
+    if (members[0].targetInvalid) {
+      targetSelect.createEl('option', {
+        attr: { value: members[0].target },
+        text: `${members[0].target} (invalid)`,
+      });
+      targetSelect.addClass('todoseq-archive-target-invalid');
+    }
+    targetSelect.value = members[0].target;
+    targetSelect.addEventListener('change', () => {
+      for (const row of members) {
+        row.target = targetSelect.value;
+        row.targetInvalid = !row.validTargets.includes(row.target);
+      }
+      targetSelect.removeClass('todoseq-archive-target-invalid');
+      void this.persistMappings();
     });
   }
 
@@ -693,22 +562,29 @@ export class ArchiveDialog {
     // rows — the cap means "all" would silently differ from "rendered".
     const bulkRow = section.createDiv({ cls: 'todoseq-archive-bulk' });
     this.bulkRowEl = bulkRow;
-    const includeVisibleBtn = bulkRow.createEl('button', {
+    const bulkTooltip = `Applies to the rendered rows only — the list is capped at ${PREVIEW_RENDER_LIMIT} tasks and the rest are not shown.`;
+    const selectShownBtn = bulkRow.createEl('button', {
       cls: 'todoseq-archive-bulk-btn',
-      text: 'Include visible',
+      text: 'Select shown',
       attr: { type: 'button' },
     });
-    includeVisibleBtn.addEventListener('click', () =>
-      this.bulkSetVisible(true),
-    );
-    const excludeVisibleBtn = bulkRow.createEl('button', {
+    setTooltip(selectShownBtn, bulkTooltip);
+    selectShownBtn.addEventListener('click', () => this.bulkSetVisible(true));
+    const deselectShownBtn = bulkRow.createEl('button', {
       cls: 'todoseq-archive-bulk-btn',
-      text: 'Exclude visible',
+      text: 'Deselect shown',
       attr: { type: 'button' },
     });
-    excludeVisibleBtn.addEventListener('click', () =>
+    setTooltip(deselectShownBtn, bulkTooltip);
+    deselectShownBtn.addEventListener('click', () =>
       this.bulkSetVisible(false),
     );
+
+    // When every rendered match shares one state rewrite, it is stated once
+    // here instead of repeating the same chip on every row.
+    this.previewMappingEl = section.createDiv({
+      cls: 'todoseq-archive-preview-mapping todoseq-hidden',
+    });
 
     this.previewListEl = section.createDiv({
       cls: 'todoseq-archive-preview',
@@ -744,7 +620,7 @@ export class ArchiveDialog {
     const included = this.currentMatches.filter((m) =>
       this.includedPaths.has(getMatchKey(m)),
     );
-    this.updateApplyButton(included.length, this.currentMatches);
+    this.updateCountsAndButton(included.length, this.currentMatches);
   }
 
   private refreshPreview(): void {
@@ -766,22 +642,24 @@ export class ArchiveDialog {
       this.includedPaths.has(getMatchKey(m)),
     );
 
-    this.previewCountEl.setText(
-      matches.length === 1 ? '1 task matches' : `${matches.length} tasks match`,
-    );
     this.previewListEl.empty();
 
     // Dead controls in the empty state: hide the bulk row with it.
     this.bulkRowEl?.toggleClass('todoseq-hidden', matches.length === 0);
 
     if (matches.length === 0) {
+      this.renderSharedMapping(null);
       this.previewListEl
         .createDiv({ cls: 'todoseq-archive-empty' })
         .setText('No tasks match the current criteria.');
     } else {
       const visible = matches.slice(0, PREVIEW_RENDER_LIMIT);
+      // One shared rewrite is stated once above the list; only divergent
+      // mappings need the per-row chip.
+      const sharedMapping = getSharedMappingLabel(visible);
+      this.renderSharedMapping(sharedMapping);
       for (const match of visible) {
-        this.buildPreviewRow(match);
+        this.buildPreviewRow(match, sharedMapping);
       }
       if (matches.length > PREVIEW_RENDER_LIMIT) {
         this.previewListEl
@@ -791,10 +669,20 @@ export class ArchiveDialog {
     }
 
     this.updateMappingWarning();
-    this.updateApplyButton(included.length, matches);
+    this.updateCountsAndButton(included.length, matches);
   }
 
-  private buildPreviewRow(match: ArchiveMatch): void {
+  /** Show the shared mapping summary above the list, or hide it. */
+  private renderSharedMapping(label: string | null): void {
+    if (!this.previewMappingEl) return;
+    this.previewMappingEl.setText(label ?? '');
+    this.previewMappingEl.toggleClass('todoseq-hidden', label === null);
+  }
+
+  private buildPreviewRow(
+    match: ArchiveMatch,
+    sharedMapping: string | null,
+  ): void {
     if (!this.previewListEl) return;
     const key = getMatchKey(match);
     const rowEl = this.previewListEl.createDiv({
@@ -815,7 +703,7 @@ export class ArchiveDialog {
       const included = this.currentMatches.filter((m) =>
         this.includedPaths.has(getMatchKey(m)),
       );
-      this.updateApplyButton(included.length, this.currentMatches);
+      this.updateCountsAndButton(included.length, this.currentMatches);
     });
 
     const textWrap = rowEl.createDiv({ cls: 'todoseq-archive-row-text' });
@@ -837,10 +725,14 @@ export class ArchiveDialog {
         text: DateUtils.formatDateForDisplay(match.closedDate, false),
       });
     }
-    rowEl.createSpan({
-      cls: 'todoseq-archive-chip',
-      text: `${match.state} \u2192 ${match.target}`,
-    });
+    // The shared summary replaces the chip when every rendered row carries
+    // the same rewrite (plan 135: state each fact once).
+    if (sharedMapping === null) {
+      rowEl.createSpan({
+        cls: 'todoseq-archive-chip',
+        text: `${match.state} \u2192 ${match.target}`,
+      });
+    }
   }
 
   // Snapshot of the most recent evaluation, for checkbox toggles.
@@ -874,10 +766,23 @@ export class ArchiveDialog {
     this.mappingWarningEl.toggleClass('todoseq-hidden', !invalidEnabled);
   }
 
-  private updateApplyButton(
+  /**
+   * One source of truth for the three counts the dialog states: the header
+   * (match total and how many are selected) and the apply button (the exact
+   * archive scope). Every inclusion change — checkbox, bulk controls,
+   * refresh — funnels through here so they can never disagree.
+   */
+  private updateCountsAndButton(
     includedCount: number,
     matches: ArchiveMatch[],
   ): void {
+    if (this.previewCountEl) {
+      const noun = matches.length === 1 ? 'task' : 'tasks';
+      const verb = matches.length === 1 ? 'matches' : 'match';
+      this.previewCountEl.setText(
+        `${matches.length} ${noun} ${verb} \u00B7 ${includedCount} selected`,
+      );
+    }
     if (!this.applyBtn) return;
     const invalidEnabled = this.rows.some((r) => r.enabled && r.targetInvalid);
     if (matches.length === 0) {
@@ -913,6 +818,23 @@ export class ArchiveDialog {
       cls: 'mod-cta',
     });
     this.applyBtn.addEventListener('click', () => void this.apply());
+
+    // Inline failure report (plan 135): a failed run is stated here — with a
+    // working Retry — instead of pointing the user at the console. Hidden
+    // until a run fails.
+    this.failureRowEl = footer.createDiv({
+      cls: 'todoseq-archive-failure todoseq-hidden',
+    });
+    this.failureRowEl.setAttribute('role', 'alert');
+    this.failureRowEl.createSpan({
+      cls: 'todoseq-archive-failure-message',
+      text: 'Nothing was archived. Your tasks are unchanged.',
+    });
+    const retryBtn = this.failureRowEl.createEl('button', {
+      text: 'Retry',
+      attr: { type: 'button' },
+    });
+    retryBtn.addEventListener('click', () => void this.apply());
   }
 
   private async apply(): Promise<void> {
@@ -923,6 +845,8 @@ export class ArchiveDialog {
     );
     if (toApply.length === 0) return;
 
+    // A fresh attempt clears the previous run's inline failure report.
+    this.failureRowEl?.addClass('todoseq-hidden');
     this.applyBtn.disabled = true;
     this.applyBtn.textContent = 'Archiving\u2026';
 
@@ -1006,7 +930,9 @@ export class ArchiveDialog {
       console.debug('TODOseq: archive run failed:', error);
       this.applyBtn.disabled = false;
       this.applyBtn.textContent = this.applyLabel;
-      new Notice('Archive run failed. See console for details.');
+      // State the outcome in the dialog (plan 135): nothing was written, the
+      // user can retry, and the console holds the technical detail.
+      this.failureRowEl?.removeClass('todoseq-hidden');
     }
   }
 }

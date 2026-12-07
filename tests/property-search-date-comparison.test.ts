@@ -49,6 +49,12 @@ const testFilesData = [
     created: '2026-02-06',
   },
   { path: 'task-no-date.md', target: null, due: null, created: '2026-01-01' },
+  {
+    path: 'task-datetime.md',
+    target: null,
+    due: '2026-02-06T09:30',
+    created: null,
+  },
 ];
 
 // Create a cache of test files
@@ -296,6 +302,19 @@ describe('PropertySearchEngine Date Comparison Operators', () => {
       expect(results.size).toBe(2);
       expect(results.has('task-past.md')).toBe(true);
       expect(results.has('task-future-3.md')).toBe(true);
+    });
+  });
+  describe('datetime property values', () => {
+    test('matches a datetime value by its calendar date', async () => {
+      await propertySearchEngine.initialize();
+
+      const exact =
+        await propertySearchEngine.searchProperties('[due:2026-02-06]');
+      expect(exact.has('task-datetime.md')).toBe(true);
+
+      const greater =
+        await propertySearchEngine.searchProperties('[due:>2026-01-01]');
+      expect(greater.has('task-datetime.md')).toBe(true);
     });
   });
 });

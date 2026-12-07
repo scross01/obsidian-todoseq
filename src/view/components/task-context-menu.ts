@@ -4,6 +4,7 @@ import { DateRepeatInfo } from '../../types/task';
 import { DateUtils } from '../../utils/date-utils';
 import { isDailyNotesPluginEnabled } from '../../utils/daily-note-utils';
 import { isPhoneDevice } from '../../utils/mobile-utils';
+import { ownerDocumentOf } from '../../utils/element-context';
 import { DatePicker, DatePickerMode } from './date-picker-menu';
 import { TaskStateManager } from '../../services/task-state-manager';
 import { BaseDialog } from './base-dialog';
@@ -42,7 +43,9 @@ export type TaskContextMenuCallbacks = {
   ) => void | Promise<void>;
   onCompleteAnyway?: (
     task: Task,
-  ) => void | Promise<import('../../services/task-update-coordinator').TaskUpdateOutcome | void>;
+  ) => void | Promise<
+    import('../../services/task-update-coordinator').TaskUpdateOutcome | void
+  >;
 };
 
 /**
@@ -128,7 +131,11 @@ export class TaskContextMenu extends BaseDialog {
    * If already showing, hides the previous menu first.
    * Also closes any open date picker.
    */
-  async show(task: Task, position: { x: number; y: number }): Promise<void> {
+  async show(
+    task: Task,
+    position: { x: number; y: number },
+    host?: Document,
+  ): Promise<void> {
     // Close any other active dialog before showing this one
     this.closeActiveDialog();
 
@@ -142,7 +149,7 @@ export class TaskContextMenu extends BaseDialog {
     }
 
     this.task = task;
-    await this.buildMenu();
+    await this.buildMenu(host);
     this.positionDialog(position.x, position.y);
     this.attachGlobalListeners();
 
@@ -158,10 +165,14 @@ export class TaskContextMenu extends BaseDialog {
   /**
    * Show the context menu at a mouse event position.
    */
-  async showAtMouseEvent(task: Task, evt: MouseEvent): Promise<void> {
+  async showAtMouseEvent(
+    task: Task,
+    evt: MouseEvent,
+    host?: Document,
+  ): Promise<void> {
     evt.preventDefault();
     evt.stopPropagation();
-    await this.show(task, { x: evt.clientX, y: evt.clientY });
+    await this.show(task, { x: evt.clientX, y: evt.clientY }, host);
   }
 
   /**
@@ -211,8 +222,9 @@ export class TaskContextMenu extends BaseDialog {
 
   // ─── DOM Building ──────────────────────────────────────────────
 
-  private async buildMenu(): Promise<void> {
-    this.containerEl = activeDocument.body.createDiv({
+  private async buildMenu(host?: Document): Promise<void> {
+    const doc = host ?? activeDocument;
+    this.containerEl = doc.body.createDiv({
       cls: 'menu todoseq-task-context-menu',
       attr: { role: 'menu' },
     });
@@ -763,6 +775,8 @@ export class TaskContextMenu extends BaseDialog {
   private showDatePicker(mode: DatePickerMode = 'scheduled'): void {
     if (!this.containerEl) return;
 
+    const hostDoc = ownerDocumentOf(this.containerEl);
+
     // Get position of the context menu to overlay the date picker
     const rect = this.containerEl.getBoundingClientRect();
     const position = {
@@ -831,9 +845,15 @@ export class TaskContextMenu extends BaseDialog {
         weekStartsOn: this.config.weekStartsOn,
       },
     );
-
     this.datePicker
-      .show(position, mode, initialDate, initialRepeat, initialWarningPeriod)
+      .show(
+        position,
+        mode,
+        initialDate,
+        initialRepeat,
+        initialWarningPeriod,
+        hostDoc,
+      )
       .catch((error) => {
         new Notice('Failed to show date picker');
         console.error('Error showing date picker:', error);

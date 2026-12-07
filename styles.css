@@ -89,6 +89,14 @@
   background: var(--background-modifier-hover);
 }
 
+/* The row leads with the task it is about (plan 138). */
+.todoseq-panel .todoseq-issue-task {
+  color: var(--text-normal);
+  font-size: var(--font-ui-small);
+  font-weight: var(--font-medium, 500);
+  overflow-wrap: anywhere;
+}
+
 .todoseq-panel .todoseq-issue-meta {
   display: flex;
   align-items: baseline;
@@ -168,7 +176,7 @@
 /* Same context: the guidance box stays a card-sized element centered on the
    page rather than an edge-to-edge band. */
 .todoseq-panel.todoseq-is-main-tab:not(.todoseq-readable-line-length)
-  .todoseq-panel-empty {
+  .todoseq-empty-state {
   max-width: 640px;
   margin-left: auto;
   margin-right: auto;
@@ -510,8 +518,11 @@
   margin-top: var(--size-2-2);
 }
 
-/* Empty-state Guidance UI */
-.todoseq-panel .todoseq-panel-empty {
+/* Shared empty state (plan 138): one format for every "nothing here"
+   message — Task List, embedded task lists and dashboards all render
+   .todoseq-empty-state via renderEmptyStateView, so the surfaces cannot
+   drift apart visually the way their copy did. */
+.todoseq-empty-state {
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -528,13 +539,13 @@
   );
 }
 
-.todoseq-panel .todoseq-panel-empty-title {
+.todoseq-empty-state-title {
   font-size: 1rem;
   font-weight: var(--font-bold);
   color: var(--text-normal);
 }
 
-.todoseq-panel .todoseq-panel-empty-subtitle {
+.todoseq-empty-state-subtitle {
   max-width: 640px;
   color: var(--text-muted);
   font-size: 0.875rem;
@@ -1809,24 +1820,6 @@ li.todoseq-embedded-task-item,
   text-decoration: line-through;
 }
 
-/* Empty state */
-.todoseq-embedded-task-list-empty {
-  padding: var(--size-4-4);
-  text-align: center;
-  color: var(--text-muted);
-}
-
-.todoseq-embedded-task-list-empty-title {
-  font-weight: var(--font-semibold);
-  margin-bottom: var(--size-4-1);
-  font-size: 0.95rem;
-}
-
-.todoseq-embedded-task-list-empty-subtitle {
-  font-size: 0.85rem;
-  opacity: 0.8;
-}
-
 /* Error state */
 .todoseq-embedded-task-list-error {
   padding: var(--size-4-3);
@@ -2605,13 +2598,63 @@ li.todoseq-embedded-task-item,
   transform: translate(-50%, -50%);
 }
 
+/* Task List settings panel. The 12px side inset matches the toolbar's
+   `.search-row` margin so the dropdowns line up with the search field. */
+.todoseq-tasklist-settings {
+  display: flex;
+  flex-direction: column;
+  gap: var(--size-4-2);
+  margin: var(--size-4-1) var(--size-4-3);
+}
+
+.todoseq-tasklist-settings .setting-item {
+  padding: 0;
+  border: none;
+  background-color: transparent;
+}
+
+.todoseq-tasklist-settings .setting-item-name {
+  font-size: var(--font-ui-small);
+}
+
+/* The values are short (Show, Hide, Sort to end) and the label already carries
+   the wording, so the value reads better against the dropdown's right edge.
+   Core's base `select` rule pads with `var(--dropdown-padding)`, whose end
+   value is 2.4em: room for the chevron that only the `.dropdown` class draws.
+   These selects carry `mod-small` alone, so that 2.4em is empty space. Mirror
+   the start padding so the right-aligned value reaches the edge. */
+.todoseq-tasklist-settings select {
+  padding-inline-end: var(--dropdown-padding-start);
+  text-align-last: right;
+}
+
+/* On mobile the panel is an outlined card, as core's search panel was. The two
+   surfaces differ (the page tab is --background-primary, and the dark mobile
+   theme paints the drawer --background-secondary), and any solid fill lands
+   wrong on one of them: a secondary fill vanishes into the dark drawer, and
+   --background-primary-alt is --color-base-10 (#111 in the dark theme), so it
+   reads as a near-black block. Outlined keeps the card on both. */
+.is-mobile .todoseq-tasklist-settings {
+  border: 1px solid var(--background-modifier-border);
+  border-radius: var(--radius-l);
+  margin: var(--size-4-1) var(--size-4-3) var(--size-4-2);
+  padding: var(--size-4-4) var(--size-4-4) var(--size-4-3);
+}
+
+/* Rows are 44px tall on touch, and core's row margin on top of the column gap
+   would space them 16px apart. Drop it on mobile only; desktop keeps core's
+   rhythm. */
+.is-mobile .todoseq-tasklist-settings .setting-item {
+  margin-bottom: 0;
+}
+
 /* Settings section toggle visibility */
 .todoseq-settings-section-hidden {
   display: none;
 }
 
 .todoseq-settings-section-visible {
-  display: block;
+  display: flex;
 }
 
 /* Generic hidden helper (avoids inline style.display assignments) */
@@ -3167,6 +3210,19 @@ li.todoseq-embedded-task-item,
   white-space: nowrap;
 }
 
+/* Shared state rewrite, stated once when every rendered row carries the
+   same mapping (plan 135) — chip styling, sized to its content. */
+.todoseq-archive-preview-mapping {
+  width: fit-content;
+  font-family: var(--font-monospace);
+  font-size: var(--font-ui-smaller);
+  color: var(--text-muted);
+  border: 1px solid var(--background-modifier-border);
+  border-radius: var(--tag-radius, var(--radius-s));
+  padding: var(--size-2-1) var(--size-2-2);
+  white-space: nowrap;
+}
+
 .todoseq-archive-empty {
   border: 1px dashed var(--background-modifier-border);
   border-radius: var(--radius-s);
@@ -3198,6 +3254,26 @@ li.todoseq-embedded-task-item,
   display: flex;
   justify-content: flex-end;
   gap: var(--size-4-2);
+}
+
+/* Inline failure report (plan 135): the run failed before writing anything.
+   Error-toned, with the Retry button beside the message. Its own display:
+   flex would outrank the generic .todoseq-hidden rule, so the hide needs a
+   scoped variant — same pattern as .todoseq-archive-bulk.todoseq-hidden. */
+.todoseq-archive-failure {
+  display: flex;
+  align-items: center;
+  gap: var(--size-4-2);
+  color: var(--text-error);
+  font-size: var(--font-ui-smaller);
+}
+
+.todoseq-archive-failure.todoseq-hidden {
+  display: none;
+}
+
+.todoseq-archive-failure-message {
+  flex: 1;
 }
 
 /* Mobile: full-width centered dialog with larger touch targets. The preview
@@ -3991,38 +4067,7 @@ li.todoseq-embedded-task-item,
 
 /* -- empty + error ------------------------------------------------------------ */
 
-.todoseq-dashboard-empty {
-  border: 1px dashed var(--background-modifier-border);
-  border-radius: var(--radius-s);
-  padding: var(--size-4-6) var(--size-4-3);
-  display: flex;
-  align-items: flex-start;
-  gap: var(--size-4-3);
-  text-align: left;
-}
-
-.todoseq-dashboard-empty-icon {
-  color: var(--text-faint);
-  margin-top: 1px;
-}
-
-.todoseq-dashboard-empty-icon svg {
-  width: 15px;
-  height: 15px;
-}
-
-.todoseq-dashboard-empty-title {
-  font-size: 0.8125rem;
-  font-weight: var(--font-semibold);
-  color: var(--text-normal);
-}
-
-.todoseq-dashboard-empty-hint {
-  color: var(--text-muted);
-  font-size: 0.71875rem;
-  margin-top: var(--size-2-1);
-  line-height: 1.45;
-}
+/* The empty state is the shared .todoseq-empty-state block above. */
 
 .todoseq-dashboard-error {
   color: var(--error-color);

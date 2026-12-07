@@ -12,7 +12,7 @@ TODOseq adds the commands below to Obsidian's Command Palette. Each can also be 
 - TODOseq: Archive completed tasks
 - TODOseq: Undo last archive run
 - TODOseq: Toggle task state _(editor only)_
-- TODOseq: Complete blocked task _(editor only)_
+- TODOseq: Complete anyway (blocked task) _(editor only)_
 - TODOseq: Cycle task state _(editor only)_
 - TODOseq: Copy task to today _(editor only)_
 - TODOseq: Move task to today _(editor only)_
@@ -77,9 +77,9 @@ Toggle the state of the task at the current cursor position in the Markdown edit
 
 **Default Shortcut**: `Ctrl + Enter`
 
-### Complete blocked task
+### Complete anyway (blocked task)
 
-Completes the task at the cursor even though a dependency still blocks it, moving it to its next completed or archived state. This is the command-palette equivalent of **Complete anyway** in the task context menu.
+Completes the task at the cursor even though a dependency still blocks it, moving it to its next completed or archived state. This is the command-palette form of **Complete anyway** in the task context menu.
 
 **Availability**: Only when the cursor is on an incomplete task that is currently blocked.
 

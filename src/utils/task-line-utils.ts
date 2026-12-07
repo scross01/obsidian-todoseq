@@ -198,10 +198,7 @@ export function findDateLine(
     // STARTED date line above a SCHEDULED/CLOSED line would break the
     // scan: un-completion could not remove CLOSED, completion inserted a
     // duplicate, and recurrence rollovers stacked date lines.
-    if (
-      isTaskLine(trimmedLine, keywordManager) &&
-      !dateKeywordLine
-    ) {
+    if (isTaskLine(trimmedLine, keywordManager) && !dateKeywordLine) {
       break;
     }
 
@@ -236,10 +233,7 @@ export function findDateLine(
  * treating date-looking metadata as a task boundary even when that line is
  * not the selected date type.
  */
-function isDateKeywordLine(
-  line: string,
-  taskIndent?: string,
-): boolean {
+function isDateKeywordLine(line: string, taskIndent?: string): boolean {
   const trimmed = line.trimStart();
   const isDateKeyword = /^(SCHEDULED|DEADLINE|CLOSED|STARTED|DESCRIPTION):/;
 

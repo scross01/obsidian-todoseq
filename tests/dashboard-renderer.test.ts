@@ -784,29 +784,41 @@ describe('DashboardRenderer', () => {
   });
 
   describe('empty and error states', () => {
-    it('renders the empty state when no tasks match', () => {
+    it('renders the shared no-match copy when no tasks match', () => {
       renderer.renderCard(
         host,
         result({ total: 0, groups: [] }),
         params(),
         noopCallbacks(),
       );
-      const empty = host.querySelector('.todoseq-dashboard-empty');
+      const empty = host.querySelector('.todoseq-empty-state');
       expect(empty).not.toBeNull();
-      expect(empty?.textContent).toContain('No tasks match');
-      expect(empty?.textContent).toContain('Nothing in the vault matches');
-      // Mockup layout: icon left, title + hint stacked to the right
+      // params() carries a search query: the query-narrowed copy.
+      expect(empty?.textContent).toContain('No matching tasks');
+      expect(empty?.textContent).toContain(
+        'Try clearing the search or changing view filters to see more tasks.',
+      );
       expect(
-        empty?.querySelector('.todoseq-dashboard-empty-icon'),
-      ).not.toBeNull();
-      const text = empty?.querySelector('.todoseq-dashboard-empty-text');
-      expect(text).not.toBeNull();
+        empty?.querySelector('.todoseq-empty-state-title')?.textContent,
+      ).toBe('No matching tasks');
       expect(
-        text?.querySelector('.todoseq-dashboard-empty-title')?.textContent,
-      ).toBe('No tasks match');
-      expect(
-        text?.querySelector('.todoseq-dashboard-empty-hint'),
-      ).not.toBeNull();
+        empty?.querySelector('.todoseq-empty-state-subtitle')?.textContent,
+      ).toBe(
+        'Try clearing the search or changing view filters to see more tasks.',
+      );
+    });
+
+    it('uses the no-query copy when no search is active', () => {
+      renderer.renderCard(
+        host,
+        result({ total: 0, groups: [] }),
+        params({ searchQuery: undefined }),
+        noopCallbacks(),
+      );
+      const empty = host.querySelector('.todoseq-empty-state');
+      expect(empty?.textContent).toContain(
+        'Add a matching task to see it here.',
+      );
     });
 
     it('renders a one-line error while keeping the header', () => {
@@ -1197,7 +1209,7 @@ describe('DashboardRenderer', () => {
         params(),
         callbacks,
       );
-      expect(content.querySelector('.todoseq-dashboard-empty')).not.toBeNull();
+      expect(content.querySelector('.todoseq-empty-state')).not.toBeNull();
     });
 
     it('rebuilds from empty state when tasks return', () => {
@@ -1209,7 +1221,7 @@ describe('DashboardRenderer', () => {
         callbacks,
       );
       renderer.updateContent(content, result(), params(), callbacks);
-      expect(content.querySelector('.todoseq-dashboard-empty')).toBeNull();
+      expect(content.querySelector('.todoseq-empty-state')).toBeNull();
       expect(
         content.querySelectorAll('.todoseq-dashboard-bar-row').length,
       ).toBe(3);
@@ -1642,9 +1654,9 @@ describe('DashboardCodeBlockProcessor', () => {
       await handler(archivedSource, host, { sourcePath: 'note.md' });
 
       // Empty state: no tasks match
-      expect(
-        host.querySelector('.todoseq-dashboard-empty')?.textContent,
-      ).toContain('No tasks match');
+      expect(host.querySelector('.todoseq-empty-state')?.textContent).toContain(
+        'No matching tasks',
+      );
       // No bar rows (no non-archived tasks to group)
       expect(host.querySelectorAll('.todoseq-dashboard-bar-row').length).toBe(
         0,

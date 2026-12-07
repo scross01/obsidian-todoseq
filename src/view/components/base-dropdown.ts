@@ -1,4 +1,5 @@
 import { Vault } from 'obsidian';
+import { ownerDocumentOf, ownerWindowOf } from '../../utils/element-context';
 
 export abstract class BaseDropdown {
   protected containerEl: HTMLElement;
@@ -8,6 +9,9 @@ export abstract class BaseDropdown {
   protected selectedIndex = -1;
   protected isShowing = false;
 
+  protected readonly doc: Document;
+  protected readonly win: Window;
+
   protected documentClickHandler: (e: MouseEvent) => void;
   protected blurHandler: () => void;
   protected resizeHandler: () => void;
@@ -16,10 +20,12 @@ export abstract class BaseDropdown {
   private onVisibilityChange: ((isVisible: boolean) => void) | null = null;
 
   constructor(inputEl: HTMLInputElement, vault: Vault) {
+    this.doc = ownerDocumentOf(inputEl);
+    this.win = ownerWindowOf(inputEl);
     this.inputEl = inputEl;
     this.vault = vault;
 
-    this.containerEl = activeDocument.body.createDiv({
+    this.containerEl = this.doc.body.createDiv({
       cls: 'todoseq-dropdown',
     });
 
@@ -47,7 +53,7 @@ export abstract class BaseDropdown {
     };
 
     this.blurHandler = () => {
-      window.requestAnimationFrame(() => {
+      this.win.requestAnimationFrame(() => {
         if (!this.shouldPreventHide()) {
           this.hide();
         }
@@ -62,10 +68,10 @@ export abstract class BaseDropdown {
       this.updatePosition();
     };
 
-    window.activeDocument.addEventListener('click', this.documentClickHandler);
+    this.doc.addEventListener('click', this.documentClickHandler);
     this.inputEl.addEventListener('blur', this.blurHandler);
-    window.addEventListener('resize', this.resizeHandler);
-    window.addEventListener('scroll', this.scrollHandler, { passive: true });
+    this.win.addEventListener('resize', this.resizeHandler);
+    this.win.addEventListener('scroll', this.scrollHandler, { passive: true });
   }
 
   protected shouldPreventHide(): boolean {
@@ -80,8 +86,8 @@ export abstract class BaseDropdown {
   public updatePosition(): void {
     const inputRect = this.inputEl.getBoundingClientRect();
 
-    const leftPos = window.scrollX + inputRect.left;
-    const topPos = window.scrollY + inputRect.bottom;
+    const leftPos = this.win.scrollX + inputRect.left;
+    const topPos = this.win.scrollY + inputRect.bottom;
 
     this.containerEl.style.left = `${leftPos}px`;
     this.containerEl.style.top = `${topPos}px`;
@@ -125,13 +131,10 @@ export abstract class BaseDropdown {
   }
 
   public cleanup(): void {
-    window.activeDocument.removeEventListener(
-      'click',
-      this.documentClickHandler,
-    );
+    this.doc.removeEventListener('click', this.documentClickHandler);
     this.inputEl.removeEventListener('blur', this.blurHandler);
-    window.removeEventListener('resize', this.resizeHandler);
-    window.removeEventListener('scroll', this.scrollHandler);
+    this.win.removeEventListener('resize', this.resizeHandler);
+    this.win.removeEventListener('scroll', this.scrollHandler);
 
     if (this.containerEl && this.containerEl.parentNode) {
       this.containerEl.remove();

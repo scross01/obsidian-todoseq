@@ -1,8 +1,14 @@
 import fs from 'fs';
 import path from 'path';
+import { homedir } from 'os';
 import { fileURLToPath } from 'url';
 import { TEST_VAULT_DIR, writeVaultMarkdown } from './vault-setup';
 import { parseCdpPort } from './process-owner';
+import {
+  chooseRuntime,
+  parseAsarVersion,
+  type RuntimeCandidate,
+} from './runtime-asar';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -199,3 +205,115 @@ export const CDP_PORT = parseCdpPort(process.env.OBSIDIAN_CDP_PORT);
 export const OBSIDIAN_PATH =
   process.env.OBSIDIAN_PATH ||
   '/Applications/Obsidian.app/Contents/MacOS/Obsidian';
+
+/**
+ * The standard profile's staged updater bundle, if present. The in-app
+ * updater stages newer builds at
+ * `~/Library/Application Support/obsidian/obsidian-<version>.asar` and the
+ * running app loads that file — not the bundle's `Resources/obsidian.asar`.
+ * The isolated harness copies it into the fixture user-data-dir: the updater
+ * stub ignores symlinks (verified: a symlink falls back to the bundle asar)
+ * and requires a regular file.
+ */
+export interface StagedRuntime {
+  /** Chosen version: staged filename or installed bundle, null if unknown. */
+  version: string | null;
+  source: 'staged' | 'bundle';
+  /** Operator-facing problem from the choice, if any. */
+  warning: string | null;
+}
+
+const STANDARD_OBSIDIAN_DATA_DIR = path.join(
+  homedir(),
+  'Library',
+  'Application Support',
+  'obsidian',
+);
+
+const MANIFEST_PATH = path.join(REPO_ROOT, 'manifest.json');
+
+function readMinAppVersion(): string {
+  const manifest = JSON.parse(fs.readFileSync(MANIFEST_PATH, 'utf8')) as {
+    minAppVersion?: string;
+  };
+  if (!manifest.minAppVersion) {
+    throw new Error(`manifest.json has no minAppVersion: ${MANIFEST_PATH}`);
+  }
+  return manifest.minAppVersion;
+}
+
+/**
+ * Directory the harness stages a runtime asar from. Defaults to the macOS
+ * profile directory the in-app updater writes to; override with
+ * OBSIDIAN_RUNTIME_DIR on other platforms or for a hand-placed build.
+ */
+function runtimeDir(): string {
+  return process.env.OBSIDIAN_RUNTIME_DIR || STANDARD_OBSIDIAN_DATA_DIR;
+}
+
+/**
+ * Version of the installed app bundle, from the macOS Info.plist next to
+ * OBSIDIAN_PATH. Null when it cannot be read (non-macOS, custom launcher,
+ * OBSIDIAN_COMMAND): the choice then cannot compare against the bundle.
+ */
+function readBundleVersion(): string | null {
+  const contentsDir = path.resolve(path.dirname(OBSIDIAN_PATH), '..');
+  try {
+    const plist = fs.readFileSync(path.join(contentsDir, 'Info.plist'), 'utf8');
+    const shipped =
+      /<key>CFBundleShortVersionString<\/key>\s*<string>([^<]+)<\/string>/.exec(
+        plist,
+      )?.[1];
+    // Take the numeric triple only: a suffix would make compareVersions NaN,
+    // and a NaN comparison silently loses the "staged is older" guard.
+    return /^(\d+\.\d+\.\d+)/.exec(shipped ?? '')?.[1] ?? null;
+  } catch {
+    return null;
+  }
+}
+
+export function stageLatestRuntimeAsar(): StagedRuntime {
+  const directory = runtimeDir();
+  let candidates: RuntimeCandidate[] = [];
+  try {
+    candidates = fs
+      .readdirSync(directory, { withFileTypes: true })
+      .filter(
+        (entry) => entry.isFile() && parseAsarVersion(entry.name) !== null,
+      )
+      .map((entry) => {
+        const full = path.join(directory, entry.name);
+        return { name: entry.name, mtimeMs: fs.statSync(full).mtimeMs };
+      });
+  } catch {
+    // Profile missing or unreadable: fall back to the bundle asar.
+    candidates = [];
+  }
+
+  const choice = chooseRuntime({
+    staged: candidates,
+    bundleVersion: readBundleVersion(),
+    minAppVersion: readMinAppVersion(),
+  });
+
+  if (choice.source === 'bundle' || choice.version === null) {
+    return choice;
+  }
+
+  const source = path.join(directory, `obsidian-${choice.version}.asar`);
+  const destination = path.join(
+    USER_DATA_DIR,
+    `obsidian-${choice.version}.asar`,
+  );
+  try {
+    fs.copyFileSync(source, destination);
+  } catch (error) {
+    throw new Error(
+      `Could not stage ${source} into ${destination}: ${
+        error instanceof Error ? error.message : String(error)
+      }. The isolated instance needs a regular file; set OBSIDIAN_RUNTIME_DIR ` +
+        `to a directory holding obsidian-<version>.asar.`,
+    );
+  }
+  return choice;
+}

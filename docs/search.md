@@ -176,10 +176,14 @@ Find work tasks related to home or office, excluding phone related ones.
 ## Search Filters
 
 TODOseq supports filter keywords similar to Obsidian's general vault search for targeted searching.
+Embedded task lists and dashboards interpolate placeholders (`{{title}}`,
+`{{folder}}`, `{{date}}`, …) into their search queries — see
+[embedded task lists](/embedded-task-lists) and [dashboards](/dashboards). The
+Task List's own search bar does not interpolate.
 
 ### Invalid Query Handling
 
-Queries with structural errors (unbalanced parentheses, a dangling `OR`, an unknown `priority:` or `blocked:` value, or a calendar-invalid date like `scheduled:2026-02-30`) show an error message instead of silently returning no results. Open-ended values — paths, filenames, tags, content, state keywords, quoted phrases — are not validated, because matching nothing is a legitimate outcome for them.
+Queries with structural errors (unbalanced parentheses, a dangling `OR`, an unknown `priority:` or `blocked:` value, or a calendar-invalid date like `scheduled:2026-02-30`) show an error message instead of silently returning no results. Open-ended values — paths, filenames, tags, content, state keywords, quoted phrases — are not validated, because matching nothing is a legitimate outcome for them. Embedded blocks have no error surface, so they render an invalid resolved query (e.g. a bare `path:` at the vault root) as an empty list — see the embedded docs.
 
 ### Available Prefix Filters
 
@@ -687,6 +691,11 @@ This type-aware comparison works with numeric values and allows for more precise
 ### Date Property Comparisons
 
 Comparison operators also work with date properties, enabling you to filter tasks based on page property date ranges. You can use `>`, `<`, `>=`, and `<=` with dates in `YYYY-MM-DD` format to find tasks with dates before or after a specific point in time. The same operators now also work directly on the task date fields — see [Comparison Operators for Dates](#comparison-operators-for-dates).
+
+A property stored with a time — such as a _Date & time_ property written
+`2026-02-06T09:30` — is compared by its date; the time of day is ignored.
+Date text in a local format such as `06/02/2026` is not parsed, because
+TODOseq cannot tell day-first from month-first.
 
 ```txt
 [deadline:>2026-01-15]

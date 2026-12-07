@@ -1,6 +1,6 @@
 {
   "name": "todoseq",
-  "version": "0.23.2",
+  "version": "0.24.0",
   "description": "TODOseq lightweight, keyword-based task tracker for Obsidian",
   "license": "MIT",
   "author": "Stephen Cross",
@@ -74,9 +74,16 @@
   },
   "overrides": {
     "vitepress": {
-      "esbuild": "^0.25.8"
+      "esbuild": "^0.25.8",
+      "vite": "^6.4.6"
+    },
+    "vite": {
+      "esbuild": "^0.25.0"
     },
     "esbuild": "^0.28.1",
+    "glob": "^14.0.6",
+    "minimatch": "^11.0.10",
+    "cross-spawn": "^7.1.2",
     "js-yaml": "^4.2.0",
     "moment": "^2.31.0"
   },

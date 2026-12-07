@@ -1,4 +1,7 @@
-import { buildEmptyStateCopy } from '../src/view/task-list/empty-state-copy';
+import {
+  buildEmptyStateCopy,
+  buildNoMatchCopy,
+} from '../src/view/task-list/empty-state-copy';
 
 describe('buildEmptyStateCopy', () => {
   describe('no tasks in the vault at all', () => {
@@ -36,7 +39,7 @@ describe('buildEmptyStateCopy', () => {
       });
       expect(copy.title).toBe('No matching tasks');
       expect(copy.subtitle).toBe(
-        'Try clearing the search or switching view modes.',
+        'Try clearing the search or changing view filters to see more tasks.',
       );
     });
 
@@ -151,8 +154,59 @@ describe('buildEmptyStateCopy', () => {
       });
       expect(copy.title).toBe('No matching tasks');
       expect(copy.subtitle).toBe(
-        'Try clearing the search or switching view modes.',
+        'Try clearing the search or changing view filters to see more tasks.',
       );
     });
+  });
+});
+
+describe('buildNoMatchCopy (plan 138)', () => {
+  it('search present, embedded list: names the search and the way out', () => {
+    const copy = buildNoMatchCopy({
+      hasSearchQuery: true,
+      surface: 'embedded-list',
+    });
+    expect(copy.title).toBe('No matching tasks');
+    expect(copy.subtitle).toBe(
+      'Try clearing the search or changing view filters to see more tasks.',
+    );
+  });
+
+  it('no search, embedded list: names the filter', () => {
+    const copy = buildNoMatchCopy({
+      hasSearchQuery: false,
+      surface: 'embedded-list',
+    });
+    expect(copy.title).toBe('No matching tasks');
+    expect(copy.subtitle).toBe('No tasks match the current filter.');
+  });
+
+  it('search present, dashboard: points at the query', () => {
+    const copy = buildNoMatchCopy({
+      hasSearchQuery: true,
+      surface: 'dashboard',
+    });
+    expect(copy.title).toBe('No matching tasks');
+    expect(copy.subtitle).toBe(
+      'Try clearing the search or changing view filters to see more tasks.',
+    );
+  });
+
+  it('no search, dashboard: asks for a matching task', () => {
+    const copy = buildNoMatchCopy({
+      hasSearchQuery: false,
+      surface: 'dashboard',
+    });
+    expect(copy.title).toBe('No matching tasks');
+    expect(copy.subtitle).toBe('Add a matching task to see it here.');
+  });
+
+  it('never suggests sorting as a way to reveal hidden tasks', () => {
+    for (const surface of ['embedded-list', 'dashboard'] as const) {
+      for (const hasSearchQuery of [true, false]) {
+        const copy = buildNoMatchCopy({ hasSearchQuery, surface });
+        expect(`${copy.title} ${copy.subtitle}`).not.toMatch(/sort/i);
+      }
+    }
   });
 });

@@ -42,7 +42,6 @@ jest.mock('obsidian', () => ({
 let mockIsPhoneDevice = false;
 jest.mock('../src/utils/mobile-utils', () => ({
   isPhoneDevice: () => mockIsPhoneDevice,
-  TABLET_BREAKPOINT: 768,
 }));
 
 let mockDailyNotesEnabled = false;
@@ -618,6 +617,7 @@ describe('TaskContextMenu', () => {
         null,
         null,
         null,
+        expect.any(Document),
       );
     });
   });
@@ -1083,6 +1083,7 @@ describe('TaskContextMenu', () => {
         null,
         null,
         null,
+        expect.any(Document),
       );
     });
   });
@@ -1561,9 +1562,7 @@ describe('blocker context-menu routing', () => {
       await Promise.resolve();
       await Promise.resolve();
 
-      expect(updateTaskDependency).toHaveBeenCalledWith(task, 'add', [
-        'dep-1',
-      ]);
+      expect(updateTaskDependency).toHaveBeenCalledWith(task, 'add', ['dep-1']);
     } finally {
       menu.cleanup();
     }
