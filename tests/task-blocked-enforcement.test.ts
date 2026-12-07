@@ -94,7 +94,7 @@ describe('blocked completion enforcement', () => {
     );
     expect(Notice).toHaveBeenLastCalledWith(
       expect.stringMatching(
-        /To override[\s\S]*Complete anyway[\s\S]*Complete blocked task/,
+        /To override[\s\S]*Complete anyway[\s\S]*command palette/,
       ),
       8000,
     );

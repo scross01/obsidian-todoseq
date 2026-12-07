@@ -56,6 +56,7 @@ import {
   SortMethod,
 } from './task-list-filter';
 import { buildEmptyStateCopy } from './empty-state-copy';
+import { renderEmptyStateView } from '../components/empty-state-view';
 import {
   getTodayDailyNote,
   isTaskOnTodayDailyNote,
@@ -64,6 +65,8 @@ import { readTaskBlockFromVault } from '../../utils/task-sub-bullets';
 import type { DependencyIssue } from '../../types/task-dependency';
 import {
   getIssueKindLabel,
+  getIssueRowLabel,
+  getIssueSourceLabel,
   isActionableTaskIssue,
   summarizeTaskIssues,
 } from '../components/task-issues';
@@ -1011,8 +1014,10 @@ export class TaskListView extends ItemView {
           )
         : undefined;
       const kindLabel = getIssueKindLabel(issue);
+      // The visible source is the note name only (plan 138); the full
+      // path:line lives in the tooltip below.
       const sourceText = task
-        ? `${task.path}:${task.line + 1}`
+        ? getIssueSourceLabel(task)
         : (issue.sourceKey ?? '');
       const row = panel.createDiv({ cls: 'todoseq-issue-row' });
 
@@ -1022,7 +1027,7 @@ export class TaskListView extends ItemView {
         row.setAttr('tabindex', '0');
         row.setAttr(
           'aria-label',
-          `${kindLabel}: ${issue.message}. Open ${sourceText}`,
+          getIssueRowLabel(task, kindLabel, issue.message),
         );
         const open = (event: Event): void => {
           event.preventDefault();
@@ -1035,9 +1040,20 @@ export class TaskListView extends ItemView {
         });
       }
 
+      // Row order (plan 138): the task it is about, then kind + note, then
+      // the message — the parser's location is no longer the headline.
+      if (task) {
+        row.createDiv({ cls: 'todoseq-issue-task', text: task.text });
+      }
       const meta = row.createDiv({ cls: 'todoseq-issue-meta' });
       meta.createSpan({ cls: 'todoseq-issue-kind', text: kindLabel });
-      meta.createSpan({ cls: 'todoseq-issue-source', text: sourceText });
+      const sourceSpan = meta.createSpan({
+        cls: 'todoseq-issue-source',
+        text: sourceText,
+      });
+      if (task) {
+        sourceSpan.setAttr('title', `${task.path}:${task.line + 1}`);
+      }
       row.createDiv({ cls: 'todoseq-issue-message', text: issue.message });
 
       if (task) {
@@ -2302,30 +2318,21 @@ export class TaskListView extends ItemView {
 
     if (isScanning || isInitialLoad) {
       // Remove any previous empty-state
-      const prevEmpty = container.querySelector('.todoseq-panel-empty');
+      const prevEmpty = container.querySelector('.todoseq-empty-state');
       if (prevEmpty) prevEmpty.detach?.();
 
-      // Build empty message container (below toolbar, above list)
-      const emptyContainer = this.taskListContainer || container;
-      const empty = emptyContainer.createDiv({
-        cls: 'todoseq-panel-empty',
-      });
-
-      const title = empty.createDiv({ cls: 'todoseq-panel-empty-title' });
-      const subtitle = empty.createDiv({
-        cls: 'todoseq-panel-empty-subtitle',
-      });
-
       // Show appropriate message based on state
-      if (isScanning) {
-        // Vault scan in progress with no visible tasks
-        title.setText('Scanning vault...');
-        subtitle.setText('Please wait while your tasks are being indexed.');
-      } else {
-        // Initial load state (Obsidian starting up, no tasks loaded yet)
-        title.setText('Loading tasks...');
-        subtitle.setText('Please wait while your vault is being indexed.');
-      }
+      const emptyCopy = isScanning
+        ? {
+            title: 'Scanning vault...',
+            subtitle: 'Please wait while your tasks are being indexed.',
+          }
+        : {
+            title: 'Loading tasks...',
+            subtitle: 'Please wait while your vault is being indexed.',
+          };
+      const emptyContainer = this.taskListContainer || container;
+      renderEmptyStateView(emptyContainer, emptyCopy);
 
       // Keep toolbar enabled: do not disable or overlay; list remains empty
       if (visible.length === 0) {
@@ -2343,21 +2350,13 @@ export class TaskListView extends ItemView {
       }
 
       // Remove any previous empty-state
-      const prevEmpty = container.querySelector('.todoseq-panel-empty');
+      const prevEmpty = container.querySelector('.todoseq-empty-state');
       if (prevEmpty) prevEmpty.detach?.();
 
       // Build empty message container (below toolbar, above list)
       const emptyContainer = this.taskListContainer || container;
-      const empty = emptyContainer.createDiv({
-        cls: 'todoseq-panel-empty',
-      });
-
-      const title = empty.createDiv({ cls: 'todoseq-panel-empty-title' });
-      const subtitle = empty.createDiv({
-        cls: 'todoseq-panel-empty-subtitle',
-      });
-
-      const { title: emptyTitle, subtitle: emptySubtitle } =
+      renderEmptyStateView(
+        emptyContainer,
         buildEmptyStateCopy({
           hasAnyTasks: allTasks.length > 0,
           hasSearchQuery: q.length > 0,
@@ -2366,10 +2365,8 @@ export class TaskListView extends ItemView {
             mode,
             classifications,
           ),
-        });
-
-      title.setText(emptyTitle);
-      subtitle.setText(emptySubtitle);
+        }),
+      );
 
       this.cachedVisibleTasks = [];
       this.resetPagination(0, 0);
@@ -2378,7 +2375,7 @@ export class TaskListView extends ItemView {
       return;
     } else {
       // Remove any empty-state if present
-      const prevEmpty = container.querySelector('.todoseq-panel-empty');
+      const prevEmpty = container.querySelector('.todoseq-empty-state');
       if (prevEmpty) prevEmpty.detach?.();
     }
 

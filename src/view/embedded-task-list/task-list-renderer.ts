@@ -13,6 +13,8 @@ import {
 } from '../../utils/daily-note-utils';
 import { readTaskBlockFromVault } from '../../utils/task-sub-bullets';
 import { EmbeddedTaskItemRenderer } from './embedded-task-item-renderer';
+import { buildNoMatchCopy } from '../task-list/empty-state-copy';
+import { renderEmptyStateView } from '../components/empty-state-view';
 import type { UrgencyScoreContext } from '../../utils/task-urgency';
 
 /**
@@ -429,9 +431,7 @@ export class EmbeddedTaskListRenderer {
     const oldTruncated = container.querySelector(
       '.todoseq-embedded-task-list-truncated',
     );
-    const oldEmpty = container.querySelector(
-      '.todoseq-embedded-task-list-empty',
-    );
+    const oldEmpty = container.querySelector('.todoseq-empty-state');
     const oldHeader = container.querySelector(
       '.todoseq-embedded-task-list-header',
     );
@@ -649,7 +649,7 @@ export class EmbeddedTaskListRenderer {
 
     // Add empty state if no tasks
     if (tasks.length === 0) {
-      this.renderEmptyState(container);
+      this.renderEmptyState(container, Boolean(params.searchQuery));
     }
   }
 
@@ -803,7 +803,7 @@ export class EmbeddedTaskListRenderer {
 
     // Add empty state if no tasks
     if (tasks.length === 0) {
-      this.renderEmptyState(container);
+      this.renderEmptyState(container, Boolean(params.searchQuery));
     }
   }
 
@@ -870,18 +870,20 @@ export class EmbeddedTaskListRenderer {
 
     // Add empty state if no tasks
     if (tasks.length === 0) {
-      this.renderEmptyState(container);
+      this.renderEmptyState(container, Boolean(params.searchQuery));
     }
   }
 
   /**
-   * Render empty state message
+   * Render empty state message. `hasSearchQuery` picks between the
+   * query-narrowed copy and the plain filter copy — both from the one shared
+   * copy source and one shared presentation (plan 138), so the embedded list,
+   * the dashboard and the Task List agree.
    */
-  private renderEmptyState(container: HTMLElement): void {
-    const emptyState = container.createDiv({
-      cls: 'todoseq-embedded-task-list-empty',
-    });
-
+  private renderEmptyState(
+    container: HTMLElement,
+    hasSearchQuery: boolean,
+  ): void {
     // Check if we should show scanning message
     // This includes both plugin scanning and Obsidian's internal index building
     const isScanning =
@@ -898,25 +900,26 @@ export class EmbeddedTaskListRenderer {
       !isScanning && !hasCompletedInitialScan && allTasks.length === 0;
 
     if (isScanning || isInitialLoad) {
-      emptyState.createDiv({
-        cls: 'todoseq-embedded-task-list-empty-title',
-        text: isScanning ? 'Scanning vault...' : 'Loading tasks...',
-      });
-      emptyState.createDiv({
-        cls: 'todoseq-embedded-task-list-empty-subtitle',
-        text: isScanning
-          ? 'Please wait while your tasks are being indexed'
-          : 'Please wait while your vault is being indexed',
-      });
+      renderEmptyStateView(
+        container,
+        isScanning
+          ? {
+              title: 'Scanning vault...',
+              subtitle: 'Please wait while your tasks are being indexed',
+            }
+          : {
+              title: 'Loading tasks...',
+              subtitle: 'Please wait while your vault is being indexed',
+            },
+      );
     } else {
-      emptyState.createDiv({
-        cls: 'todoseq-embedded-task-list-empty-title',
-        text: 'No tasks found',
-      });
-      emptyState.createDiv({
-        cls: 'todoseq-embedded-task-list-empty-subtitle',
-        text: 'Try adjusting your search or sort parameters',
-      });
+      renderEmptyStateView(
+        container,
+        buildNoMatchCopy({
+          hasSearchQuery,
+          surface: 'embedded-list',
+        }),
+      );
     }
   }
 

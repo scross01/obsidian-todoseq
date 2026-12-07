@@ -664,7 +664,7 @@ export class TaskUpdateCoordinator {
       ? reasons.map((reason) => reason.message).join(' ')
       : 'Resolve its BLOCKER references first.';
     new Notice(
-      `Can't complete this task yet. ${detail} To override, use Complete anyway in the task menu or run the Complete blocked task command.`,
+      `Can't complete this task yet. ${detail} To override, use Complete anyway in the task menu or the command palette.`,
       8000,
     );
   }

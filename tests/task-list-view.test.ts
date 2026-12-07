@@ -470,9 +470,9 @@ describe('TaskListView', () => {
 
       await view.refreshVisibleList();
 
-      const title = view.contentEl.querySelector('.todoseq-panel-empty-title');
+      const title = view.contentEl.querySelector('.todoseq-empty-state-title');
       const subtitle = view.contentEl.querySelector(
-        '.todoseq-panel-empty-subtitle',
+        '.todoseq-empty-state-subtitle',
       );
       expect(title?.textContent).toBe('All tasks are future-dated');
       expect(subtitle?.textContent).toBe(
@@ -952,19 +952,49 @@ describe('TaskListView', () => {
         panel.querySelectorAll<HTMLElement>('.todoseq-issue-row'),
       );
       expect(rows).toHaveLength(2);
+      // Rows lead with the task they are about (plan 138).
+      expect(rows[0].querySelector('.todoseq-issue-task')?.textContent).toBe(
+        'Task 1',
+      );
       expect(rows[0].textContent).toContain('Property problem');
       expect(rows[0].textContent).toContain('ID is declared twice.');
       expect(rows[1].textContent).toContain('Dependency problem');
-      expect(rows[0].getAttribute('aria-label')).toContain(
-        'ID is declared twice.',
-      );
-      expect(rows[0].getAttribute('aria-label')).toContain('test1.md:1');
+      // The aria-label leads with the task text; the location is the note
+      // name only — the full path:line moved to the tooltip.
+      const rowLabel = rows[0].getAttribute('aria-label') ?? '';
+      expect(rowLabel.startsWith('Task 1')).toBe(true);
+      expect(rowLabel).toContain('ID is declared twice.');
+      expect(rowLabel).toContain('Open test1');
+      expect(rowLabel).not.toContain('test1.md');
 
       const close = panel.querySelector<HTMLElement>('.todoseq-issues-close')!;
       close.click();
       expect(panel.hasClass('todoseq-hidden')).toBe(true);
       expect(document.activeElement).toBe(indicator);
       expect(Notice).not.toHaveBeenCalled();
+    });
+
+    it('shows the note name in the row and the full path:line in the tooltip (plan 138)', () => {
+      const dependency = issue({
+        fingerprint: 'dependency-plan-138',
+        message: 'Dependency missing.',
+        sourceKey: 'test2.md:1',
+      });
+      mountSurface(managerWith([dependency]));
+      getIndicator().click();
+
+      const row = getPanel().querySelector<HTMLElement>('.todoseq-issue-row')!;
+      // Order: task text, then kind + note, then the message.
+      const order = Array.from(row.children).map((child) =>
+        child.className.toLowerCase(),
+      );
+      expect(order[0]).toContain('todoseq-issue-task');
+      expect(order[1]).toContain('todoseq-issue-meta');
+      expect(order[2]).toContain('todoseq-issue-message');
+
+      const source = row.querySelector<HTMLElement>('.todoseq-issue-source')!;
+      expect(source.textContent).toBe('test2');
+      expect(source.getAttribute('title')).toBe('test2.md:2');
     });
 
     it('shows an explanatory empty state and keeps the indicator hidden', async () => {
@@ -1865,7 +1895,7 @@ describe('task list lazy rows and search completion', () => {
 
     expect(taskRows(listContainer)).toHaveLength(2);
     expect(countEl.textContent).toBe('2 of 2 tasks');
-    expect(view['contentEl'].querySelector('.todoseq-panel-empty')).toBeNull();
+    expect(view['contentEl'].querySelector('.todoseq-empty-state')).toBeNull();
   });
 
   it('does not show a closed view a late search failure', async () => {
