@@ -46,6 +46,28 @@ opens it in a new tab.
 
 Lines starting with `#` inside the block are treated as comments.
 
+### Interpolated values
+
+The `search:` query supports the same Obsidian-template-style placeholders as
+embedded task lists, resolved against the note containing the card:
+`{{title}}` (file name without extension), `{{folder}}` (immediate parent folder
+name), `{{folderPath}}` (vault-relative parent folder path), `{{date}}` (today,
+default `YYYY-MM-DD` or a Moment.js format via `{{date:YYYY-MM-DD}}`), and
+`{{time}}` (current time, default `HH:mm` or a format via `{{time:HH:mm}}`).
+
+````txt
+```todoseq-dashboard
+search: path:{{folderPath}} scheduled:{{date}}
+```
+````
+
+Values are inserted verbatim — quote a multi-word value (`file:"{{title}}"`).
+Unknown placeholders and format suffixes on non-date/time placeholders are
+searched literally. Date/time resolve at render time, the card follows file
+renames/moves, and a resolved value that breaks the query's syntax (a bare
+`path:` at the vault root, an unbalanced parenthesis or quote) renders as an
+empty card with no error message.
+
 ## Grouping
 
 - **priority** — High / Medium / Low / None, from the task's `[#A]`/`[#B]`/`[#C]` token

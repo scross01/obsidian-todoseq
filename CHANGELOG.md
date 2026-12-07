@@ -2,6 +2,11 @@
 
 ## 0.24.0
 
+- Embedded task lists and dashboards now support `{{title}}`, `{{folder}}`,
+  `{{folderPath}}`, and `{{date}}`/`{{time}}` (with optional Moment.js formats)
+  — the containing note's name, folder, folder path, and the current date/time
+  — in their search queries.
+
 - The Task List, embedded task lists and dashboards now share one message and
   one presentation for their no-matching-tasks state.
 - Blocked-task overrides are now called Complete anyway in the menu, command
