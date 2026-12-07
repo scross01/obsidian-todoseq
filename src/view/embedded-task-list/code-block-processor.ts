@@ -5,6 +5,7 @@ import { EmbeddedTaskListRenderer } from './task-list-renderer';
 import { EmbeddedTaskListManager } from './task-list-manager';
 import { EmbeddedTaskListEventHandler } from './event-handler';
 import { TodoseqCodeBlockParser } from './code-block-parser';
+import { interpolateSearchQuery } from '../../utils/search-interpolation';
 
 /**
  * Main processor for todoseq code blocks.
@@ -139,6 +140,10 @@ export class TodoseqCodeBlockProcessor {
         this.renderer.renderError(el, params.error);
         return;
       }
+      params.searchQuery = interpolateSearchQuery(
+        params.searchQuery,
+        ctx.sourcePath,
+      );
 
       // Get all tasks from the vault
       const allTasks = this.plugin.getTasks();
