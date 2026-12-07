@@ -156,10 +156,3 @@ export function requireApiVersion(version: string): boolean {
 export function normalizePath(path: string): string {
   return path;
 }
-export const moment = (date?: Date | number) => {
-  const d = date === undefined ? new Date() : new Date(date);
-  return {
-    format: (format: string) =>
-      format.replace(/YYYY/g, String(d.getFullYear())),
-  };
-};
