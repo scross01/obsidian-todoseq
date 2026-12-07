@@ -30,6 +30,11 @@ export function interpolateSearchQuery(
   now: Date = new Date(),
   formatDate: DateFormatter = defaultFormatDate,
 ): string {
+  // Fast path: no placeholders present — return the query untouched. This
+  // runs on every embedded-block refresh, so skip the pattern work for the
+  // common placeholder-free query.
+  if (!query.includes('{{')) return query;
+
   const slash = sourcePath.lastIndexOf('/');
   const dir = slash === -1 ? '' : sourcePath.slice(0, slash);
   const folder = dir === '' ? '' : dir.slice(dir.lastIndexOf('/') + 1);
