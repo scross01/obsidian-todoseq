@@ -19,7 +19,6 @@ jest.mock('obsidian', () => ({
 let mockIsPhoneDevice = false;
 jest.mock('../src/utils/mobile-utils', () => ({
   isPhoneDevice: () => mockIsPhoneDevice,
-  TABLET_BREAKPOINT: 768,
 }));
 
 class TestDialog extends BaseDialog {
