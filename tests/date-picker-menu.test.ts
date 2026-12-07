@@ -27,7 +27,6 @@ jest.mock('obsidian', () => ({
 let mockIsPhoneDevice = false;
 jest.mock('../src/utils/mobile-utils', () => ({
   isPhoneDevice: () => mockIsPhoneDevice,
-  TABLET_BREAKPOINT: 768,
 }));
 // Mirror the picker's locale-aware month label formatting so the assertions
 // below hold in any runtime locale, consistent with the repo's rule that
