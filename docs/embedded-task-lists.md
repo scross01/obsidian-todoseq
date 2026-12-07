@@ -81,6 +81,52 @@ search: priority:high AND scheduled:due
 ```
 ````
 
+#### Interpolated values
+
+The `search:` query supports Obsidian-template-style placeholders that resolve
+against the note containing the block. This makes a block portable: the same
+block works in every note, follows renames and moves automatically, and keeps
+relative-date queries current.
+
+| Placeholder      | Resolves to                                                                           |
+| ---------------- | ------------------------------------------------------------------------------------- |
+| `{{title}}`      | The containing note's file name, without extension                                    |
+| `{{folder}}`     | The immediate parent folder's name (empty at the vault root)                          |
+| `{{folderPath}}` | The vault-relative parent folder path, no trailing slash (empty at the vault root)    |
+| `{{date}}`       | Today's date (default `YYYY-MM-DD`) — or a Moment.js format via `{{date:YYYY-MM-DD}}` |
+| `{{time}}`       | The current time (default `HH:mm`) — or a Moment.js format via `{{time:HH:mm}}`       |
+
+````txt
+```todoseq
+search: file:{{title}}
+```
+````
+
+````txt
+```todoseq
+search: path:{{folderPath}} scheduled:{{date}}
+```
+````
+
+Values are inserted verbatim — no quoting, escaping, or trimming. A multi-word
+value must be quoted: `file:"{{title}}"`. Unquoted, it splits into multiple
+search terms. Unknown placeholders (e.g. `{{prop:key}}`) and format suffixes on
+non-date/time placeholders (e.g. `{{title:x}}`) are left as literal text and
+searched as-is.
+
+Date/time placeholders resolve at render time, so a `{{date}}` query stays
+current as the block re-runs on task changes. Put them in date filters:
+`scheduled:{{time}}` resolves to a time string the date filters can never
+match, so it silently returns nothing. Format suffixes pass through to Moment.js
+verbatim, so a typo'd format yields a value that matches nothing too.
+
+The header query chip shows the **resolved** query — the `{{...}}` placeholders
+are already replaced — not the raw block text. A resolved value that breaks the
+query's syntax (a bare `path:` at the vault root, an unbalanced parenthesis or
+quote from an unquoted multi-word title) is rejected by the search grammar and
+renders as an empty list with no error message. Avoid folder placeholders in
+notes at the vault root.
+
 ### Sort Method
 
 The `sort:` parameter controls how tasks are ordered. Valid options are:
