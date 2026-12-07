@@ -690,7 +690,7 @@ export class TodoTrackerSettingTab extends PluginSettingTab {
           },
           {
             name: 'Enforce blocked tasks',
-            desc: 'Block completion while a BLOCKER dependency is incomplete or unresolved. To override, use Complete anyway in the task menu or the Complete blocked task command.',
+            desc: 'Block completion while a BLOCKER dependency is incomplete or unresolved. To override, use Complete anyway in the task menu or the command palette.',
             control: { type: 'toggle', key: 'enforceBlockedTasks' },
           },
           {

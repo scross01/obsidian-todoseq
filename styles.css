@@ -89,6 +89,14 @@
   background: var(--background-modifier-hover);
 }
 
+/* The row leads with the task it is about (plan 138). */
+.todoseq-panel .todoseq-issue-task {
+  color: var(--text-normal);
+  font-size: var(--font-ui-small);
+  font-weight: var(--font-medium, 500);
+  overflow-wrap: anywhere;
+}
+
 .todoseq-panel .todoseq-issue-meta {
   display: flex;
   align-items: baseline;
@@ -168,7 +176,7 @@
 /* Same context: the guidance box stays a card-sized element centered on the
    page rather than an edge-to-edge band. */
 .todoseq-panel.todoseq-is-main-tab:not(.todoseq-readable-line-length)
-  .todoseq-panel-empty {
+  .todoseq-empty-state {
   max-width: 640px;
   margin-left: auto;
   margin-right: auto;
@@ -510,8 +518,11 @@
   margin-top: var(--size-2-2);
 }
 
-/* Empty-state Guidance UI */
-.todoseq-panel .todoseq-panel-empty {
+/* Shared empty state (plan 138): one format for every "nothing here"
+   message — Task List, embedded task lists and dashboards all render
+   .todoseq-empty-state via renderEmptyStateView, so the surfaces cannot
+   drift apart visually the way their copy did. */
+.todoseq-empty-state {
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -528,13 +539,13 @@
   );
 }
 
-.todoseq-panel .todoseq-panel-empty-title {
+.todoseq-empty-state-title {
   font-size: 1rem;
   font-weight: var(--font-bold);
   color: var(--text-normal);
 }
 
-.todoseq-panel .todoseq-panel-empty-subtitle {
+.todoseq-empty-state-subtitle {
   max-width: 640px;
   color: var(--text-muted);
   font-size: 0.875rem;
@@ -1807,24 +1818,6 @@ li.todoseq-embedded-task-item,
 .todoseq-embedded-task-completed .todoseq-embedded-task-text {
   color: color-mix(in srgb, var(--text-muted) 55%, var(--background-primary));
   text-decoration: line-through;
-}
-
-/* Empty state */
-.todoseq-embedded-task-list-empty {
-  padding: var(--size-4-4);
-  text-align: center;
-  color: var(--text-muted);
-}
-
-.todoseq-embedded-task-list-empty-title {
-  font-weight: var(--font-semibold);
-  margin-bottom: var(--size-4-1);
-  font-size: 0.95rem;
-}
-
-.todoseq-embedded-task-list-empty-subtitle {
-  font-size: 0.85rem;
-  opacity: 0.8;
 }
 
 /* Error state */
@@ -4074,38 +4067,7 @@ li.todoseq-embedded-task-item,
 
 /* -- empty + error ------------------------------------------------------------ */
 
-.todoseq-dashboard-empty {
-  border: 1px dashed var(--background-modifier-border);
-  border-radius: var(--radius-s);
-  padding: var(--size-4-6) var(--size-4-3);
-  display: flex;
-  align-items: flex-start;
-  gap: var(--size-4-3);
-  text-align: left;
-}
-
-.todoseq-dashboard-empty-icon {
-  color: var(--text-faint);
-  margin-top: 1px;
-}
-
-.todoseq-dashboard-empty-icon svg {
-  width: 15px;
-  height: 15px;
-}
-
-.todoseq-dashboard-empty-title {
-  font-size: 0.8125rem;
-  font-weight: var(--font-semibold);
-  color: var(--text-normal);
-}
-
-.todoseq-dashboard-empty-hint {
-  color: var(--text-muted);
-  font-size: 0.71875rem;
-  margin-top: var(--size-2-1);
-  line-height: 1.45;
-}
+/* The empty state is the shared .todoseq-empty-state block above. */
 
 .todoseq-dashboard-error {
   color: var(--error-color);

@@ -424,6 +424,19 @@ describe('PluginLifecycleManager', () => {
       expect(calls.length).toBeGreaterThan(5);
     });
 
+    it('names the blocked-completion override Complete anyway (plan 138)', async () => {
+      await lifecycleManager.onload();
+      const calls = (pluginMock.addCommand as jest.Mock).mock.calls;
+      const override = calls.find(
+        (call) => (call[0] as { id: string }).id === 'complete-blocked-task',
+      );
+      expect(override).toBeDefined();
+      // One name everywhere; the id is unchanged so existing hotkeys work.
+      expect((override![0] as { name: string }).name).toBe(
+        'Complete anyway (blocked task)',
+      );
+    });
+
     it('should add settings tab', async () => {
       await lifecycleManager.onload();
       expect(pluginMock.addSettingTab).toHaveBeenCalled();

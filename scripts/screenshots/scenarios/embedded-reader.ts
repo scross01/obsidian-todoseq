@@ -123,7 +123,7 @@ export default defineScript({
         waitForReadingMode(),
         {
           type: 'wait-for',
-          fn: `() => !!document.querySelector('.todoseq-embedded-task-list-empty')`,
+          fn: `() => !!document.querySelector('.todoseq-empty-state')`,
           timeout: 10000,
         },
         { type: 'wait', ms: 500 },

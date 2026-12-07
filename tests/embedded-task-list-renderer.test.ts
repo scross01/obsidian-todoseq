@@ -119,11 +119,9 @@ describe('EmbeddedTaskListRenderer', () => {
         .mockReturnValue(true);
 
       const container = document.createElement('div');
-      renderer.renderEmptyState(container);
+      renderer.renderEmptyState(container, false);
 
-      const title = container.querySelector(
-        '.todoseq-embedded-task-list-empty-title',
-      );
+      const title = container.querySelector('.todoseq-empty-state-title');
       expect(title?.textContent).toBe('Scanning vault...');
     });
 
@@ -134,15 +132,13 @@ describe('EmbeddedTaskListRenderer', () => {
       renderer.plugin.vaultScanner.getTasks = jest.fn().mockReturnValue([]);
 
       const container = document.createElement('div');
-      renderer.renderEmptyState(container);
+      renderer.renderEmptyState(container, false);
 
-      const title = container.querySelector(
-        '.todoseq-embedded-task-list-empty-title',
-      );
+      const title = container.querySelector('.todoseq-empty-state-title');
       expect(title?.textContent).toBe('Loading tasks...');
     });
 
-    it('shows no tasks found when vault scan is complete', () => {
+    it('shows the shared filter copy when the scan is complete and no query is active', () => {
       renderer.plugin.vaultScanner.shouldShowScanningMessage = jest
         .fn()
         .mockReturnValue(false);
@@ -151,12 +147,29 @@ describe('EmbeddedTaskListRenderer', () => {
         .mockReturnValue([createBaseTask()]);
 
       const container = document.createElement('div');
-      renderer.renderEmptyState(container);
+      renderer.renderEmptyState(container, false);
 
-      const title = container.querySelector(
-        '.todoseq-embedded-task-list-empty-title',
+      const title = container.querySelector('.todoseq-empty-state-title');
+      expect(title?.textContent).toBe('No matching tasks');
+      const subtitle = container.querySelector('.todoseq-empty-state-subtitle');
+      expect(subtitle?.textContent).toBe('No tasks match the current filter.');
+    });
+
+    it('shows the query-narrowed copy when a search is active', () => {
+      renderer.plugin.vaultScanner.shouldShowScanningMessage = jest
+        .fn()
+        .mockReturnValue(false);
+      renderer.plugin.vaultScanner.getTasks = jest
+        .fn()
+        .mockReturnValue([createBaseTask()]);
+
+      const container = document.createElement('div');
+      renderer.renderEmptyState(container, true);
+
+      const subtitle = container.querySelector('.todoseq-empty-state-subtitle');
+      expect(subtitle?.textContent).toBe(
+        'Try clearing the search or changing view filters to see more tasks.',
       );
-      expect(title?.textContent).toBe('No tasks found');
     });
   });
 
@@ -548,9 +561,7 @@ describe('EmbeddedTaskListRenderer', () => {
 
       renderer.renderTaskList(container, [], params, 0, false, toggle, 'id-1');
 
-      expect(
-        container.querySelector('.todoseq-embedded-task-list-empty'),
-      ).toBeTruthy();
+      expect(container.querySelector('.todoseq-empty-state')).toBeTruthy();
     });
 
     it('renders truncated indicator when limit exceeded', () => {
@@ -775,9 +786,7 @@ describe('EmbeddedTaskListRenderer', () => {
 
       renderer.renderTaskList(container, [], params);
 
-      expect(
-        container.querySelector('.todoseq-embedded-task-list-empty'),
-      ).toBeTruthy();
+      expect(container.querySelector('.todoseq-empty-state')).toBeTruthy();
     });
   });
 

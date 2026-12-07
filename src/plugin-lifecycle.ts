@@ -339,7 +339,7 @@ export class PluginLifecycleManager {
     // the task menu and this command are the only bypasses.
     this.plugin.addCommand({
       id: 'complete-blocked-task',
-      name: 'Complete blocked task',
+      name: 'Complete anyway (blocked task)',
       icon: 'unlock',
       editorCheckCallback: (
         checking: boolean,

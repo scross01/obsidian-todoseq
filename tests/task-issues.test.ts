@@ -1,6 +1,8 @@
 import type { DependencyIssue } from '../src/types/task-dependency';
 import {
   getIssueKindLabel,
+  getIssueRowLabel,
+  getIssueSourceLabel,
   isActionableTaskIssue,
   summarizeTaskIssues,
 } from '../src/view/components/task-issues';
@@ -98,6 +100,47 @@ describe('task issue helpers', () => {
 
     it('labels issues without a kind as dependency issues', () => {
       expect(getIssueKindLabel({})).toBe('Dependency problem');
+    });
+  });
+
+  describe('getIssueSourceLabel (plan 138)', () => {
+    it('strips directories and the .md extension', () => {
+      expect(getIssueSourceLabel({ path: 'Notes/Projects/Plan.md' })).toBe(
+        'Plan',
+      );
+    });
+
+    it('handles a bare file name', () => {
+      expect(getIssueSourceLabel({ path: 'Plan.md' })).toBe('Plan');
+    });
+
+    it('keeps a file without the .md extension intact', () => {
+      expect(getIssueSourceLabel({ path: 'Journals/2026-12-06' })).toBe(
+        '2026-12-06',
+      );
+    });
+  });
+
+  describe('getIssueRowLabel (plan 138)', () => {
+    it('leads with the task text and ends with the note name', () => {
+      const label = getIssueRowLabel(
+        { path: 'Notes/Projects/Plan.md', text: 'Ship the release' },
+        'Dependency problem',
+        'No task with ID "abc" was found.',
+      );
+      expect(label).toBe(
+        'Ship the release — Dependency problem: No task with ID "abc" was found. (Open Plan)',
+      );
+    });
+
+    it('falls back to the kind and message when no task resolved', () => {
+      expect(
+        getIssueRowLabel(
+          undefined,
+          'Property problem',
+          'ID is declared twice.',
+        ),
+      ).toBe('Property problem: ID is declared twice.');
     });
   });
 });

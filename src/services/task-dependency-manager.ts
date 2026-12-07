@@ -927,7 +927,7 @@ export class TaskDependencyManager {
           raw: reference.raw,
           target: null,
           code: 'missing-reference',
-          message: `Dependency ID unavailable: ${reference.id} not found in scanned tasks.`,
+          message: `No task with ID "${reference.id}" was found. Check the BLOCKER line or copy the ID again.`,
         };
       }
       if (targets.length > 1) {
@@ -951,7 +951,8 @@ export class TaskDependencyManager {
         raw: reference.raw,
         target: null,
         code: 'excluded-target',
-        message: 'Dependency unavailable: target excluded from scanning.',
+        message:
+          'This dependency is in an excluded file. Check Excluded files in settings.',
       };
     }
 

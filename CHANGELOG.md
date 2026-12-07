@@ -2,6 +2,10 @@
 
 ## 0.24.0
 
+- The Task List, embedded task lists and dashboards now share one message and
+  one presentation for their no-matching-tasks state.
+- Blocked-task overrides are now called Complete anyway in the menu, command
+  palette and documentation.
 - The archive preview now states how many tasks will be archived, shows the
   state rewrite once instead of on every row, and reports a failed run inside
   the dialog with a Retry button instead of pointing at the console.

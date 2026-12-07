@@ -369,7 +369,8 @@ describe('TaskDependencyManager', () => {
     expect(engine.getBlockingReasons('source.md:0')[0]).toEqual(
       expect.objectContaining({
         code: 'excluded-target',
-        message: 'Dependency unavailable: target excluded from scanning.',
+        message:
+          'This dependency is in an excluded file. Check Excluded files in settings.',
       }),
     );
   });
