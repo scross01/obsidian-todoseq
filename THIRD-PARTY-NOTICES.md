@@ -1,15 +1,7 @@
 # Third-Party Notices
 
-TODOseq is MIT licensed — see [LICENSE](LICENSE).
-
-The built `main.js` bundles code from the packages below. Each package is
-included under its own licence, reproduced in full. The same text appears in
-the banner at the top of the built `main.js`.
-
-| Package                          | Version | Licence |
-| -------------------------------- | ------- | ------- |
-| `chrono-node`                    | 2.10.3  | MIT     |
-| `obsidian-daily-notes-interface` | 0.9.5   | MIT     |
+TODOseq is MIT licensed — see [LICENSE](LICENSE). The built `main.js` bundles
+the packages below, each under its own licence, reproduced in full.
 
 ## chrono-node 2.10.3 — MIT
 
@@ -66,9 +58,3 @@ LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 ```
-
-## Adding a dependency
-
-When you add a runtime dependency that the bundle includes, add its full
-licence text to this file. The build reads this file, so the notice also
-lands in the built `main.js`.
