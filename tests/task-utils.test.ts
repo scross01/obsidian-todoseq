@@ -30,7 +30,7 @@ describe('task-utils', () => {
     });
 
     test('should extract filename from Windows path', () => {
-      const result = getFilename('C:/Users/test/document.md');
+      const result = getFilename('C:/vault/notes/document.md');
       expect(result).toBe('document.md');
     });
 
