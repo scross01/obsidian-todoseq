@@ -3,7 +3,7 @@
  *
  * Obsidian loads the whole plugin bundle on every app start, so bundle size
  * is a startup-cost input. The ceiling is deliberately generous (a few
- * kilobytes of headroom over the 2026-11-24 recorded build) so this stays
+ * kilobytes of headroom over the current recorded build) so this stays
  * silent unless something genuinely large lands — the same "quiet unless
  * actually wrong" principle the repo's screenshot staleness check uses.
  *
@@ -20,8 +20,13 @@ const REPO_ROOT = path.resolve(__dirname, '..');
 const MAIN_JS = path.join(REPO_ROOT, 'main.js');
 const STYLES_CSS = path.join(REPO_ROOT, 'styles.css');
 
-/** Re-baselined 2026-11-24 after the target-ownership and recurrence work. */
-const GZIP_CEILING_BYTES = 180 * 1024;
+/**
+ * Re-baselined 2026-12-12: the bundle carries the MIT licence text of the
+ * dependencies it ships (see THIRD-PARTY-NOTICES.md), about 900 gzipped bytes
+ * that cannot be trimmed. Previous baseline: 2026-11-24, target-ownership and
+ * recurrence work (180 KiB).
+ */
+const GZIP_CEILING_BYTES = 185 * 1024;
 
 function gzipBytes(file: string): number {
   return zlib.gzipSync(fs.readFileSync(file)).length;

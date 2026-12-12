@@ -321,3 +321,5 @@ AI generated contributions are accepted, but should adhere to existing project s
 ## License
 
 TODOseq is released under the [MIT License](LICENSE).
+
+The build embeds [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md) in the banner of `main.js`. When you add a runtime dependency that the bundle includes, add its licence text to that file.
