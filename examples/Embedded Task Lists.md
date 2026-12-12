@@ -47,9 +47,9 @@ The `sort:` parameter accepts any valid TODOseq sort method:
 - `scheduled` - sort by scheduled date
 - `deadline` - sort by deadline date
 - `priority` - sort by priority
-- `urgency` - sort by urgency (see [urgency](urgency.md))
+- `urgency` - sort by urgency (see [Urgency](https://scross01.github.io/obsidian-todoseq/urgency.html))
 - `keyword` - sort by keyword group and order
-- `closed` - sort by closed date (see [sort methods](sort-methods.md))
+- `closed` - sort by closed date (see [Sort Methods](https://scross01.github.io/obsidian-todoseq/sort-methods.html))
 
 ```todoseq
 sort: Priority

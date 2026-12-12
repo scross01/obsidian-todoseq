@@ -378,7 +378,7 @@ FIXME Handle edge cases
 
 - Automatic based on code block language identifier
 - Falls back to generic comment parsing if language unknown
-- Supports 20+ programming languages
+- Supports 20 programming languages
 
 ### Include Tasks Inside Quote and Callout Blocks
 
@@ -771,7 +771,7 @@ Obsidian does not notify plugins when the "Excluded files" setting has been modi
 
 ### Hotkeys
 
-The Toggle task state command palette action is bound to `Ctrl+Enter` by default.
+TODOseq binds no hotkey by default. To change a task state from the keyboard, run the **Toggle task state** command, or bind your own keys to it in the Obsidian Hotkeys setting.
 
 Use the Obsidian Hotkeys setting to add or remove hotkeys for command palette actions. Available editor-specific commands include:
 

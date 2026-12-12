@@ -75,7 +75,7 @@ Toggle the state of the task at the current cursor position in the Markdown edit
 - `LATER` → `NOW` → `DONE`
 - `DONE` → `TODO` (cycles back)
 
-**Default Shortcut**: `Ctrl + Enter`
+**Default Shortcut**: none. TODOseq binds no hotkey by default; add your own in **Settings → Hotkeys**.
 
 ### Complete anyway (blocked task)
 

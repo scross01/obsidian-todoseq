@@ -52,15 +52,15 @@ Right-click a keyword to pick a next state from a menu instead, without cycling 
 
 ### Keyboard Shortcut
 
-For power users who prefer keyboard navigation:
+For power users who prefer keyboard navigation, use the **TODOseq: Toggle task state** command:
 
 1. Place your cursor on any line containing a valid task
-2. Press **Ctrl+Enter** (default shortcut) to toggle the task state
+2. Run **TODOseq: Toggle task state** from the Command Palette (Ctrl/Cmd+P)
 3. The task cycles through its state sequence
 
-**Customizing the shortcut:**
+**Adding a shortcut:**
 
-You can change this keyboard shortcut in Obsidian's settings:
+TODOseq binds no hotkey by default. To use your own keys, add a hotkey in Obsidian's settings:
 
 1. Go to **Settings → Hotkeys**
 2. Find "TODOseq: Toggle task state"
@@ -285,7 +285,7 @@ The following limitations apply to Markdown table tasks:
 
 ### Cursor Position Awareness
 
-Ctrl+Enter acts on the task on the cursor's line, so you do not have to click the keyword.
+The **Toggle task state** command acts on the task on the cursor's line, so you do not have to click the keyword.
 
 ### Command Palette Commands
 
