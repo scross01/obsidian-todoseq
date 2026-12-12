@@ -225,7 +225,7 @@ This text has a footnote[^1]
 
 ### Language-Aware Comment Tasks
 
-TODOseq supports extracting tasks from comments in 20+ programming languages when "Enable language comment support" is enabled:
+TODOseq supports extracting tasks from comments in 20 programming languages when "Enable language comment support" is enabled:
 
 **Python, Ruby, Shell, YAML, TOML, Dockerfile:**
 

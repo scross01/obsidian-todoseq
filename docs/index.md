@@ -39,7 +39,7 @@ outline: false
 </div>
 
 <div class="ts-card">
-<h3>Org-mode &amp; Logseq friendly</h3>
+<h3>Org-style dates, Logseq friendly</h3>
 <p>Existing Logseq lines work as-is. <code>SCHEDULED:</code> / <code>DEADLINE:</code> dates are supported. Dual-use a vault or migrate gradually.</p>
 </div>
 
@@ -63,7 +63,7 @@ DOING [#B] Review pull requests #coding
 DONE Submit expense report
 ```
 
-Click any task keyword (or press `Ctrl+Enter`) to cycle its state in both Edit and Reading views, right in your note.
+Click any task keyword to cycle its state in both Edit and Reading views, right in your note. To do it from the keyboard, run the **TODOseq: Toggle task state** command from the command palette. TODOseq binds no hotkey by default; you can add one in Obsidian's Hotkeys settings.
 
 ## Installation
 

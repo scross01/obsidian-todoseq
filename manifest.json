@@ -3,7 +3,7 @@
 	"name": "TODOseq",
 	"version": "0.24.0",
 	"minAppVersion": "1.16.0",
-	"description": "Lightweight keyword-based task tracker using Logseq style keywords.",
+	"description": "Track tasks as plain TODO, DOING and DONE lines in your notes. No checkboxes, no second app, one searchable task list.",
 	"author": "Stephen Cross",
 	"authorUrl": "https://stephencross.site/",
 	"isDesktopOnly": false

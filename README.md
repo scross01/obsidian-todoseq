@@ -17,7 +17,7 @@ TODOseq ("to-do-seek") scans your vault for plain lines that start with `TODO`, 
 Most task managers force you into a separate system. TODOseq meets you where you already work — inside your Obsidian notes. Type `TODO Write report` anywhere, and it appears in the Task List. No second app, no checkbox ceremony.
 
 - Plain keywords instead of `- [ ]` checkbox syntax
-- Logseq / Org-mode compatible, including natural-language dates
+- Logseq-compatible keywords and natural-language dates
 - Vault-wide Task List: search, urgency, priorities, embedded lists
 
 ## What you get
@@ -25,17 +25,20 @@ Most task managers force you into a separate system. TODOseq meets you where you
 - Keywords `TODO` / `DOING` / `DONE` / … with `[#A]` priorities
 - Natural language dates converted to structured Org dates
 - Unified Task List with filters, urgency sort, and advanced queries
-- Works in Edit and Reading views; click a keyword or `Ctrl+Enter`
-- Code-comment TODOs in 20+ languages
+- Works in Edit and Reading views; click a keyword, or run the "TODOseq: Toggle task state" command (no hotkey by default)
+- Code-comment TODOs in 20 languages
 - `todoseq` embedded lists in notes
 - `todoseq-dashboard` aggregation cards in notes (counts by state, priority, tag, or date bucket with drill-through)
 - Subtasks, repeating tasks, optional CLOSED dates
 - Auto-archive: promote aged DONE tasks to ARCHIVED, with preview and one-click undo
 - Logseq-compatible format for dual-use vaults
+- Optional Org-mode `.org` file support (experimental, off by default)
 
 More detail in the [documentation](https://scross01.github.io/obsidian-todoseq/).
 
 ## Quick start
+
+Requires Obsidian 1.16 or later.
 
 1. **Install:** Settings → Community plugins → Browse → search **TODOseq** → Install → Enable
 2. **Type a task** in any note:
@@ -85,3 +88,5 @@ Issues and pull requests are welcome. See [CONTRIBUTING.md](CONTRIBUTING.md).
 ## License
 
 MIT — see [LICENSE](LICENSE).
+
+TODOseq bundles two MIT-licensed packages, `chrono-node` and `obsidian-daily-notes-interface`. Their notices are in [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md), and the same text is at the top of the built `main.js`.
