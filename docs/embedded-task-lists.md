@@ -90,11 +90,11 @@ relative-date queries current.
 
 | Placeholder      | Resolves to                                                                           |
 | ---------------- | ------------------------------------------------------------------------------------- |
-| `{{title}}`      | The containing note's file name, without extension                                    |
-| `{{folder}}`     | The immediate parent folder's name (empty at the vault root)                          |
-| `{{folderPath}}` | The vault-relative parent folder path, no trailing slash (empty at the vault root)    |
-| `{{date}}`       | Today's date (default `YYYY-MM-DD`) — or a Moment.js format via `{{date:YYYY-MM-DD}}` |
-| `{{time}}`       | The current time (default `HH:mm`) — or a Moment.js format via `{{time:HH:mm}}`       |
+| <code v-pre>{{title}}</code>      | The containing note's file name, without extension                                    |
+| <code v-pre>{{folder}}</code>     | The immediate parent folder's name (empty at the vault root)                          |
+| <code v-pre>{{folderPath}}</code> | The vault-relative parent folder path, no trailing slash (empty at the vault root)    |
+| <code v-pre>{{date}}</code>       | Today's date (default `YYYY-MM-DD`) — or a Moment.js format via <code v-pre>{{date:YYYY-MM-DD}}</code> |
+| <code v-pre>{{time}}</code>       | The current time (default `HH:mm`) — or a Moment.js format via <code v-pre>{{time:HH:mm}}</code>       |
 
 ````txt
 ```todoseq
@@ -109,18 +109,18 @@ search: path:{{folderPath}} scheduled:{{date}}
 ````
 
 Values are inserted verbatim — no quoting, escaping, or trimming. A multi-word
-value must be quoted: `file:"{{title}}"`. Unquoted, it splits into multiple
-search terms. Unknown placeholders (e.g. `{{prop:key}}`) and format suffixes on
-non-date/time placeholders (e.g. `{{title:x}}`) are left as literal text and
+value must be quoted: <code v-pre>file:"{{title}}"</code>. Unquoted, it splits into multiple
+search terms. Unknown placeholders (e.g. <code v-pre>{{prop:key}}</code>) and format suffixes on
+non-date/time placeholders (e.g. <code v-pre>{{title:x}}</code>) are left as literal text and
 searched as-is.
 
-Date/time placeholders resolve at render time, so a `{{date}}` query stays
+Date/time placeholders resolve at render time, so a <code v-pre>{{date}}</code> query stays
 current as the block re-runs on task changes. Put them in date filters:
-`scheduled:{{time}}` resolves to a time string the date filters can never
+<code v-pre>scheduled:{{time}}</code> resolves to a time string the date filters can never
 match, so it silently returns nothing. Format suffixes pass through to Moment.js
 verbatim, so a typo'd format yields a value that matches nothing too.
 
-The header query chip shows the **resolved** query — the `{{...}}` placeholders
+The header query chip shows the **resolved** query — the <code v-pre>{{...}}</code> placeholders
 are already replaced — not the raw block text. A resolved value that breaks the
 query's syntax (a bare `path:` at the vault root, an unbalanced parenthesis or
 quote from an unquoted multi-word title) is rejected by the search grammar and

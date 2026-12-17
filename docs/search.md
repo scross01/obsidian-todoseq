@@ -176,8 +176,8 @@ Find work tasks related to home or office, excluding phone related ones.
 ## Search Filters
 
 TODOseq supports filter keywords similar to Obsidian's general vault search for targeted searching.
-Embedded task lists and dashboards interpolate placeholders (`{{title}}`,
-`{{folder}}`, `{{date}}`, …) into their search queries — see
+Embedded task lists and dashboards interpolate placeholders (<code v-pre>{{title}}</code>,
+<code v-pre>{{folder}}</code>, <code v-pre>{{date}}</code>, …) into their search queries — see
 [embedded task lists](/embedded-task-lists) and [dashboards](/dashboards). The
 Task List's own search bar does not interpolate.
 
