@@ -30,7 +30,7 @@ Most task managers force you into a separate system. TODOseq meets you where you
 - `todoseq` embedded lists in notes
 - `todoseq-dashboard` aggregation cards in notes (counts by state, priority, tag, or date bucket with drill-through)
 - Subtasks, repeating tasks, optional CLOSED dates
-- Auto-archive: promote aged DONE tasks to ARCHIVED, with preview and one-click undo
+- Auto-archive: promote aged DONE tasks to ARCHIVED, with preview and one-click undo (until Obsidian restarts)
 - Logseq-compatible format for dual-use vaults
 - Optional Org-mode `.org` file support (experimental, off by default)
 
