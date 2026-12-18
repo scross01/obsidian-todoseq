@@ -1,5 +1,9 @@
 # Change Log
 
+## Unreleased
+
+- Fixed custom keyword fields clearing spaces and commas while typing, and stopped partial keywords from rescanning the vault during typing. Keyword edits now apply after a longer pause or when the field loses focus.
+
 ## 0.24.0
 
 - Embedded task lists and dashboards now support `{{title}}`, `{{folder}}`,
