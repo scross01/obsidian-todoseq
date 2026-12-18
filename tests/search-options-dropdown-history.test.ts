@@ -20,6 +20,9 @@ jest.mock('obsidian', () => ({
   Vault: jest.fn(),
   App: jest.fn(),
   setIcon: jest.fn(),
+  setTooltip: jest.fn((el: HTMLElement, tooltip: string) => {
+    el.setAttribute('title', tooltip);
+  }),
 }));
 
 // Helper to create a mock input element with proper bounding rect
@@ -213,5 +216,162 @@ describe('SearchOptionsDropdown - History Functionality', () => {
     it('should return empty array when no history', () => {
       expect(dropdown.getHistory()).toEqual([]);
     });
+  });
+});
+
+describe('SearchOptionsDropdown - history interactions', () => {
+  let dropdown: SearchOptionsDropdown;
+  let mockInput: HTMLInputElement;
+  let mockVault: Record<string, unknown>;
+  let mockTasks: Task[];
+  let mockSettings: MockSettings;
+
+  const getContainer = (): HTMLElement =>
+    activeDocument.querySelector('.todoseq-dropdown') as HTMLElement;
+
+  beforeEach(() => {
+    activeDocument.body.innerHTML = '';
+    mockInput = createMockInput();
+    mockVault = createMockVault();
+    mockTasks = createMockTasks();
+    mockSettings = createMockSettings();
+    dropdown = new SearchOptionsDropdown(
+      mockInput,
+      mockVault as unknown as import('obsidian').Vault,
+      mockTasks,
+      mockSettings as unknown as import('../src/settings/settings').TodoTrackerSettings,
+    );
+  });
+
+  afterEach(() => {
+    activeDocument
+      .querySelectorAll('.todoseq-dropdown')
+      .forEach((container) => container.remove());
+    jest.useRealTimers();
+  });
+
+  it('stops propagation and prevents default on history header click', async () => {
+    dropdown.addToHistory('test query');
+    await dropdown.showOptionsDropdown();
+    const headers = getContainer().querySelectorAll('.mod-group');
+    const historyHeader = headers[1];
+    expect(historyHeader).not.toBeNull();
+    const clickEvent = new MouseEvent('click', {
+      bubbles: true,
+      cancelable: true,
+    });
+    const stopSpy = jest.spyOn(clickEvent, 'stopPropagation');
+    const preventSpy = jest.spyOn(clickEvent, 'preventDefault');
+    historyHeader!.dispatchEvent(clickEvent);
+    expect(stopSpy).toHaveBeenCalled();
+    expect(preventSpy).toHaveBeenCalled();
+  });
+
+  it('clears history on clear button click', async () => {
+    dropdown.addToHistory('query1');
+    dropdown.addToHistory('query2');
+    await dropdown.showOptionsDropdown();
+    expect(dropdown.getHistory().length).toBe(2);
+    const clearBtn = getContainer().querySelector(
+      '[aria-label="Clear history"]',
+    ) as HTMLElement;
+    const mousedownEvent = new MouseEvent('mousedown', {
+      bubbles: true,
+      cancelable: true,
+    });
+    jest.spyOn(mousedownEvent, 'preventDefault');
+    jest.spyOn(mousedownEvent, 'stopPropagation');
+    clearBtn.dispatchEvent(mousedownEvent);
+    const clickEvent = new MouseEvent('click', {
+      bubbles: true,
+      cancelable: true,
+    });
+    const stopSpy = jest.spyOn(clickEvent, 'stopPropagation');
+    const preventSpy = jest.spyOn(clickEvent, 'preventDefault');
+    clearBtn.dispatchEvent(clickEvent);
+    expect(preventSpy).toHaveBeenCalled();
+    expect(stopSpy).toHaveBeenCalled();
+    expect(dropdown.getHistory()).toEqual([]);
+  });
+
+  it('handles history item mousedown to select query', async () => {
+    dropdown.addToHistory('path:foo bar');
+    await dropdown.showOptionsDropdown();
+    const historyItems = getContainer().querySelectorAll(
+      '.search-suggest-history-item',
+    );
+    expect(historyItems.length).toBe(1);
+    const mousedownEvent = new MouseEvent('mousedown', {
+      bubbles: true,
+      cancelable: true,
+    });
+    jest.spyOn(mousedownEvent, 'preventDefault');
+    historyItems[0].dispatchEvent(mousedownEvent);
+    expect(mockInput.value).toBe('path:foo bar');
+    expect(mockInput.selectionStart).toBe('path:foo bar'.length);
+    expect(dropdown.isVisible()).toBe(false);
+  });
+
+  it('dispatches history-select event after history selection', async () => {
+    dropdown.addToHistory('tag:work');
+    await dropdown.showOptionsDropdown();
+    const historyItems = getContainer().querySelectorAll(
+      '.search-suggest-history-item',
+    );
+    const historySelectListener = jest.fn();
+    window.addEventListener('todoseq:history-select', historySelectListener);
+    historyItems[0].dispatchEvent(
+      new MouseEvent('mousedown', { bubbles: true, cancelable: true }),
+    );
+    expect(historySelectListener).toHaveBeenCalled();
+    window.removeEventListener('todoseq:history-select', historySelectListener);
+  });
+
+  it('stops propagation on history item click', async () => {
+    dropdown.addToHistory('test');
+    await dropdown.showOptionsDropdown();
+    const historyItems = getContainer().querySelectorAll(
+      '.search-suggest-history-item',
+    );
+    const clickEvent = new MouseEvent('click', {
+      bubbles: true,
+      cancelable: true,
+    });
+    const stopSpy = jest.spyOn(clickEvent, 'stopPropagation');
+    const preventSpy = jest.spyOn(clickEvent, 'preventDefault');
+    historyItems[0].dispatchEvent(clickEvent);
+    expect(stopSpy).toHaveBeenCalled();
+    expect(preventSpy).toHaveBeenCalled();
+  });
+
+  it('marks hovered history item as selected', async () => {
+    dropdown.addToHistory('query1');
+    dropdown.addToHistory('query2');
+    await dropdown.showOptionsDropdown();
+    const historyItems = getContainer().querySelectorAll(
+      '.search-suggest-history-item',
+    );
+    historyItems[0].dispatchEvent(new MouseEvent('mouseover'));
+    const selectedAfter = getContainer().querySelectorAll(
+      '.search-suggest-item:not(.mod-group).is-selected',
+    );
+    expect(selectedAfter.length).toBe(1);
+    expect(historyItems[0].classList.contains('is-selected')).toBe(true);
+  });
+
+  it('re-renders dropdown when clearHistory is called while visible', async () => {
+    dropdown.addToHistory('query1');
+    await dropdown.showOptionsDropdown();
+    dropdown.show();
+    const historyBefore = getContainer().querySelectorAll(
+      '.search-suggest-history-item',
+    );
+    expect(historyBefore.length).toBe(1);
+    dropdown.clearHistory();
+    await Promise.resolve();
+    const historyAfter = getContainer().querySelectorAll(
+      '.search-suggest-history-item',
+    );
+    expect(historyAfter.length).toBe(0);
   });
 });
