@@ -404,6 +404,7 @@ The unified `updateTask` entry is also the blocked-completion gate. Before it re
 - **Key Patterns**: Observer pattern, component-based rendering
 - **Interface**: Obsidian View API implementation
 - **Task Updates**: Uses `updateTaskState()` directly through `TaskUpdateCoordinator` with task object
+- **Modules**: `task-list-view.ts` holds view state and lifecycle and delegates to focused modules: `task-list-toolbar.ts` (toolbar construction), `task-issues-surface.ts` (issues indicator and panel), `search-suggestions.ts` (suggestion dropdowns, history capture, debounced settings save), `saved-searches.ts` (saved-search dialogs and bookmark button), `task-list-task-actions.ts` (context-menu callbacks and task mutations), `task-list-navigation.ts` (opening task locations), `task-list-main-tab.ts` (main-tab margins, readable line length, background menu) and `task-list-renderer.ts` (search filtering, row reconciliation, lazy pagination)
 
 **ReaderViewFormatter** (`src/view/markdown-renderers/reader-formatting.ts`)
 
