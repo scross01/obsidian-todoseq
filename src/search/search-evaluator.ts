@@ -5,6 +5,7 @@ import { PropertyEvaluator } from '../utils/property-evaluator';
 import { TodoTrackerSettings } from '../settings/settings-types';
 import { getFilename, getTaskKey } from '../utils/task-utils';
 import { TAG_PATTERN } from '../utils/patterns';
+import { splitTrailingBlockAnchor } from '../utils/block-anchor';
 import { PropertySearchEngine } from '../services/property-search-engine';
 import { KeywordManager } from '../utils/keyword-manager';
 import { KeywordGroup } from '../types/task';
@@ -851,8 +852,13 @@ export class SearchEvaluator {
     // stripping removes tokens from the middle, so a displayed phrase such as
     // `Review report` (from `Review[^1] report`) is NOT a contiguous substring
     // of `rawText`; index the normalized text too, but only when it differs.
-    if (task.rawText) fields.push(task.rawText);
-    if (task.text && task.text !== task.rawText) fields.push(task.text);
+    // A trailing block anchor is task identity, not content, so strip it from
+    // the raw line before matching; the rest of the line stays searchable.
+    const rawText = task.rawText
+      ? splitTrailingBlockAnchor(task.rawText).text
+      : '';
+    if (rawText) fields.push(rawText);
+    if (task.text && task.text !== rawText) fields.push(task.text);
     // DESCRIPTION text joins the default (no-prefix) search: an unprefixed
     // term matches the task line OR its description. Kept out of
     // `parentHeading`-based matching, which stays scoped via heading:.

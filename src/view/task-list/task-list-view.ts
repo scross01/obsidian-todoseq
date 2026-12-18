@@ -36,6 +36,7 @@ import { TaskContextMenu } from '../components/task-context-menu';
 import TodoTracker from '../../main';
 import { KeywordManager } from '../../utils/keyword-manager';
 import { ownerDocumentOf } from '../../utils/element-context';
+import { splitTrailingBlockAnchor } from '../../utils/block-anchor';
 import { getTaskKey } from '../../utils/task-utils';
 import { VaultScanner } from '../../services/vault-scanner';
 import type { TaskStateTransitionManager } from '../../services/task-state-transition-manager';
@@ -2244,8 +2245,12 @@ export class TaskListView extends ItemView {
 
           filtered = visible.filter((t) => {
             const baseName = t.path.slice(t.path.lastIndexOf('/') + 1);
+            // A trailing block anchor is identity, not task content.
+            const rawText = t.rawText
+              ? splitTrailingBlockAnchor(t.rawText).text
+              : '';
             return (
-              (t.rawText && searchText(t.rawText).includes(searchQuery)) ||
+              (rawText && searchText(rawText).includes(searchQuery)) ||
               (t.text && searchText(t.text).includes(searchQuery)) ||
               (t.path && searchText(t.path).includes(searchQuery)) ||
               (baseName && searchText(baseName).includes(searchQuery))
