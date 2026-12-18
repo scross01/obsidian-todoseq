@@ -2486,7 +2486,7 @@ TODO task in language code block for unsupported language
 public static void myFunc() {
   // DOING implement this function
   int x = 1;  // TODO get default x from settings
-  iny y = 2;  /* TODO get default y from settings */ 
+  iny y = 2;  /* TODO get default y from settings */
 }
 \`\`\`
 
