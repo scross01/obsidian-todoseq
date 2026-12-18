@@ -999,7 +999,7 @@ export class DashboardRenderer {
         event,
       );
     };
-    el.addEventListener('click', (event) => open(event as MouseEvent));
+    el.addEventListener('click', (event) => open(event));
     el.addEventListener('keydown', (event: KeyboardEvent) => {
       if (event.key === 'Enter' || event.key === ' ') {
         event.preventDefault();
