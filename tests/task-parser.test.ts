@@ -2092,3 +2092,426 @@ describe('Task parsing uses one parse-wide today', () => {
     }
   });
 });
+
+// ported from the removed legacy tasks parser suite
+describe('Regular Task Parsing (Non-Code Block Tasks)', () => {
+  let parser: TaskParser;
+  let settings: TodoTrackerSettings;
+
+  beforeEach(() => {
+    settings = createBaseSettings({
+      languageCommentSupport: false,
+    });
+    parser = TaskParser.create(
+      createTestKeywordManager(settings),
+      null,
+      undefined,
+      settings,
+    );
+  });
+
+  describe('Edge cases', () => {
+    test('should not parse task with incorrect case', () => {
+      const line = `- todo test task (lowercase)`;
+      const tasks = parser.parseFile(line, 'test.md');
+
+      expect(tasks).toHaveLength(0);
+    });
+
+    test('should not parse task with partial keyword match', () => {
+      const line = `- TOD test task (partial match)`;
+      const tasks = parser.parseFile(line, 'test.md');
+
+      expect(tasks).toHaveLength(0);
+    });
+
+    test('should parse task with keyword at start of text', () => {
+      const line = `- TODO TODO test task (keyword in text)`;
+      const tasks = parser.parseFile(line, 'test.md');
+
+      expect(tasks).toHaveLength(1);
+      const task = tasks[0];
+      expect(task.state).toBe('TODO');
+      expect(task.text).toBe('TODO test task (keyword in text)');
+    });
+
+    test('should handle task with special characters in text', () => {
+      const line = `- TODO test task with @mentions #hashtags and [links]`;
+      const tasks = parser.parseFile(line, 'test.md');
+
+      expect(tasks).toHaveLength(1);
+      const task = tasks[0];
+      expect(task.state).toBe('TODO');
+      expect(task.text).toBe('test task with @mentions #hashtags and [links]');
+    });
+  });
+
+  describe('Checkbox tasks', () => {
+    test('should parse checked checkbox task with different state', () => {
+      const line = `- [x] TODO test task (but checked)`;
+      const tasks = parser.parseFile(line, 'test.md');
+
+      expect(tasks).toHaveLength(1);
+      const task = tasks[0];
+      expect(task.state).toBe('TODO');
+      expect(task.completed).toBe(true); // Checkbox overrides state
+      expect(task.listMarker).toBe('- [x]');
+      expect(task.text).toBe('test task (but checked)');
+    });
+  });
+
+  describe('Complex scenarios', () => {
+    test('should parse task with all features', () => {
+      const content = `- TODO [#A] complex task\nSCHEDULED: <2024-01-15>\nDEADLINE: <2024-01-20>`;
+      const tasks = parser.parseFile(content, 'test.md');
+
+      expect(tasks).toHaveLength(1);
+      const task = tasks[0];
+      expect(task.state).toBe('TODO');
+      expect(task.completed).toBe(false);
+      expect(task.priority).toBe('high');
+      expect(task.text).toBe('complex task');
+      expect(task.scheduledDate).not.toBeNull();
+      expect(task.deadlineDate).not.toBeNull();
+    });
+
+    test('should parse indented task with dates', () => {
+      const content = `    - TODO indented task\n    SCHEDULED: <2024-01-15>`;
+      const tasks = parser.parseFile(content, 'test.md');
+
+      expect(tasks).toHaveLength(1);
+      const task = tasks[0];
+      expect(task.state).toBe('TODO');
+      expect(task.completed).toBe(false);
+      expect(task.indent).toBe('    ');
+      expect(task.scheduledDate).not.toBeNull();
+    });
+
+    test('should handle multiple date lines correctly', () => {
+      const content = `- TODO task with multiple dates\nSCHEDULED: <2024-01-15>\nDEADLINE: <2024-01-20>\nSCHEDULED: <2024-01-16> (should be ignored)`;
+      const tasks = parser.parseFile(content, 'test.md');
+
+      expect(tasks).toHaveLength(1);
+      const task = tasks[0];
+      expect(task.state).toBe('TODO');
+      expect(task.completed).toBe(false);
+      expect(task.scheduledDate?.getDate()).toBe(15); // First SCHEDULED should be used
+      expect(task.deadlineDate?.getDate()).toBe(20);
+    });
+  });
+
+  describe('Math Block Tasks ($$ delimiters)', () => {
+    test('should ignore task items inside math blocks with surrounding text', () => {
+      const content = `Some text before
+
+$$
+TODO = x + y / z
+$$
+
+Some text after`;
+      const tasks = parser.parseFile(content, 'test.md');
+
+      expect(tasks).toHaveLength(0);
+    });
+
+    test('should parse tasks outside math blocks', () => {
+      const content = `$$
+TODO = x + y / z
+$$
+
+- TODO real task`;
+      const tasks = parser.parseFile(content, 'test.md');
+
+      expect(tasks).toHaveLength(1);
+      const task = tasks[0];
+      expect(task.state).toBe('TODO');
+      expect(task.completed).toBe(false);
+      expect(task.text).toBe('real task');
+    });
+
+    test('should parse tasks before and after math blocks', () => {
+      const content = `- TODO first task
+
+$$
+TODO = x + y / z
+$$
+
+- TODO second task`;
+      const tasks = parser.parseFile(content, 'test.md');
+
+      expect(tasks).toHaveLength(2);
+      expect(tasks[0].state).toBe('TODO');
+      expect(tasks[0].text).toBe('first task');
+      expect(tasks[1].state).toBe('TODO');
+      expect(tasks[1].text).toBe('second task');
+    });
+
+    test('should handle nested math blocks correctly', () => {
+      const content = `$$
+TODO = x + y / z
+$$
+
+Some text
+
+$$
+DOING = a + b * c
+$$
+
+More text`;
+      const tasks = parser.parseFile(content, 'test.md');
+
+      expect(tasks).toHaveLength(0);
+    });
+
+    test('should handle incomplete math blocks (no closing $$)', () => {
+      const content = `$$
+TODO = x + y / z
+- TODO this should be ignored since we're still in math block`;
+      const tasks = parser.parseFile(content, 'test.md');
+
+      expect(tasks).toHaveLength(0);
+    });
+
+    test('should handle math blocks with indentation', () => {
+      const content = `    $$
+    TODO = x + y / z
+    $$`;
+      const tasks = parser.parseFile(content, 'test.md');
+
+      expect(tasks).toHaveLength(0);
+    });
+
+    test('should not confuse $$ with code block fences', () => {
+      const content = `$$
+TODO = x + y / z
+$$
+
+\`\`\`python
+# This is a code block, not a math block
+TODO = some code
+\`\`\``;
+      const tasks = parser.parseFile(content, 'test.md');
+
+      expect(tasks).toHaveLength(0);
+    });
+  });
+
+  describe('Callout Block Tasks', () => {
+    describe('Disabled callout blocks', () => {
+      beforeEach(() => {
+        settings.includeCalloutBlocks = false;
+        parser = TaskParser.create(
+          createTestKeywordManager(settings),
+          null,
+          undefined,
+          settings,
+        );
+      });
+
+      test('should not parse tasks in callout blocks when disabled', () => {
+        const content =
+          '>[!info] \n> TODO task in info block\n- TODO regular task';
+        const tasks = parser.parseFile(content, 'test.md');
+
+        expect(tasks).toHaveLength(1);
+        const task = tasks[0];
+        expect(task.state).toBe('TODO');
+        expect(task.text).toBe('regular task');
+        expect(task.rawText).toBe('- TODO regular task');
+      });
+
+      test('should not parse tasks in simple quote blocks when disabled', () => {
+        const content = '> TODO task in quote block\n- TODO regular task';
+        const tasks = parser.parseFile(content, 'test.md');
+
+        expect(tasks).toHaveLength(1);
+        const task = tasks[0];
+        expect(task.state).toBe('TODO');
+        expect(task.text).toBe('regular task');
+        expect(task.rawText).toBe('- TODO regular task');
+      });
+    });
+
+    describe('Complex scenarios with callouts', () => {
+      test('should parse mixed content with various callout blocks', () => {
+        const content = `
+- TODO regular task
+>[!info]
+> TODO task in info block
+
+>[!note]-
+> DOING task in collapsible note
+> - [ ] TODO checkbox task
+>[!tip] TODO task in title
+- DOING another regular task
+
+> just a quote
+> TODO task in quote
+`;
+        const tasks = parser.parseFile(content, 'test.md');
+
+        expect(tasks).toHaveLength(7);
+        expect(tasks[0].state).toBe('TODO');
+        expect(tasks[0].text).toBe('regular task');
+        expect(tasks[1].state).toBe('TODO');
+        expect(tasks[1].text).toBe('task in info block');
+        expect(tasks[2].state).toBe('DOING');
+        expect(tasks[2].text).toBe('task in collapsible note');
+        expect(tasks[3].state).toBe('TODO');
+        expect(tasks[3].text).toBe('checkbox task');
+        expect(tasks[4].state).toBe('TODO');
+        expect(tasks[4].text).toBe('task in title');
+        expect(tasks[5].state).toBe('DOING');
+        expect(tasks[5].text).toBe('another regular task');
+        expect(tasks[6].state).toBe('TODO');
+        expect(tasks[6].text).toBe('task in quote');
+      });
+    });
+  });
+
+  describe('Code block delimiter matching and mixed code scenarios', () => {
+    beforeEach(() => {
+      settings.includeCodeBlocks = true;
+      settings.languageCommentSupport = false;
+      parser = TaskParser.create(
+        createTestKeywordManager(settings),
+        null,
+        undefined,
+        settings,
+      );
+    });
+
+    test('should not incorrectly close code block when inner content contains alternative fence', () => {
+      const content = `TODO test 1
+
+\`\`\`
+Testing 124
+~~~
+\`\`\`
+
+TODO test 2
+`;
+      const tasks = parser.parseFile(content, 'test.md');
+
+      expect(tasks).toHaveLength(2);
+      expect(tasks[0].state).toBe('TODO');
+      expect(tasks[0].text).toBe('test 1');
+      expect(tasks[1].state).toBe('TODO');
+      expect(tasks[1].text).toBe('test 2');
+    });
+
+    test('should match closing fence with same delimiter type and length', () => {
+      const content = `TODO before
+
+\`\`\`
+code block
+\`\`\`
+
+TODO between
+
+~~~
+tilde block
+~~~
+
+TODO after
+`;
+      const tasks = parser.parseFile(content, 'test.md');
+
+      expect(tasks).toHaveLength(3);
+      expect(tasks[0].text).toBe('before');
+      expect(tasks[1].text).toBe('between');
+      expect(tasks[2].text).toBe('after');
+    });
+
+    test('should handle longer fence delimiters (4+ characters)', () => {
+      const content = `TODO before
+
+\`\`\`\`
+code with 4 backticks
+\`\`\`\`
+
+TODO after
+`;
+      const tasks = parser.parseFile(content, 'test.md');
+
+      expect(tasks).toHaveLength(2);
+      expect(tasks[0].text).toBe('before');
+      expect(tasks[1].text).toBe('after');
+    });
+
+    test('should only match regular task format in code block without language comments', () => {
+      const content = `
+\`\`\`
+TODO task in code block
+# TODO task in comment in code block should be ignored
+\`\`\`
+
+\`\`\`java
+TODO task in java code block without comment
+# TODO task in comment in java code block should be ignored
+\`\`\`
+
+\`\`\`bogus
+TODO task in language code block for unsupported language
+# TODO task in comment in language code block should be ignored
+\`\`\`
+`;
+      const tasks = parser.parseFile(content, 'test.md');
+
+      expect(tasks).toHaveLength(3);
+      expect(tasks[0].state).toBe('TODO');
+      expect(tasks[0].text).toBe('task in code block');
+      expect(tasks[1].state).toBe('TODO');
+      expect(tasks[1].text).toBe('task in java code block without comment');
+      expect(tasks[2].state).toBe('TODO');
+      expect(tasks[2].text).toBe(
+        'task in language code block for unsupported language',
+      );
+    });
+
+    test('should parse mixed content in code block language comments', () => {
+      settings.languageCommentSupport = true;
+      parser = TaskParser.create(
+        createTestKeywordManager(settings),
+        null,
+        undefined,
+        settings,
+      );
+      const content = `
+\`\`\`java
+/**
+ * Javadoc style comment block
+ * TODO add javadoc content
+ */
+public static void myFunc() {
+  // DOING implement this function
+  int x = 1;  // TODO get default x from settings
+  iny y = 2;  /* TODO get default y from settings */ 
+}
+\`\`\`
+
+\`\`\`ini
+; set defaults
+; TODO validate defaults are appropriate
+x = 1 ; TODO x should be bigger
+y = 2
+\`\`\`
+`;
+      const tasks = parser.parseFile(content, 'test.md');
+
+      expect(tasks).toHaveLength(6);
+      expect(tasks[0].state).toBe('TODO');
+      expect(tasks[0].text).toBe('add javadoc content');
+      expect(tasks[1].state).toBe('DOING');
+      expect(tasks[1].text).toBe('implement this function');
+      expect(tasks[2].state).toBe('TODO');
+      expect(tasks[2].text).toBe('get default x from settings');
+      expect(tasks[3].state).toBe('TODO');
+      expect(tasks[3].text).toBe('get default y from settings');
+      expect(tasks[4].state).toBe('TODO');
+      expect(tasks[4].text).toBe('validate defaults are appropriate');
+      expect(tasks[5].state).toBe('TODO');
+      expect(tasks[5].text).toBe('x should be bigger');
+    });
+  });
+});
