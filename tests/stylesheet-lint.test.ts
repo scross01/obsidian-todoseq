@@ -16,10 +16,16 @@ import { stripCssComments } from '../scripts/screenshots/css-slices';
  * reintroduced by the next person who finds `:has()` is the shortest way to
  * write the selector. Failing here is cheaper than failing review again.
  */
-const VIEW_SRC = fs.readFileSync(
-  path.resolve(__dirname, '..', 'src/view/task-list/task-list-view.ts'),
-  'utf8',
-);
+// The toolbar markup lives in task-list-toolbar.ts; the view file holds the
+// list state and lifecycle. Read both so markup assertions see the source.
+const VIEW_SRC = [
+  'src/view/task-list/task-list-view.ts',
+  'src/view/task-list/task-list-toolbar.ts',
+]
+  .map((file) =>
+    fs.readFileSync(path.resolve(__dirname, '..', file), 'utf8'),
+  )
+  .join('\n');
 const STYLES_PATH = path.resolve(__dirname, '..', 'styles.css');
 
 /**
