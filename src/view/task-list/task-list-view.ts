@@ -2249,9 +2249,10 @@ export class TaskListView extends ItemView {
             const rawText = t.rawText
               ? splitTrailingBlockAnchor(t.rawText).text
               : '';
+            const text = t.text ? splitTrailingBlockAnchor(t.text).text : '';
             return (
               (rawText && searchText(rawText).includes(searchQuery)) ||
-              (t.text && searchText(t.text).includes(searchQuery)) ||
+              (text && searchText(text).includes(searchQuery)) ||
               (t.path && searchText(t.path).includes(searchQuery)) ||
               (baseName && searchText(baseName).includes(searchQuery))
             );

@@ -1421,6 +1421,38 @@ describe('SearchEvaluator - Comprehensive', () => {
       ).toBe(false);
     });
 
+    it('does not match a trailing block anchor left in normalized text', async () => {
+      // Code-comment and Org parsers keep the anchor in `task.text`.
+      const task = createBaseTask({
+        rawText:
+          '// TODO #3dprinting reinstall [[Klipper]] for Ender 3 V2 ^todoseq-d7cea537',
+        text: '#3dprinting reinstall [[Klipper]] for Ender 3 V2 ^todoseq-d7cea537',
+        path: 'notes/test.ts',
+      });
+
+      expect(
+        await SearchEvaluator.evaluate(
+          { type: 'term', value: 'todoseq' },
+          task,
+          false,
+        ),
+      ).toBe(false);
+      expect(
+        await SearchEvaluator.evaluate(
+          { type: 'term', value: 'd7cea537' },
+          task,
+          false,
+        ),
+      ).toBe(false);
+      expect(
+        await SearchEvaluator.evaluate(
+          { type: 'term', value: 'Klipper' },
+          task,
+          false,
+        ),
+      ).toBe(true);
+    });
+
     it('still matches a caret in ordinary task text (not an anchor)', async () => {
       const task = createBaseTask({
         rawText: 'TODO price 5^2 dollars',

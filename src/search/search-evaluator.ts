@@ -853,12 +853,15 @@ export class SearchEvaluator {
     // `Review report` (from `Review[^1] report`) is NOT a contiguous substring
     // of `rawText`; index the normalized text too, but only when it differs.
     // A trailing block anchor is task identity, not content, so strip it from
-    // the raw line before matching; the rest of the line stays searchable.
+    // both the raw line and the normalized text before matching. Some parsers
+    // (code comments, Org) leave the anchor in `text`; the rest of each field
+    // stays searchable.
     const rawText = task.rawText
       ? splitTrailingBlockAnchor(task.rawText).text
       : '';
+    const text = task.text ? splitTrailingBlockAnchor(task.text).text : '';
     if (rawText) fields.push(rawText);
-    if (task.text && task.text !== rawText) fields.push(task.text);
+    if (text && text !== rawText) fields.push(text);
     // DESCRIPTION text joins the default (no-prefix) search: an unprefixed
     // term matches the task line OR its description. Kept out of
     // `parentHeading`-based matching, which stays scoped via heading:.
