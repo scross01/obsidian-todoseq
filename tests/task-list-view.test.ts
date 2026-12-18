@@ -1898,6 +1898,32 @@ describe('task list lazy rows and search completion', () => {
     expect(view['contentEl'].querySelector('.todoseq-empty-state')).toBeNull();
   });
 
+  it('fallback search ignores trailing block anchors in task text', async () => {
+    const anchored = createBaseTask({
+      path: 'notes/test.ts',
+      line: 0,
+      rawText: '// TODO #3dprinting reinstall [[Klipper]] ^todoseq-d7cea537',
+      text: '#3dprinting reinstall [[Klipper]] ^todoseq-d7cea537',
+    });
+    const plain = createBaseTask({
+      path: 'notes/other.md',
+      line: 0,
+      rawText: 'TODO plain task',
+      text: 'plain task',
+    });
+    const view = createViewInstance([anchored, plain]);
+    const { listContainer } = mount(view);
+    await view.refreshVisibleList();
+
+    searchMock.filterTasks = jest
+      .fn()
+      .mockRejectedValue(new Error('bad query'));
+    view['setSearchQuery']('todoseq');
+    await view.refreshVisibleList();
+
+    expect(taskRows(listContainer)).toHaveLength(0);
+  });
+
   it('does not show a closed view a late search failure', async () => {
     const tasks = makeTasks(2);
     const view = createViewInstance(tasks);
