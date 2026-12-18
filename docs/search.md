@@ -9,7 +9,7 @@ The search field filters tasks across the vault as you type. This page covers th
 
 ### Search Field Overview
 
-The search field is located in the Task List toolbar and provides live filtering as you type. Basic search matches the entered text against the task text, the task's `DESCRIPTION:` line, the file path, and the filename. Matching uses the displayed text as well as the raw line: typing the words you see still matches when a priority token or footnote reference sat between them, and the literal marker text remains searchable.
+The search field is located in the Task List toolbar and provides live filtering as you type. Basic search matches the entered text against the task text, the task's `DESCRIPTION:` line, the file path, and the filename. Matching uses the displayed text as well as the raw line: typing the words you see still matches when a priority token or footnote reference sat between them, and the literal marker text remains searchable. A trailing block anchor such as `^todoseq-abc123` is the task's identity, not its content, so it is not matched. For example, searching `todoseq` does not find every task that has a generated anchor.
 
 Results follow live edits. Moving a task under a different heading or renaming its note updates `heading:` matches without a manual rescan.
 

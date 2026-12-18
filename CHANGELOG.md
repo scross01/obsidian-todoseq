@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Fixed search matching task block anchors, so searching a topic such as `todoseq` no longer returns tasks only because their line ends in an anchor like `^todoseq-abc123`.
 - Fixed custom keyword fields clearing spaces and commas while typing, and stopped partial keywords from rescanning the vault during typing. Keyword edits now apply after a longer pause or when the field loses focus.
 
 ## 0.24.0

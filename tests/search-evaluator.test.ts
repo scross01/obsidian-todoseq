@@ -1356,6 +1356,85 @@ describe('SearchEvaluator - Comprehensive', () => {
       const result = await SearchEvaluator.evaluate(node, task, false);
       expect(result).toBe(true);
     });
+
+    it('does not match a trailing block anchor', async () => {
+      const task = createBaseTask({
+        rawText: '- [ ] TODO Check docs ^todoseq-abc123',
+        text: 'Check docs',
+        embedReference: '^todoseq-abc123',
+        path: 'notes/test.md',
+      });
+
+      expect(
+        await SearchEvaluator.evaluate(
+          { type: 'term', value: 'todoseq' },
+          task,
+          false,
+        ),
+      ).toBe(false);
+      expect(
+        await SearchEvaluator.evaluate(
+          { type: 'term', value: 'abc123' },
+          task,
+          false,
+        ),
+      ).toBe(false);
+      expect(
+        await SearchEvaluator.evaluate(
+          { type: 'phrase', value: 'todoseq' },
+          task,
+          false,
+        ),
+      ).toBe(false);
+      // The task text itself still matches.
+      expect(
+        await SearchEvaluator.evaluate(
+          { type: 'term', value: 'Check docs' },
+          task,
+          false,
+        ),
+      ).toBe(true);
+    });
+
+    it('keeps the rest of the raw line searchable when an anchor is stripped', async () => {
+      const task = createBaseTask({
+        rawText: '- [ ] TODO [#A] Ship release ^todoseq-abc123',
+        text: 'Ship release',
+        embedReference: '^todoseq-abc123',
+        path: 'notes/test.md',
+      });
+
+      // Markers outside the anchor stay findable via the raw line.
+      expect(
+        await SearchEvaluator.evaluate(
+          { type: 'term', value: '#A' },
+          task,
+          false,
+        ),
+      ).toBe(true);
+      expect(
+        await SearchEvaluator.evaluate(
+          { type: 'term', value: 'todoseq' },
+          task,
+          false,
+        ),
+      ).toBe(false);
+    });
+
+    it('still matches a caret in ordinary task text (not an anchor)', async () => {
+      const task = createBaseTask({
+        rawText: 'TODO price 5^2 dollars',
+        text: 'price 5^2 dollars',
+        path: 'notes/test.md',
+      });
+      expect(
+        await SearchEvaluator.evaluate(
+          { type: 'term', value: '5^2' },
+          task,
+          false,
+        ),
+      ).toBe(true);
+    });
   });
 
   describe('Regex Escaping', () => {
