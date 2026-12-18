@@ -1213,6 +1213,139 @@ describe('TodoTrackerSettingTab', () => {
     });
   });
 
+  describe('keyword group commit debounce and blur', () => {
+    interface FakeTextComponent {
+      inputEl: HTMLInputElement;
+      setValue: jest.Mock;
+      setPlaceholder: jest.Mock;
+      onChange: jest.Mock;
+    }
+
+    function setupKeywordField(): {
+      inputEl: HTMLInputElement;
+      change: (value: string) => void;
+    } {
+      const inputEl = activeDocument.createElement('input');
+      const settingEl = activeDocument.createElement('div');
+      settingEl.className = 'setting-item';
+      const info = activeDocument.createElement('div');
+      info.className = 'setting-item-info';
+      settingEl.appendChild(info);
+
+      let changeHandler: ((value: string) => void) | null = null;
+      const text: FakeTextComponent = {
+        inputEl,
+        setValue: jest.fn((value: string) => {
+          inputEl.value = value;
+          return text;
+        }),
+        setPlaceholder: jest.fn(() => text),
+        onChange: jest.fn((cb: (value: string) => void) => {
+          changeHandler = cb;
+          return text;
+        }),
+      };
+
+      const setting = {
+        setName: jest.fn(function (this: unknown) {
+          return this;
+        }),
+        setDesc: jest.fn(function (this: unknown) {
+          return this;
+        }),
+        addText: jest.fn((cb: (component: FakeTextComponent) => void) => {
+          cb(text);
+          return setting;
+        }),
+        settingEl,
+      };
+
+      (settingTab as any).configureKeywordGroupSetting(
+        setting,
+        'additionalActiveKeywords',
+        'Active keywords',
+        'desc',
+        [],
+      );
+
+      return {
+        inputEl,
+        change: (value: string) => {
+          inputEl.value = value;
+          changeHandler?.(value);
+        },
+      };
+    }
+
+    beforeEach(() => {
+      jest.useFakeTimers();
+      jest
+        .spyOn(settingTab as any, 'refreshPreservingEditingState')
+        .mockResolvedValue(undefined);
+    });
+
+    afterEach(() => {
+      jest.useRealTimers();
+    });
+
+    it('does not cleanup or rescan while typing a keyword with a comma', async () => {
+      const { inputEl, change } = setupKeywordField();
+
+      change('STARTED, ');
+
+      await jest.advanceTimersByTimeAsync(1000);
+
+      expect(inputEl.value).toBe('STARTED, ');
+      expect(pluginMock.saveSettings).not.toHaveBeenCalled();
+      expect(pluginMock.recreateParser).not.toHaveBeenCalled();
+      expect(pluginMock.scanVault).not.toHaveBeenCalled();
+    });
+
+    it('restarts the idle timer on each keystroke so partial keywords do not rescan', async () => {
+      const { change } = setupKeywordField();
+
+      change('STARTED');
+      await jest.advanceTimersByTimeAsync(1000);
+      change('STARTED, BLOCKED');
+      await jest.advanceTimersByTimeAsync(1000);
+
+      expect(pluginMock.scanVault).not.toHaveBeenCalled();
+
+      await jest.advanceTimersByTimeAsync(500);
+
+      expect(pluginMock.saveSettings).toHaveBeenCalledTimes(1);
+      expect(pluginMock.scanVault).toHaveBeenCalledTimes(1);
+    });
+
+    it('commits immediately when the field loses focus and cancels the timer', async () => {
+      const { inputEl, change } = setupKeywordField();
+
+      change('STARTED, ');
+      await jest.advanceTimersByTimeAsync(100);
+
+      inputEl.dispatchEvent(new Event('blur'));
+      await jest.advanceTimersByTimeAsync(0);
+
+      expect(pluginMock.saveSettings).toHaveBeenCalledTimes(1);
+      expect(pluginMock.recreateParser).toHaveBeenCalledTimes(1);
+      expect(pluginMock.scanVault).toHaveBeenCalledTimes(1);
+
+      // The cancelled debounce timer must not run a second commit.
+      await jest.advanceTimersByTimeAsync(2000);
+      expect(pluginMock.scanVault).toHaveBeenCalledTimes(1);
+    });
+
+    it('does not rescan on blur when there is no pending edit', async () => {
+      const { inputEl } = setupKeywordField();
+
+      inputEl.dispatchEvent(new Event('blur'));
+      await jest.advanceTimersByTimeAsync(2000);
+
+      expect(pluginMock.saveSettings).not.toHaveBeenCalled();
+      expect(pluginMock.scanVault).not.toHaveBeenCalled();
+    });
+  });
+
   describe('archive mapping rows derive at render time (plan 014)', () => {
     /**
      * The mock plugin's getKeywordsForGroup is a jest.fn over fixed arrays;

@@ -48,7 +48,7 @@ export class TodoTrackerSettingTab extends PluginSettingTab {
   private keywordGroupDebounceTimers: Map<string, number> = new Map();
   private fileExtensionsDebounceTimer: number | null = null;
   private transitionValidationDebounceTimer: number | null = null;
-  private readonly KEYWORD_DEBOUNCE_MS = 500;
+  private readonly KEYWORD_DEBOUNCE_MS = 1500;
   private readonly FILE_EXTENSIONS_DEBOUNCE_MS = 500;
   private readonly TRANSITION_VALIDATION_DEBOUNCE_MS = 500;
   private readonly keywordFieldBindings = new Map<
@@ -1135,81 +1135,14 @@ export class TodoTrackerSettingTab extends PluginSettingTab {
             }
           }
 
-          // Clear any pending debounce timer for this specific group
-          const existingTimer = this.keywordGroupDebounceTimers.get(settingKey);
-          if (existingTimer) {
-            window.clearTimeout(existingTimer);
-          }
-
-          // Debounce the expensive operations
-          const newTimer = window.setTimeout(() => {
-            void (async () => {
-              // Clear the timer from the map when it executes
-              this.keywordGroupDebounceTimers.delete(settingKey);
-
-              // Parse and validate all keyword fields so all groups get updated warnings/errors
-              const parsedBySetting = this.parseKeywordInputsFromUI();
-              const regexValidation =
-                this.validateKeywordRegexForAllGroups(parsedBySetting);
-              const groupsForValidation = this.toGroupKeywordInput(
-                regexValidation.validBySetting,
-              );
-              const keywordValidation =
-                validateKeywordGroupsDetailed(groupsForValidation);
-
-              this.renderKeywordValidationState(
-                regexValidation.errorsByGroup,
-                keywordValidation.errors,
-                keywordValidation.warnings,
-              );
-
-              // Persist parsed values that pass regex safety. KeywordManager handles
-              // semantic validation for duplicates/group placement conflicts.
-              for (const [key, values] of Object.entries(
-                regexValidation.validBySetting,
-              )) {
-                this.plugin.settings[key as KeywordSettingKey] = values;
-              }
-              await this.plugin.saveSettings();
-
-              // Update default state dropdowns when keywords change
-              await this.updateDefaultStateDropdowns();
-
-              // Re-validate transition settings when keywords change
-              this.validateTransitionSettings();
-
-              // Recreate parser and rescan
-              try {
-                await this.plugin.recreateParser();
-                await this.plugin.scanVault();
-                await this.refreshAllTaskListViews();
-                this.plugin.refreshVisibleEditorDecorations();
-                this.plugin.refreshReaderViewFormatter();
-              } catch (parseError) {
-                console.error(
-                  'Failed to recreate parser with keywords:',
-                  parseError,
-                );
-              }
-
-              // Keyword sets changed → the archive mapping rows (derived at
-              // render time) are stale. Re-render the tab once, guarded to
-              // preserve focus/caret/scroll (plan 014 Step 2). Runs after
-              // recreateParser so plugin.keywordManager is already fresh.
-              try {
-                await this.refreshPreservingEditingState();
-              } catch (refreshError) {
-                console.debug(
-                  'TODOseq: archive mapping refresh skipped:',
-                  refreshError,
-                );
-              }
-            })();
-          }, this.KEYWORD_DEBOUNCE_MS);
-
-          // Store the timer in the map
-          this.keywordGroupDebounceTimers.set(settingKey, newTimer);
+          this.scheduleKeywordCommit(settingKey);
         });
+
+      // Commit immediately when the field loses focus so the user never
+      // waits out the debounce after finishing an edit.
+      text.inputEl.addEventListener('blur', () => {
+        this.flushKeywordCommit(settingKey);
+      });
 
       this.keywordFieldBindings.set(settingKey, {
         settingKey,
@@ -1217,6 +1150,100 @@ export class TodoTrackerSettingTab extends PluginSettingTab {
         settingEl: setting.settingEl,
       });
     });
+  }
+
+  /**
+   * Debounce keyword commits for a longer idle period so typing a keyword
+   * (including spaces and commas) does not trigger cleanup or a vault rescan.
+   */
+  private scheduleKeywordCommit(settingKey: KeywordSettingKey): void {
+    const existingTimer = this.keywordGroupDebounceTimers.get(settingKey);
+    if (existingTimer) {
+      window.clearTimeout(existingTimer);
+    }
+
+    const newTimer = window.setTimeout(() => {
+      void this.commitKeywordSettings(settingKey);
+    }, this.KEYWORD_DEBOUNCE_MS);
+
+    this.keywordGroupDebounceTimers.set(settingKey, newTimer);
+  }
+
+  /**
+   * Commit a pending keyword edit immediately (called when the field loses
+   * focus). Does nothing when no edit is pending.
+   */
+  private flushKeywordCommit(settingKey: KeywordSettingKey): void {
+    const existingTimer = this.keywordGroupDebounceTimers.get(settingKey);
+    if (!existingTimer) {
+      return;
+    }
+    window.clearTimeout(existingTimer);
+    this.keywordGroupDebounceTimers.delete(settingKey);
+    void this.commitKeywordSettings(settingKey);
+  }
+
+  /**
+   * Parse, validate, persist and apply all keyword fields, then rescan the
+   * vault and refresh open views. Runs after the idle debounce or on blur.
+   */
+  private async commitKeywordSettings(
+    settingKey: KeywordSettingKey,
+  ): Promise<void> {
+    // Clear the timer from the map when it executes
+    this.keywordGroupDebounceTimers.delete(settingKey);
+
+    // Parse and validate all keyword fields so all groups get updated warnings/errors
+    const parsedBySetting = this.parseKeywordInputsFromUI();
+    const regexValidation =
+      this.validateKeywordRegexForAllGroups(parsedBySetting);
+    const groupsForValidation = this.toGroupKeywordInput(
+      regexValidation.validBySetting,
+    );
+    const keywordValidation =
+      validateKeywordGroupsDetailed(groupsForValidation);
+
+    this.renderKeywordValidationState(
+      regexValidation.errorsByGroup,
+      keywordValidation.errors,
+      keywordValidation.warnings,
+    );
+
+    // Persist parsed values that pass regex safety. KeywordManager handles
+    // semantic validation for duplicates/group placement conflicts.
+    for (const [key, values] of Object.entries(
+      regexValidation.validBySetting,
+    )) {
+      this.plugin.settings[key as KeywordSettingKey] = values;
+    }
+    await this.plugin.saveSettings();
+
+    // Update default state dropdowns when keywords change
+    await this.updateDefaultStateDropdowns();
+
+    // Re-validate transition settings when keywords change
+    this.validateTransitionSettings();
+
+    // Recreate parser and rescan
+    try {
+      await this.plugin.recreateParser();
+      await this.plugin.scanVault();
+      await this.refreshAllTaskListViews();
+      this.plugin.refreshVisibleEditorDecorations();
+      this.plugin.refreshReaderViewFormatter();
+    } catch (parseError) {
+      console.error('Failed to recreate parser with keywords:', parseError);
+    }
+
+    // Keyword sets changed → the archive mapping rows (derived at
+    // render time) are stale. Re-render the tab once, guarded to
+    // preserve focus/caret/scroll (plan 014 Step 2). Runs after
+    // recreateParser so plugin.keywordManager is already fresh.
+    try {
+      await this.refreshPreservingEditingState();
+    } catch (refreshError) {
+      console.debug('TODOseq: archive mapping refresh skipped:', refreshError);
+    }
   }
 
   private parseKeywordInputsFromUI(): Record<KeywordSettingKey, string[]> {

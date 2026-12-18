@@ -88,7 +88,7 @@ TODOseq starts with built-in keywords in each group:
 
 The normal workflow is to add your own keywords to the group that matches your process. Custom keywords inherit the behavior of that group. For example, custom active states increase urgency, custom waiting states reduce urgency, and custom completed states are treated as done.
 
-Enter comma-separated, capitalized values in the group field. A small setup might look like this:
+Enter comma-separated, capitalized values in the group field. Changes are applied after you pause typing for a moment or when you leave the field, so typing spaces, commas or partial keywords does not change your tasks mid-edit. A small setup might look like this:
 
 ```txt
 Active: STARTED
