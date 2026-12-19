@@ -126,47 +126,58 @@ export function buildSmartDateDecorations(
  * Decorations are rebuilt on every document change and selection move so
  * that typing which un-matches a date expression clears the style immediately.
  */
+export class SmartDateHighlightPluginView {
+  decorations: DecorationSet = Decoration.none;
+
+  constructor(
+    view: EditorView,
+    private readonly settings: TodoTrackerSettings,
+    private readonly getParser: () => TaskParser | null,
+  ) {
+    this.decorations = buildSmartDateDecorations(
+      view,
+      this.settings,
+      this.getParser,
+    );
+  }
+
+  update(update: ViewUpdate) {
+    if (update.selectionSet) {
+      this.decorations = buildSmartDateDecorations(
+        update.view,
+        this.settings,
+        this.getParser,
+      );
+    } else if (update.docChanged) {
+      // This branch only fires when docChanged is true but selectionSet
+      // is false (e.g. programmatic / remote edits).  When the user
+      // types manually both flags are usually true, so the first branch
+      // above handles it.  We still guard against unnecessary rebuilds
+      // by checking whether the cursor line text actually changed.
+      const oldPos = update.startState.selection.main.head;
+      const newPos = update.state.selection.main.head;
+      const oldLine = update.startState.doc.lineAt(oldPos);
+      const newLine = update.state.doc.lineAt(newPos);
+
+      if (oldLine.number !== newLine.number || oldLine.text !== newLine.text) {
+        this.decorations = buildSmartDateDecorations(
+          update.view,
+          this.settings,
+          this.getParser,
+        );
+      }
+    }
+  }
+}
+
 export const smartDateHighlightPlugin = (
   settings: TodoTrackerSettings,
   getParser: () => TaskParser | null,
 ) => {
   return ViewPlugin.fromClass(
-    class {
-      decorations: DecorationSet = Decoration.none;
-
+    class extends SmartDateHighlightPluginView {
       constructor(view: EditorView) {
-        this.decorations = buildSmartDateDecorations(view, settings, getParser);
-      }
-
-      update(update: ViewUpdate) {
-        if (update.selectionSet) {
-          this.decorations = buildSmartDateDecorations(
-            update.view,
-            settings,
-            getParser,
-          );
-        } else if (update.docChanged) {
-          // This branch only fires when docChanged is true but selectionSet
-          // is false (e.g. programmatic / remote edits).  When the user
-          // types manually both flags are usually true, so the first branch
-          // above handles it.  We still guard against unnecessary rebuilds
-          // by checking whether the cursor line text actually changed.
-          const oldPos = update.startState.selection.main.head;
-          const newPos = update.state.selection.main.head;
-          const oldLine = update.startState.doc.lineAt(oldPos);
-          const newLine = update.state.doc.lineAt(newPos);
-
-          if (
-            oldLine.number !== newLine.number ||
-            oldLine.text !== newLine.text
-          ) {
-            this.decorations = buildSmartDateDecorations(
-              update.view,
-              settings,
-              getParser,
-            );
-          }
-        }
+        super(view, settings, getParser);
       }
     },
     {
@@ -175,69 +186,79 @@ export const smartDateHighlightPlugin = (
   );
 };
 
+export class SmartDatePluginView {
+  private lastCursorLine: number = -1;
+
+  constructor(
+    view: EditorView,
+    private readonly smartDateProcessor: SmartDateProcessor,
+    private readonly settings: TodoTrackerSettings,
+  ) {
+    this.lastCursorLine = this.getCursorLine(view);
+  }
+
+  private getCursorLine(view: EditorView): number {
+    const cursorPos = view.state.selection.main.head;
+    return view.state.doc.lineAt(cursorPos).number;
+  }
+
+  update(update: ViewUpdate) {
+    if (!this.settings.enableSmartDateRecognition) return;
+
+    const currentCursorLine = this.getCursorLine(update.view);
+
+    if (update.docChanged) {
+      // Save the line number BEFORE updating lastCursorLine, so that
+      // handleCursorLeave processes the correct line (the one that had
+      // content change / was vacated). Without this, pressing Enter would
+      // update lastCursorLine to the new (empty) line first, causing
+      // handleCursorLeave to be called with the wrong line number.
+      const previousCursorLine = this.lastCursorLine;
+      this.lastCursorLine = currentCursorLine;
+
+      // Only call handleCursorLeave when the cursor actually LEAVES the
+      // line (Enter key, arrow keys, mouse click to different line).
+      // Do NOT call it on every keystroke — handleEditorUpdate handles
+      // debounced typing with proper cursor-on-same-line guard.
+      if (previousCursorLine >= 1 && previousCursorLine !== currentCursorLine) {
+        this.smartDateProcessor.handleCursorLeave(
+          update.view,
+          previousCursorLine,
+        );
+      }
+      this.smartDateProcessor.handleEditorUpdate(update.view, update);
+    } else if (
+      currentCursorLine !== this.lastCursorLine &&
+      this.lastCursorLine >= 1
+    ) {
+      // Content is unchanged — pure cursor movement (arrow keys, mouse).
+      // Cursor left the previous line.
+      const previousCursorLine = this.lastCursorLine;
+      this.lastCursorLine = currentCursorLine;
+      this.smartDateProcessor.handleCursorLeave(
+        update.view,
+        previousCursorLine,
+      );
+    }
+  }
+
+  destroy() {
+    // This extension owns no timers itself; the underlying SmartDateProcessor
+    // owns an isProcessing guard + debounceTimers that are scoped by file.
+    // Do NOT call smartDateProcessor.destroy() here — that would clear timers
+    // for every open editor tab, not just the one being torn down.
+    // Global lifecycle cleanup is handled by PluginLifecycleManager.onunload().
+  }
+}
+
 export const smartDatePlugin = (
   smartDateProcessor: SmartDateProcessor,
   settings: TodoTrackerSettings,
 ) => {
   return ViewPlugin.fromClass(
-    class {
-      private lastCursorLine: number = -1;
-
+    class extends SmartDatePluginView {
       constructor(view: EditorView) {
-        this.lastCursorLine = this.getCursorLine(view);
-      }
-
-      private getCursorLine(view: EditorView): number {
-        const cursorPos = view.state.selection.main.head;
-        return view.state.doc.lineAt(cursorPos).number;
-      }
-
-      update(update: ViewUpdate) {
-        if (!settings.enableSmartDateRecognition) return;
-
-        const currentCursorLine = this.getCursorLine(update.view);
-
-        if (update.docChanged) {
-          // Save the line number BEFORE updating lastCursorLine, so that
-          // handleCursorLeave processes the correct line (the one that had
-          // content change / was vacated). Without this, pressing Enter would
-          // update lastCursorLine to the new (empty) line first, causing
-          // handleCursorLeave to be called with the wrong line number.
-          const previousCursorLine = this.lastCursorLine;
-          this.lastCursorLine = currentCursorLine;
-
-          // Only call handleCursorLeave when the cursor actually LEAVES the
-          // line (Enter key, arrow keys, mouse click to different line).
-          // Do NOT call it on every keystroke — handleEditorUpdate handles
-          // debounced typing with proper cursor-on-same-line guard.
-          if (
-            previousCursorLine >= 1 &&
-            previousCursorLine !== currentCursorLine
-          ) {
-            smartDateProcessor.handleCursorLeave(
-              update.view,
-              previousCursorLine,
-            );
-          }
-          smartDateProcessor.handleEditorUpdate(update.view, update);
-        } else if (
-          currentCursorLine !== this.lastCursorLine &&
-          this.lastCursorLine >= 1
-        ) {
-          // Content is unchanged — pure cursor movement (arrow keys, mouse).
-          // Cursor left the previous line.
-          const previousCursorLine = this.lastCursorLine;
-          this.lastCursorLine = currentCursorLine;
-          smartDateProcessor.handleCursorLeave(update.view, previousCursorLine);
-        }
-      }
-
-      destroy() {
-        // This extension owns no timers itself; the underlying SmartDateProcessor
-        // owns an isProcessing guard + debounceTimers that are scoped by file.
-        // Do NOT call smartDateProcessor.destroy() here — that would clear timers
-        // for every open editor tab, not just the one being torn down.
-        // Global lifecycle cleanup is handled by PluginLifecycleManager.onunload().
+        super(view, smartDateProcessor, settings);
       }
     },
   );

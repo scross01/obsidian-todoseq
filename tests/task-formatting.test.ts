@@ -2,11 +2,13 @@
  * @jest-environment jsdom
  */
 
+import { Decoration } from '@codemirror/view';
 import {
   BlockedLockWidget,
   DependencyIssueWidget,
   PriorityWidget,
   TaskKeywordDecorator,
+  TaskKeywordPluginView,
 } from '../src/view/editor-extensions/task-formatting';
 import { createBaseSettings } from './helpers/test-helper';
 import { installObsidianDomMocks } from './helpers/obsidian-dom-mock';
@@ -959,5 +961,208 @@ describe('TaskKeywordDecorator property-drawer decorations', () => {
     ]);
     expect(added[2].from).toBe(17);
     expect(added[2].to).toBe(21);
+  });
+});
+
+describe('TaskKeywordPluginView glue', () => {
+  beforeAll(() => {
+    installObsidianDomMocks();
+  });
+
+  const taskRegex = /^(>\s*)?([-*+]\s+)?(\[[ x]\]\s+)?(TODO)\s+/;
+  const settings = createBaseSettings({ formatTaskKeywords: true });
+  const disabledSettings = createBaseSettings({
+    formatTaskKeywords: false,
+  });
+  const createParser = () =>
+    ({ testRegex: taskRegex, allKeywords: ['TODO'] }) as any;
+
+  function createView(
+    options: {
+      lines?: string[];
+      livePreview?: boolean;
+      dom?: HTMLElement;
+    } = {},
+  ): any {
+    const lines = options.lines ?? ['TODO task'];
+    let offset = 0;
+    const lineObjs = lines.map((text, i) => {
+      const from = offset;
+      const to = offset + text.length;
+      offset = to + 1;
+      return { text, number: i + 1, from, to };
+    });
+
+    const dom = options.dom ?? document.createElement('div');
+    dom.classList.add('markdown-source-view');
+    const parent = document.createElement('div');
+    if (options.livePreview ?? true) {
+      parent.classList.add('is-live-preview');
+    }
+    parent.appendChild(dom);
+
+    return {
+      dom,
+      state: {
+        doc: {
+          lines: lineObjs.length,
+          line: jest.fn((n: number) => lineObjs[n - 1]),
+          lineAt: jest.fn((pos: number) => {
+            for (let i = lineObjs.length - 1; i >= 0; i--) {
+              if (lineObjs[i].from <= pos) return lineObjs[i];
+            }
+            return lineObjs[0];
+          }),
+        },
+        selection: {
+          main: {
+            head: lineObjs[0].from,
+            from: lineObjs[0].from,
+            to: lineObjs[0].from,
+          },
+        },
+      },
+    };
+  }
+
+  beforeEach(() => {
+    jest.useFakeTimers();
+  });
+
+  afterEach(() => {
+    jest.clearAllTimers();
+    jest.useRealTimers();
+  });
+
+  it('uses no decorations when keyword formatting is disabled', () => {
+    const view = createView();
+    const plugin = new (TaskKeywordPluginView as any)(
+      view,
+      disabledSettings,
+      () => createParser(),
+    );
+
+    expect(plugin.decorations).toBe(Decoration.none);
+  });
+
+  it('uses no decorations when the parser is unavailable', () => {
+    const view = createView();
+    const plugin = new (TaskKeywordPluginView as any)(
+      view,
+      settings,
+      () => null,
+    );
+
+    expect(plugin.decorations).toBe(Decoration.none);
+  });
+
+  it('builds keyword decorations when a parser is available', () => {
+    const view = createView({ lines: ['TODO task'] });
+    const plugin = new (TaskKeywordPluginView as any)(view, settings, () =>
+      createParser(),
+    );
+    const ranges: Array<{ from: number; to: number; value: any }> = [];
+
+    plugin.decorations.between(0, 100, (from: number, to: number, value: any) =>
+      ranges.push({ from, to, value }),
+    );
+
+    expect(ranges.length).toBeGreaterThan(0);
+    expect(
+      ranges.some((range) =>
+        range.value?.spec?.class?.includes('todoseq-keyword-formatted'),
+      ),
+    ).toBe(true);
+  });
+
+  it('tracks live-preview mode changes', () => {
+    const view = createView({ livePreview: true });
+    const plugin = new (TaskKeywordPluginView as any)(view, settings, () =>
+      createParser(),
+    );
+
+    expect(plugin.hasModeChanged(view)).toBe(false);
+
+    view.dom.parentElement.classList.remove('is-live-preview');
+
+    expect(plugin.hasModeChanged(view)).toBe(true);
+    expect(plugin.hasModeChanged(view)).toBe(false);
+  });
+
+  it('does not schedule table styling when the document has no table', () => {
+    const view = createView({ lines: ['TODO task'] });
+    const plugin = new (TaskKeywordPluginView as any)(
+      view,
+      settings,
+      () => null,
+    );
+    jest.clearAllTimers();
+    const styleSpy = jest.spyOn(plugin, 'styleTableTaskCells');
+
+    plugin.update({ docChanged: true, selectionSet: false, view });
+    jest.advanceTimersByTime(250);
+
+    expect(styleSpy).not.toHaveBeenCalled();
+  });
+
+  it('schedules early and late table styling after a table document change', () => {
+    const view = createView({ lines: ['| TODO task |'] });
+    const plugin = new (TaskKeywordPluginView as any)(
+      view,
+      settings,
+      () => null,
+    );
+    jest.clearAllTimers();
+    const styleSpy = jest.spyOn(plugin, 'styleTableTaskCells');
+
+    plugin.update({ docChanged: true, selectionSet: false, view });
+
+    jest.advanceTimersByTime(50);
+    expect(styleSpy).toHaveBeenCalledTimes(1);
+
+    jest.advanceTimersByTime(200);
+    expect(styleSpy).toHaveBeenCalledTimes(2);
+  });
+
+  it('injects keyword spans into table cells once and leaves non-task cells alone', () => {
+    const view = createView();
+    const taskCell = document.createElement('div');
+    taskCell.className = 'table-cell-wrapper';
+    taskCell.textContent = 'TODO task';
+    const plainCell = document.createElement('div');
+    plainCell.className = 'table-cell-wrapper';
+    plainCell.textContent = 'Just prose';
+    view.dom.append(taskCell, plainCell);
+
+    const plugin = new (TaskKeywordPluginView as any)(view, settings, () =>
+      createParser(),
+    );
+    jest.clearAllTimers();
+
+    plugin.styleTableTaskCells(view);
+
+    expect(
+      taskCell.querySelector('.todoseq-keyword-formatted')?.textContent,
+    ).toBe('TODO');
+    expect(
+      taskCell.querySelectorAll('.todoseq-keyword-formatted'),
+    ).toHaveLength(1);
+    expect(plainCell.querySelector('.todoseq-keyword-formatted')).toBeNull();
+
+    plugin.styleTableTaskCells(view);
+
+    expect(
+      taskCell.querySelectorAll('.todoseq-keyword-formatted'),
+    ).toHaveLength(1);
+  });
+
+  it('returns early when there are no table cells', () => {
+    const view = createView();
+    const plugin = new (TaskKeywordPluginView as any)(view, settings, () =>
+      createParser(),
+    );
+    jest.clearAllTimers();
+
+    expect(() => plugin.styleTableTaskCells(view)).not.toThrow();
   });
 });
