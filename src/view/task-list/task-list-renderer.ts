@@ -630,6 +630,7 @@ export class TaskListRenderer {
       this.sentinelObserver = null;
     }
     this.cleanupSentinelObserver();
+    this.lazyLoadScrollHandler = null;
     this.taskElementCache.clear();
     this.renderQueue.clear();
   }
