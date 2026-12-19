@@ -1036,6 +1036,59 @@ describe('TaskListView', () => {
     });
   });
 
+  describe('toolbar interaction (plan 161)', () => {
+    beforeEach(() => {
+      pluginMock.taskDependencyManager = {
+        getIssues: jest.fn(() => []),
+        isValidationReady: jest.fn(() => true),
+        getSnapshot: jest.fn(() => ({ ready: true })),
+      };
+      if (!view.contentEl.isConnected) {
+        activeDocument.body.appendChild(view.contentEl);
+      }
+      view.contentEl.empty();
+      view['buildToolbar'](view.contentEl);
+      jest
+        .spyOn(
+          view as unknown as { refreshVisibleList: jest.Mock },
+          'refreshVisibleList',
+        )
+        .mockResolvedValue(undefined);
+    });
+
+    afterEach(() => {
+      view.contentEl.remove();
+    });
+
+    it('persists the sort method when the sort dropdown changes', () => {
+      const select = view.contentEl.querySelector<HTMLSelectElement>(
+        '.search-results-info select[aria-label="Sort tasks by"]',
+      );
+      expect(select).not.toBeNull();
+
+      select!.value = 'sortByPriority';
+      select!.dispatchEvent(new Event('change', { bubbles: true }));
+
+      expect(view.contentEl.getAttribute('data-sort-method')).toBe(
+        'sortByPriority',
+      );
+    });
+
+    it('persists the view mode when the completed-tasks dropdown changes', () => {
+      const dropdown = view.contentEl.querySelector<HTMLSelectElement>(
+        '#completed-tasks-dropdown',
+      );
+      expect(dropdown).not.toBeNull();
+
+      dropdown!.value = 'hideCompleted';
+      dropdown!.dispatchEvent(new Event('change', { bubbles: true }));
+
+      expect(view.contentEl.getAttribute('data-view-mode')).toBe(
+        'hideCompleted',
+      );
+    });
+  });
+
   describe('onClose', () => {
     it('should clean up all listeners and timers', async () => {
       const removeEventListenerSpy = jest.spyOn(window, 'removeEventListener');
