@@ -315,6 +315,30 @@ describe('UIManager', () => {
       expect(foldModule.propertyDrawerFoldExtension).toHaveBeenCalledTimes(1);
       expect(registered).toHaveLength(3);
       expect(registered).toContain(foldExtension);
+
+      const extension = registerEditorExtension.mock.results[0]?.value;
+      const taskFormatters = pluginMock.taskFormatters as Map<string, unknown>;
+      expect(taskFormatters.get('editor-extension')).toBe(extension);
+      expect(registerEditorExtension).toHaveBeenCalledTimes(1);
+    });
+  });
+
+  describe('setupTaskFormatting', () => {
+    it('routes through updateTaskFormatting and checkbox listener setup', () => {
+      const updateSpy = jest
+        .spyOn(uiManager as any, 'updateTaskFormatting')
+        .mockImplementation(() => {});
+      const checkboxSpy = jest
+        .spyOn(uiManager as any, 'setupCheckboxEventListeners')
+        .mockImplementation(() => {});
+
+      uiManager.setupTaskFormatting();
+
+      expect(updateSpy).toHaveBeenCalledTimes(1);
+      expect(checkboxSpy).toHaveBeenCalledTimes(1);
+
+      updateSpy.mockRestore();
+      checkboxSpy.mockRestore();
     });
   });
 

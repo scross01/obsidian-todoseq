@@ -34,6 +34,8 @@ jest.mock('obsidian', () => ({
     private descText = '';
     private headingFlag = false;
     private controlCallback: ((component: unknown) => void) | null = null;
+    nameEl = activeDocument.createElement('div');
+    controlEl = activeDocument.createElement('div');
 
     setName(name: string): this {
       this.nameText = name;
@@ -774,6 +776,19 @@ describe('TodoTrackerSettingTab', () => {
       def && 'control' in def
         ? (def as { control: Record<string, unknown> }).control
         : undefined;
+
+    it('hides the experimental group description item name and control', () => {
+      const defs = settingTab.getSettingDefinitions();
+      const renderItem = findSetting(defs, 'Experimental features');
+      expect(renderItem).toBeDefined();
+      expect(typeof (renderItem as any)?.render).toBe('function');
+
+      const setting = new Setting();
+      (renderItem as any).render(setting);
+
+      expect(setting.nameEl.classList.contains('todoseq-hidden')).toBe(true);
+      expect(setting.controlEl.classList.contains('todoseq-hidden')).toBe(true);
+    });
 
     it('returns formatTaskKeywords first and exactly 8 groups with expected headings', () => {
       const defs = settingTab.getSettingDefinitions();
