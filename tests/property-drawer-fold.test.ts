@@ -1,5 +1,11 @@
+jest.mock('@codemirror/language', () => ({
+  foldService: { of: jest.fn((fn: unknown) => fn) },
+}));
+
 import { EditorState } from '@codemirror/state';
+import { foldService } from '@codemirror/language';
 import { findPropertyDrawerFoldRange } from '../src/utils/property-drawer-fold';
+import { propertyDrawerFoldExtension } from '../src/view/editor-extensions/property-drawer-fold';
 
 const isTaskLine = (line: string): boolean => /\bTODO\b/.test(line);
 
@@ -153,5 +159,62 @@ describe('property drawer folding', () => {
     ]);
 
     expect(foldAtLine(state, 2, null)).toBeNull();
+  });
+});
+
+type FoldProvider = (
+  state: EditorState,
+  lineStart: number,
+) => ReturnType<typeof findPropertyDrawerFoldRange>;
+
+describe('propertyDrawerFoldExtension', () => {
+  const ofMock = foldService.of as unknown as jest.Mock;
+
+  beforeEach(() => {
+    ofMock.mockClear();
+  });
+
+  it('delegates to the fold helper with a lazily resolved task predicate', () => {
+    const state = stateFor([
+      'TODO task',
+      ':PROPERTIES:',
+      ':ID: paper-01',
+      ':END:',
+    ]);
+    const getIsTaskLine = jest.fn(() => isTaskLine);
+    const extension = propertyDrawerFoldExtension(getIsTaskLine);
+    const provider = extension as unknown as FoldProvider;
+    const lineStart = state.doc.line(2).from;
+
+    expect(ofMock).toHaveBeenCalledTimes(1);
+    expect(extension).toBe(ofMock.mock.calls[0][0]);
+    expect(getIsTaskLine).not.toHaveBeenCalled();
+
+    const result = provider(state, lineStart);
+
+    expect(getIsTaskLine).toHaveBeenCalledTimes(1);
+    expect(result).toEqual(
+      findPropertyDrawerFoldRange(state, lineStart, isTaskLine),
+    );
+  });
+
+  it('uses a newly resolved predicate for lazy owner detection', () => {
+    const state = stateFor([
+      'Prose above',
+      ':PROPERTIES:',
+      ':ID: standalone-01',
+      ':END:',
+    ]);
+    const alwaysTask = jest.fn(() => true);
+    const provider = propertyDrawerFoldExtension(
+      () => alwaysTask,
+    ) as unknown as FoldProvider;
+    const header = state.doc.line(2);
+
+    expect(provider(state, header.from)).toEqual({
+      from: header.to,
+      to: state.doc.line(4).to,
+    });
+    expect(alwaysTask).toHaveBeenCalledTimes(1);
   });
 });

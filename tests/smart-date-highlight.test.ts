@@ -2,62 +2,68 @@
  * @jest-environment jsdom
  */
 
-import { buildSmartDateDecorations } from '../src/view/editor-extensions/smart-date-extension';
+import {
+  buildSmartDateDecorations,
+  SmartDateHighlightPluginView,
+  SmartDatePluginView,
+} from '../src/view/editor-extensions/smart-date-extension';
+import type { SmartDateProcessor } from '../src/services/smart-date-processor';
+import type { ViewUpdate } from '@codemirror/view';
 import { createBaseSettings } from './helpers/test-helper';
+
+function buildMockView(opts: {
+  lines: string[];
+  cursorLine: number;
+  cursorCol?: number;
+}): any {
+  const { lines, cursorLine, cursorCol = 0 } = opts;
+  let offset = 0;
+  const lineObjs = lines.map((text, i) => {
+    const from = offset;
+    const to = offset + text.length;
+    offset = to + 1; // +1 for newline
+    return { text, number: i + 1, from, to };
+  });
+
+  const totalLen = offset === 0 ? 0 : offset - 1;
+  const cursorPos =
+    cursorLine > 0 && cursorLine <= lineObjs.length
+      ? lineObjs[cursorLine - 1].from + cursorCol
+      : totalLen;
+
+  return {
+    state: {
+      selection: {
+        main: { head: cursorPos, from: cursorPos, to: cursorPos },
+      },
+      doc: {
+        lineAt: jest.fn((pos: number) => {
+          for (let i = lineObjs.length - 1; i >= 0; i--) {
+            if (lineObjs[i].from <= pos) return lineObjs[i];
+          }
+          return lineObjs[0];
+        }),
+      },
+    },
+  };
+}
+
+function collectDecorations(
+  decorations: any,
+): Array<{ from: number; to: number; class?: string }> {
+  const ranges: Array<{ from: number; to: number; class?: string }> = [];
+  decorations.between(0, 10000, (from: number, to: number, value: any) => {
+    ranges.push({
+      from,
+      to,
+      class: value?.spec?.class ?? value?.value?.spec?.class,
+    });
+  });
+  return ranges;
+}
 
 describe('buildSmartDateDecorations', () => {
   const referenceDate = new Date(2026, 4, 18, 12, 0, 0);
-
-  function buildMockView(opts: {
-    lines: string[];
-    cursorLine: number;
-    cursorCol?: number;
-  }): any {
-    const { lines, cursorLine, cursorCol = 0 } = opts;
-    let offset = 0;
-    const lineObjs = lines.map((text, i) => {
-      const from = offset;
-      const to = offset + text.length;
-      offset = to + 1; // +1 for newline
-      return { text, number: i + 1, from, to };
-    });
-
-    const totalLen = offset === 0 ? 0 : offset - 1;
-    const cursorPos =
-      cursorLine > 0 && cursorLine <= lineObjs.length
-        ? lineObjs[cursorLine - 1].from + cursorCol
-        : totalLen;
-
-    return {
-      state: {
-        selection: {
-          main: { head: cursorPos, from: cursorPos, to: cursorPos },
-        },
-        doc: {
-          lineAt: jest.fn((pos: number) => {
-            for (let i = lineObjs.length - 1; i >= 0; i--) {
-              if (lineObjs[i].from <= pos) return lineObjs[i];
-            }
-            return lineObjs[0];
-          }),
-        },
-      },
-    };
-  }
-
-  function collectDecorations(
-    decorations: any,
-  ): Array<{ from: number; to: number; class?: string }> {
-    const ranges: Array<{ from: number; to: number; class?: string }> = [];
-    decorations.between(0, 10000, (from: number, to: number, value: any) => {
-      ranges.push({
-        from,
-        to,
-        class: value?.spec?.class ?? value?.value?.spec?.class,
-      });
-    });
-    return ranges;
-  }
 
   beforeEach(() => {
     jest.useFakeTimers();
@@ -346,5 +352,189 @@ describe('buildSmartDateDecorations', () => {
     expect(ranges[0].from).toBe(13);
     expect(ranges[0].to).toBe(28);
     expect(ranges[0].class).toContain('todoseq-smart-date-highlight');
+  });
+});
+
+describe('SmartDateHighlightPluginView', () => {
+  const settings = createBaseSettings({ enableSmartDateRecognition: true });
+  const getParser = () => ({ isTaskLine: () => true }) as any;
+
+  beforeEach(() => {
+    jest.useFakeTimers();
+    jest.setSystemTime(new Date(2026, 4, 18, 12, 0, 0));
+  });
+
+  afterEach(() => {
+    jest.useRealTimers();
+  });
+
+  it('builds decorations for the cursor line on construction', () => {
+    const view = buildMockView({ lines: ['TODO task today'], cursorLine: 1 });
+    const plugin = new SmartDateHighlightPluginView(view, settings, getParser);
+
+    expect(collectDecorations(plugin.decorations)).toHaveLength(1);
+  });
+
+  it('rebuilds when selection moves to a line with a date', () => {
+    const initialView = buildMockView({ lines: ['TODO task'], cursorLine: 1 });
+    const plugin = new SmartDateHighlightPluginView(
+      initialView,
+      settings,
+      getParser,
+    );
+    expect(collectDecorations(plugin.decorations)).toHaveLength(0);
+
+    const dateView = buildMockView({
+      lines: ['TODO task today'],
+      cursorLine: 1,
+    });
+    plugin.update({
+      selectionSet: true,
+      docChanged: false,
+      view: dateView,
+    } as unknown as ViewUpdate);
+
+    expect(collectDecorations(plugin.decorations)).toHaveLength(1);
+  });
+
+  it('does not rebuild a doc change when cursor line number and text are unchanged', () => {
+    const view = buildMockView({ lines: ['TODO task today'], cursorLine: 1 });
+    const plugin = new SmartDateHighlightPluginView(view, settings, getParser);
+    const initialDecorations = plugin.decorations;
+
+    plugin.update({
+      selectionSet: false,
+      docChanged: true,
+      view,
+      startState: view.state,
+      state: view.state,
+    } as unknown as ViewUpdate);
+
+    expect(plugin.decorations).toBe(initialDecorations);
+  });
+
+  it('rebuilds when the cursor line text changes', () => {
+    const oldView = buildMockView({ lines: ['TODO task'], cursorLine: 1 });
+    const newView = buildMockView({
+      lines: ['TODO task today'],
+      cursorLine: 1,
+    });
+    const plugin = new SmartDateHighlightPluginView(
+      oldView,
+      settings,
+      getParser,
+    );
+    expect(collectDecorations(plugin.decorations)).toHaveLength(0);
+
+    plugin.update({
+      selectionSet: false,
+      docChanged: true,
+      view: newView,
+      startState: oldView.state,
+      state: newView.state,
+    } as unknown as ViewUpdate);
+
+    expect(collectDecorations(plugin.decorations)).toHaveLength(1);
+  });
+});
+
+describe('SmartDatePluginView', () => {
+  let handleCursorLeave: jest.Mock;
+  let handleEditorUpdate: jest.Mock;
+  let processor: SmartDateProcessor;
+  const enabledSettings = createBaseSettings({
+    enableSmartDateRecognition: true,
+  });
+  const disabledSettings = createBaseSettings({
+    enableSmartDateRecognition: false,
+  });
+
+  beforeEach(() => {
+    handleCursorLeave = jest.fn();
+    handleEditorUpdate = jest.fn();
+    processor = {
+      handleCursorLeave,
+      handleEditorUpdate,
+    } as unknown as SmartDateProcessor;
+    jest.useFakeTimers();
+  });
+
+  afterEach(() => {
+    jest.useRealTimers();
+  });
+
+  it('records the initial cursor line', () => {
+    const view = buildMockView({ lines: ['TODO task'], cursorLine: 1 });
+    const plugin = new SmartDatePluginView(view, processor, enabledSettings);
+
+    expect((plugin as any).lastCursorLine).toBe(1);
+  });
+
+  it('handles a same-line document change without cursor leave', () => {
+    const view = buildMockView({ lines: ['TODO task'], cursorLine: 1 });
+    const plugin = new SmartDatePluginView(view, processor, enabledSettings);
+
+    plugin.update({ docChanged: true, view } as unknown as ViewUpdate);
+
+    expect(handleCursorLeave).not.toHaveBeenCalled();
+    expect(handleEditorUpdate).toHaveBeenCalledWith(
+      view,
+      expect.objectContaining({ docChanged: true }),
+    );
+  });
+
+  it('reports the previous line when Enter moves the cursor during a doc change', () => {
+    const initialView = buildMockView({ lines: ['TODO task'], cursorLine: 1 });
+    const plugin = new SmartDatePluginView(
+      initialView,
+      processor,
+      enabledSettings,
+    );
+    const enterView = buildMockView({
+      lines: ['TODO task', ''],
+      cursorLine: 2,
+    });
+
+    plugin.update({
+      docChanged: true,
+      view: enterView,
+    } as unknown as ViewUpdate);
+
+    expect(handleCursorLeave).toHaveBeenCalledWith(enterView, 1);
+    expect(handleEditorUpdate).toHaveBeenCalledTimes(1);
+  });
+
+  it('reports cursor leave for selection-only movement', () => {
+    const initialView = buildMockView({
+      lines: ['TODO task', 'TODO next'],
+      cursorLine: 1,
+    });
+    const plugin = new SmartDatePluginView(
+      initialView,
+      processor,
+      enabledSettings,
+    );
+    const nextLineView = buildMockView({
+      lines: ['TODO task', 'TODO next'],
+      cursorLine: 2,
+    });
+
+    plugin.update({
+      docChanged: false,
+      view: nextLineView,
+    } as unknown as ViewUpdate);
+
+    expect(handleCursorLeave).toHaveBeenCalledWith(nextLineView, 1);
+    expect(handleEditorUpdate).not.toHaveBeenCalled();
+  });
+
+  it('does nothing when smart date recognition is disabled', () => {
+    const view = buildMockView({ lines: ['TODO task'], cursorLine: 1 });
+    const plugin = new SmartDatePluginView(view, processor, disabledSettings);
+
+    plugin.update({ docChanged: true, view } as unknown as ViewUpdate);
+
+    expect(handleCursorLeave).not.toHaveBeenCalled();
+    expect(handleEditorUpdate).not.toHaveBeenCalled();
   });
 });
