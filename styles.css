@@ -2076,6 +2076,58 @@ li.todoseq-embedded-task-item,
   padding: var(--menu-padding);
 }
 
+/* The submenu is a child of the menu, so the menu must not clip it. */
+.menu.todoseq-task-context-menu {
+  overflow: visible;
+}
+
+/* Nested transfer submenu. The component positions it, flips it at the
+   viewport edges and caps its height; this only supplies the surface. */
+.menu.todoseq-context-menu-submenu {
+  position: absolute;
+  z-index: var(--layer-menu);
+  min-width: 190px;
+  max-width: min(300px, calc(100vw - 16px));
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  background: var(--menu-background, var(--background-primary));
+  border: 1px solid var(--background-modifier-border);
+  border-radius: var(--radius-m);
+  box-shadow: var(--shadow-l);
+  padding: var(--menu-padding);
+}
+
+.menu.todoseq-context-menu-submenu.is-inline {
+  position: static;
+  width: auto;
+  max-width: none;
+  max-height: none;
+  margin: var(--size-2-1) 0 var(--size-2-1) var(--size-4-4);
+  background: var(--background-secondary);
+  box-shadow: none;
+}
+
+.todoseq-context-menu-submenu.is-measuring {
+  visibility: hidden;
+}
+
+.todoseq-context-menu-row-chevron {
+  display: flex;
+  align-items: center;
+  margin-left: auto;
+  padding-left: var(--size-4-2);
+  color: var(--text-faint);
+}
+
+.todoseq-context-menu-row-chevron svg {
+  width: var(--icon-xs);
+  height: var(--icon-xs);
+}
+
+.todoseq-context-menu-submenu-parent[aria-expanded='true'] {
+  background: var(--background-modifier-hover);
+}
+
 /* Backdrop for mobile dialogs */
 .todoseq-backdrop {
   position: fixed;

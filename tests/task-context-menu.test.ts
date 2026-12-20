@@ -12,11 +12,24 @@ import { Task } from '../src/types/task';
 import { App, Notice } from 'obsidian';
 import type { TaskWriter } from '../src/services/task-writer';
 import { DateUtils } from '../src/utils/date-utils';
+import { isDailyNotesPluginEnabled } from '../src/utils/daily-note-utils';
 import { installObsidianDomMocks } from './helpers/obsidian-dom-mock';
 
 // Install Obsidian-style DOM extensions on HTMLElement prototype
 beforeAll(() => {
   installObsidianDomMocks();
+  if (!HTMLElement.prototype.setCssProps) {
+    HTMLElement.prototype.setCssProps = function (
+      props: Record<string, string>,
+    ): void {
+      for (const [key, value] of Object.entries(props)) {
+        this.style.setProperty(
+          key.replace(/[A-Z]/g, (match) => `-${match.toLowerCase()}`),
+          value,
+        );
+      }
+    };
+  }
 });
 
 // Mock obsidian module
@@ -46,7 +59,9 @@ jest.mock('../src/utils/mobile-utils', () => ({
 
 let mockDailyNotesEnabled = false;
 jest.mock('../src/utils/daily-note-utils', () => ({
-  isDailyNotesPluginEnabled: () => Promise.resolve(mockDailyNotesEnabled),
+  isDailyNotesPluginEnabled: jest.fn(() =>
+    Promise.resolve(mockDailyNotesEnabled),
+  ),
 }));
 
 let capturedDatePickerCallbacks: any = null;
@@ -100,12 +115,25 @@ describe('TaskContextMenu', () => {
     });
 
     mockDailyNotesEnabled = false;
+    (isDailyNotesPluginEnabled as jest.Mock).mockClear();
   });
 
   afterEach(() => {
     menu.cleanup();
     jest.restoreAllMocks();
   });
+
+  const openTransferSubmenu = (): HTMLElement => {
+    const rows = activeDocument.querySelectorAll('.todoseq-context-menu-row');
+    const parent = Array.from(rows).find(
+      (row) =>
+        row.querySelector('.todoseq-context-menu-row-label')?.textContent ===
+        'Copy/Move to...',
+    ) as HTMLElement | undefined;
+    expect(parent).toBeDefined();
+    parent!.click();
+    return parent!;
+  };
 
   describe('show/hide lifecycle', () => {
     it('should not be visible initially', () => {
@@ -842,6 +870,7 @@ describe('TaskContextMenu', () => {
       });
       mockDailyNotesEnabled = true;
       await menu.show(task, { x: 100, y: 100 });
+      openTransferSubmenu();
 
       const rows = activeDocument.querySelectorAll('.todoseq-context-menu-row');
       const migrateRow = Array.from(rows).find((r) => {
@@ -882,6 +911,7 @@ describe('TaskContextMenu', () => {
     it('should show Copy to today and invoke callback when daily notes enabled', async () => {
       mockDailyNotesEnabled = true;
       await menu.show(task, { x: 100, y: 100 });
+      openTransferSubmenu();
       const rows = activeDocument.querySelectorAll('.todoseq-context-menu-row');
       const copyRow = Array.from(rows).find((r) => {
         const label = r.querySelector('.todoseq-context-menu-row-label');
@@ -908,6 +938,7 @@ describe('TaskContextMenu', () => {
     it('should show Move to today and invoke callback when daily notes enabled', async () => {
       mockDailyNotesEnabled = true;
       await menu.show(task, { x: 100, y: 100 });
+      openTransferSubmenu();
       const rows = activeDocument.querySelectorAll('.todoseq-context-menu-row');
       const moveRow = Array.from(rows).find((r) => {
         const label = r.querySelector('.todoseq-context-menu-row-label');
@@ -938,6 +969,7 @@ describe('TaskContextMenu', () => {
     it('should not show Migrate to today when config migrateToTodayState not set', async () => {
       mockDailyNotesEnabled = true;
       await menu.show(task, { x: 100, y: 100 });
+      openTransferSubmenu();
       const rows = activeDocument.querySelectorAll('.todoseq-context-menu-row');
       const migrateRow = Array.from(rows).find((r) => {
         const label = r.querySelector('.todoseq-context-menu-row-label');
@@ -953,6 +985,7 @@ describe('TaskContextMenu', () => {
       });
       mockDailyNotesEnabled = true;
       await menu.show(task, { x: 100, y: 100 });
+      openTransferSubmenu();
       const rows = activeDocument.querySelectorAll('.todoseq-context-menu-row');
       const migrateRow = Array.from(rows).find((r) => {
         const label = r.querySelector('.todoseq-context-menu-row-label');
@@ -963,6 +996,201 @@ describe('TaskContextMenu', () => {
       migrateRow.click();
       expect(callbacks.onMigrateTaskToToday).toHaveBeenCalledWith(task);
       expect(menu.isVisible()).toBe(false);
+    });
+  });
+
+  describe('transfer submenu', () => {
+    const submenu = (): HTMLElement | null =>
+      activeDocument.querySelector('.todoseq-context-menu-submenu');
+
+    it('keeps Copy and the identity actions at the top level', async () => {
+      const writer = {
+        ensureTaskId: jest.fn(),
+        ensureBlockAnchor: jest.fn(),
+      } as unknown as TaskWriter;
+      const writerMenu = new TaskContextMenu(
+        callbacks,
+        { ...config, taskWriter: writer },
+        app,
+      );
+      mockDailyNotesEnabled = true;
+      try {
+        await writerMenu.show(task, { x: 100, y: 100 });
+        const topLevel = Array.from(
+          activeDocument.querySelectorAll(
+            '.todoseq-task-context-menu > .todoseq-context-menu-row',
+          ),
+        ).map(
+          (row) =>
+            row.querySelector('.todoseq-context-menu-row-label')?.textContent,
+        );
+        expect(topLevel).toEqual([
+          'Go to task',
+          'Deadline',
+          'Copy',
+          'Copy/Move to...',
+          'Copy ID',
+          'Copy anchor',
+        ]);
+        expect(
+          activeDocument.querySelectorAll(
+            '.todoseq-context-menu-submenu-parent',
+          ).length,
+        ).toBe(1);
+      } finally {
+        writerMenu.cleanup();
+      }
+    });
+
+    it('hides the submenu when no transfer row would render', async () => {
+      mockDailyNotesEnabled = false;
+      await menu.show(task, { x: 100, y: 100 });
+
+      expect(
+        activeDocument.querySelector('.todoseq-context-menu-submenu-parent'),
+      ).toBeNull();
+    });
+
+    it('marks the parent as a submenu and toggles aria-expanded', async () => {
+      mockDailyNotesEnabled = true;
+      await menu.show(task, { x: 100, y: 100 });
+      const parent = openTransferSubmenu();
+
+      expect(parent.getAttribute('aria-haspopup')).toBe('menu');
+      expect(parent.getAttribute('aria-expanded')).toBe('true');
+      expect(
+        activeDocument.querySelectorAll('.todoseq-context-menu-submenu').length,
+      ).toBe(1);
+
+      parent.click();
+      expect(parent.getAttribute('aria-expanded')).toBe('false');
+      expect(submenu()).toBeNull();
+    });
+
+    it('groups Copy, Move and Migrate with separators between non-empty groups', async () => {
+      menu.updateConfig({
+        weekStartsOn: 'Monday',
+        migrateToTodayState: 'DONE',
+      });
+      mockDailyNotesEnabled = true;
+      await menu.show(task, { x: 100, y: 100 });
+      openTransferSubmenu();
+
+      const labels = Array.from(
+        submenu()!.querySelectorAll('.todoseq-context-menu-row-label'),
+      ).map((label) => label.textContent);
+      expect(labels).toEqual([
+        'Copy to today',
+        'Move to today',
+        'Migrate to today',
+      ]);
+      expect(submenu()!.querySelectorAll('.menu-separator').length).toBe(2);
+    });
+
+    it('omits the Migrate group and its separator without the migrate keyword', async () => {
+      mockDailyNotesEnabled = true;
+      await menu.show(task, { x: 100, y: 100 });
+      openTransferSubmenu();
+
+      const labels = Array.from(
+        submenu()!.querySelectorAll('.todoseq-context-menu-row-label'),
+      ).map((label) => label.textContent);
+      expect(labels).toEqual(['Copy to today', 'Move to today']);
+      expect(submenu()!.querySelectorAll('.menu-separator').length).toBe(1);
+    });
+
+    it('resolves daily notes once per menu build', async () => {
+      mockDailyNotesEnabled = true;
+      await menu.show(task, { x: 100, y: 100 });
+
+      expect(isDailyNotesPluginEnabled).toHaveBeenCalledTimes(1);
+    });
+
+    it('opens with ArrowRight and focuses the first child', async () => {
+      mockDailyNotesEnabled = true;
+      await menu.show(task, { x: 100, y: 100 });
+      const parent = activeDocument.querySelector(
+        '.todoseq-context-menu-submenu-parent',
+      ) as HTMLElement;
+      (menu as any).focusedIndex = (menu as any).focusableItems.indexOf(parent);
+
+      activeDocument.dispatchEvent(
+        new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true }),
+      );
+
+      expect(submenu()).not.toBeNull();
+      expect((menu as any).focusedIndex).toBe(0);
+      expect(
+        (menu as any).focusableItems[0].classList.contains('is-focused'),
+      ).toBe(true);
+    });
+
+    it('closes with ArrowLeft and returns focus to the parent', async () => {
+      mockDailyNotesEnabled = true;
+      await menu.show(task, { x: 100, y: 100 });
+      const parent = activeDocument.querySelector(
+        '.todoseq-context-menu-submenu-parent',
+      ) as HTMLElement;
+      const parentIndex = (menu as any).focusableItems.indexOf(parent);
+      (menu as any).focusedIndex = parentIndex;
+      activeDocument.dispatchEvent(
+        new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true }),
+      );
+
+      activeDocument.dispatchEvent(
+        new KeyboardEvent('keydown', { key: 'ArrowLeft', bubbles: true }),
+      );
+
+      expect(submenu()).toBeNull();
+      expect((menu as any).focusedIndex).toBe(parentIndex);
+      expect(parent.classList.contains('is-focused')).toBe(true);
+    });
+
+    it('keeps arrow navigation inside the active level', async () => {
+      mockDailyNotesEnabled = true;
+      await menu.show(task, { x: 100, y: 100 });
+      openTransferSubmenu();
+
+      activeDocument.dispatchEvent(
+        new KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true }),
+      );
+
+      expect((menu as any).focusedIndex).toBe(1);
+      expect((menu as any).focusableItems).toHaveLength(2);
+    });
+
+    it('closes the submenu on Escape before hiding the menu', async () => {
+      mockDailyNotesEnabled = true;
+      await menu.show(task, { x: 100, y: 100 });
+      openTransferSubmenu();
+
+      activeDocument.dispatchEvent(
+        new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }),
+      );
+      expect(submenu()).toBeNull();
+      expect(menu.isVisible()).toBe(true);
+
+      activeDocument.dispatchEvent(
+        new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }),
+      );
+      expect(menu.isVisible()).toBe(false);
+    });
+
+    it('opens the submenu inline on phones', async () => {
+      mockIsPhoneDevice = true;
+      mockDailyNotesEnabled = true;
+      try {
+        await menu.show(task, { x: 100, y: 100 });
+        openTransferSubmenu();
+
+        expect(
+          activeDocument.querySelector(
+            '.todoseq-context-menu-submenu.is-inline',
+          ),
+        ).not.toBeNull();
+      } finally {
+        mockIsPhoneDevice = false;
+      }
     });
   });
 
@@ -1218,11 +1446,12 @@ describe('TaskContextMenu', () => {
           const row = rows.find(
             (candidate) =>
               candidate.querySelector('.todoseq-context-menu-row-label')
-                ?.textContent === 'Copy anchor (Markdown only)',
+                ?.textContent === 'Copy anchor',
           );
 
           expect(row).toBeDefined();
           row?.click();
+          await Promise.resolve();
 
           expect(ensureBlockAnchor).not.toHaveBeenCalled();
           expect(notice).toHaveBeenCalledWith(

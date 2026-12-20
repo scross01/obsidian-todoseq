@@ -133,7 +133,13 @@ The date picker adds a calendar view, a time picker and repeat options.
 
 - **Copy** - Copy the task text to your clipboard. This includes the task keyword, priority, and task text, making it easy to paste the task elsewhere.
 
+- **Copy/Move to...** - Opens a submenu of transfer actions, grouped by what happens to the original task: **Copy** keeps it, **Move** removes it, and **Migrate** replaces its keyword with the configured migrated state. Each group starts with its `today` row (requires the Daily Notes plugin) and, when a page picker is available, a `...` row that opens a searchable list of notes.
+
 - **Copy ID** / **Copy anchor** - Copy a stable reference to the task for links, embeds or a dependency. See [Task IDs and Anchors](task-ids.md).
+
+- **Add copied link as blocker** - Appears while the clipboard holds one ID or block-anchor link that resolves to exactly one task. Adds it to this task's blocker list. See [Task Dependencies](task-dependencies.md#copying-identities).
+
+Inside **Copy/Move to...**:
 
 - **Copy to today** - Copy the task to the end of today's daily note, keeping the original in place. Requires the Daily Notes plugin.
 
