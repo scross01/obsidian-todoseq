@@ -3,6 +3,12 @@
  * Unit-coverage floor enforcement.
  *
  * Reads coverage/coverage-final.json (produced by `npm test`) and enforces:
+ *   - Aggregate suite thresholds: statements >= 75, branches >= 65,
+ *     functions >= 70, lines >= 75. These live here rather than in
+ *     jest.config.json because Jest applies a global coverageThreshold to
+ *     every run, so a subset run (a single file or --testNamePattern) failed
+ *     on coverage it was never meant to collect. This script is only invoked
+ *     by the full-run coverage scripts.
  *   - Hard per-file floor for every src/** file that is not exempt:
  *       statements >= 60, lines >= 60, branches >= 50.
  *   - Exempt files are reported but never fail; each carries a one-line
@@ -69,9 +75,15 @@ const GOAL_TRACKED_FILES = [
   'src/view/embedded-task-list/task-list-renderer.ts',
   'src/view/task-list/task-list-renderer.ts',
   'src/view/components/saved-search-dialog.ts',
-  'src/services/editor-controller.ts',
   'src/view/components/search-options-dropdown.ts',
 ];
+
+const SUITE_THRESHOLDS = {
+  statements: 75,
+  branches: 65,
+  functions: 70,
+  lines: 75,
+};
 
 const STRICT_GOALS = process.argv.includes('--strict-goals');
 
@@ -80,6 +92,8 @@ function metrics(data) {
   let statementsHit = 0;
   let branches = 0;
   let branchesHit = 0;
+  let functions = 0;
+  let functionsHit = 0;
   const lineCounts = new Map();
 
   for (const id of Object.keys(data.statementMap)) {
@@ -98,6 +112,11 @@ function metrics(data) {
     }
   }
 
+  for (const id of Object.keys(data.fnMap)) {
+    functions += 1;
+    if (data.f[id] > 0) functionsHit += 1;
+  }
+
   let lines = 0;
   let linesHit = 0;
   for (const counts of lineCounts.values()) {
@@ -105,22 +124,57 @@ function metrics(data) {
     if (counts.some((count) => count > 0)) linesHit += 1;
   }
 
+  const pct = (hit, total) => (total ? (hit / total) * 100 : 100);
   return {
-    statements: statements ? (statementsHit / statements) * 100 : 100,
-    branches: branches ? (branchesHit / branches) * 100 : 100,
-    lines: lines ? (linesHit / lines) * 100 : 100,
+    statements: pct(statementsHit, statements),
+    branches: pct(branchesHit, branches),
+    functions: pct(functionsHit, functions),
+    lines: pct(linesHit, lines),
+    counts: {
+      statements,
+      statementsHit,
+      branches,
+      branchesHit,
+      functions,
+      functionsHit,
+      lines,
+      linesHit,
+    },
   };
 }
 
 const byFile = new Map();
 for (const data of Object.values(coverage)) {
-  const rel = path
-    .relative(process.cwd(), data.path)
-    .split(path.sep)
-    .join('/');
+  const rel = path.relative(process.cwd(), data.path).split(path.sep).join('/');
   if (!rel.startsWith('src/')) continue;
   byFile.set(rel, metrics(data));
 }
+
+// Aggregate across every src file Jest reports, exempt or not: the suite
+// thresholds describe the whole unit suite, not the per-file policy.
+const totals = {
+  statements: 0,
+  statementsHit: 0,
+  branches: 0,
+  branchesHit: 0,
+  functions: 0,
+  functionsHit: 0,
+  lines: 0,
+  linesHit: 0,
+};
+for (const m of byFile.values()) {
+  for (const key of Object.keys(totals)) totals[key] += m.counts[key];
+}
+const suitePct = (hit, total) => (total ? (hit / total) * 100 : 100);
+const suite = {
+  statements: suitePct(totals.statementsHit, totals.statements),
+  branches: suitePct(totals.branchesHit, totals.branches),
+  functions: suitePct(totals.functionsHit, totals.functions),
+  lines: suitePct(totals.linesHit, totals.lines),
+};
+const suiteFailures = Object.entries(SUITE_THRESHOLDS)
+  .filter(([metric, min]) => suite[metric] < min)
+  .map(([metric, min]) => `${metric} ${suite[metric].toFixed(1)}% < ${min}%`);
 
 const exemptSet = new Set(EXEMPT_FILES);
 const goalSet = new Set(GOAL_TRACKED_FILES);
@@ -135,7 +189,8 @@ for (const [file, m] of byFile) {
   }
 
   const failed = [];
-  if (m.statements < 60) failed.push(`statements ${m.statements.toFixed(1)}% < 60%`);
+  if (m.statements < 60)
+    failed.push(`statements ${m.statements.toFixed(1)}% < 60%`);
   if (m.lines < 60) failed.push(`lines ${m.lines.toFixed(1)}% < 60%`);
   if (m.branches < 50) failed.push(`branches ${m.branches.toFixed(1)}% < 50%`);
   if (failed.length > 0) violations.push({ file, failed });
@@ -146,7 +201,9 @@ for (const [file, m] of byFile) {
 // Goal files that are not exempt but were not in the coverage map (path drift).
 for (const file of GOAL_TRACKED_FILES) {
   if (!byFile.has(file)) {
-    console.warn(`warning: goal-tracked file not found in coverage map: ${file}`);
+    console.warn(
+      `warning: goal-tracked file not found in coverage map: ${file}`,
+    );
   }
 }
 for (const file of EXEMPT_FILES) {
@@ -156,6 +213,13 @@ for (const file of EXEMPT_FILES) {
 }
 
 const fmt = (n) => `${n.toFixed(1)}%`;
+
+console.log(
+  `\nSuite coverage: ${fmt(suite.statements)} stmts (>= ${SUITE_THRESHOLDS.statements}%)  ` +
+    `${fmt(suite.branches)} br (>= ${SUITE_THRESHOLDS.branches}%)  ` +
+    `${fmt(suite.functions)} fn (>= ${SUITE_THRESHOLDS.functions}%)  ` +
+    `${fmt(suite.lines)} ln (>= ${SUITE_THRESHOLDS.lines}%)`,
+);
 
 if (exemptRows.length > 0) {
   console.log('\nExempt from the hard floor (reported, not failed):');
@@ -170,7 +234,8 @@ if (exemptRows.length > 0) {
 if (goalRows.length > 0) {
   console.log('\nGoal-tracked (60-75% statements; strict goal is 75%):');
   for (const row of goalRows.sort((a, b) => a.statements - b.statements)) {
-    const flag = STRICT_GOALS && row.statements < 75 ? '  <-- below 75% goal' : '';
+    const flag =
+      STRICT_GOALS && row.statements < 75 ? '  <-- below 75% goal' : '';
     console.log(
       `  ${fmt(row.statements).padStart(6)} stmts  ${fmt(row.branches).padStart(6)} br  ${fmt(row.lines).padStart(6)} ln  ${row.file}${flag}`,
     );
@@ -184,6 +249,14 @@ if (violations.length > 0) {
   console.error('\nCoverage floor violations:');
   for (const v of violations) {
     console.error(`  ${v.file}: ${v.failed.join('; ')}`);
+  }
+}
+
+if (suiteFailures.length > 0) {
+  failed = true;
+  console.error('\nSuite coverage below threshold:');
+  for (const failure of suiteFailures) {
+    console.error(`  ${failure}`);
   }
 }
 
@@ -208,9 +281,6 @@ if (!failed) {
   process.exit(0);
 }
 
-if (STRICT_GOALS) {
-  // Strict-goal backlog is expected to be red until goal files clear 75%.
-  process.exit(1);
-}
-
-process.exit(violations.length > 0 ? 1 : 0);
+// Strict-goal backlog is expected to be red until goal files clear 75%;
+// per-file and suite failures are regressions.
+process.exit(1);
