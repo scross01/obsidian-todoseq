@@ -259,7 +259,7 @@ export class TaskContextMenu extends BaseDialog {
     this.buildCopyTaskRow();
 
     // Dependencies and completion escape hatch
-    this.buildDependencySection();
+    await this.buildDependencySection();
 
     // Copy to today (only if daily notes plugin is enabled)
     await this.buildCopyToTodayRow();
@@ -297,7 +297,7 @@ export class TaskContextMenu extends BaseDialog {
     this.focusableItems.push(row);
   }
 
-  private buildDependencySection(): void {
+  private async buildDependencySection(): Promise<void> {
     if (!this.containerEl || !this.task) return;
     const writer = this.config.taskWriter ?? null;
     const manager = this.config.dependencyManager ?? null;
@@ -339,11 +339,14 @@ export class TaskContextMenu extends BaseDialog {
           },
         ),
       );
-      this.focusableItems.push(
-        this.createMenuRow('Add copied link as blocker', 'git-branch', () => {
-          void this.addBlockerFromClipboard(task);
-        }),
-      );
+      const blockerReference = await this.readClipboardDependency(task);
+      if (blockerReference) {
+        this.focusableItems.push(
+          this.createMenuRow('Add copied link as blocker', 'git-branch', () => {
+            void this.addBlockerFromClipboard(task, blockerReference);
+          }),
+        );
+      }
     }
 
     if (canCompleteAnyway) {
@@ -386,42 +389,67 @@ export class TaskContextMenu extends BaseDialog {
     this.hide();
   }
 
-  private async addBlockerFromClipboard(task: Task): Promise<void> {
-    const coordinator = this.config.taskUpdateCoordinator;
-    if (!coordinator) {
-      new Notice('Dependency updates are not ready yet');
-      return;
-    }
-    let text = '';
+  /**
+   * Read the clipboard and return the one dependency reference it holds,
+   * or null when it does not hold exactly one ID or file-qualified block link
+   * that resolves to exactly one collected task.
+   */
+  private async readClipboardDependency(task: Task): Promise<string | null> {
+    let text: string;
     try {
       text = (await navigator.clipboard.readText()).trim();
     } catch {
-      new Notice('Could not read the clipboard');
-      return;
+      return null;
     }
+    if (!text) return null;
     const parsed = parseDependencyValue(text, 'markdown');
     if (parsed.references.length !== 1 || parsed.issues.length > 0) {
-      new Notice('Clipboard does not contain one dependency link or ID');
-      return;
+      return null;
     }
     const reference = parsed.references[0];
+    const dependency = parseDependencyReference(reference, 'markdown');
+    if (dependency.kind !== 'id' && dependency.kind !== 'markdown-anchor') {
+      return null;
+    }
+    return this.resolveDependencyTargets(reference, task).length === 1
+      ? reference
+      : null;
+  }
+
+  /**
+   * The collected tasks a dependency reference names: an ID match, or a
+   * file-qualified block link resolved through Obsidian's link cache.
+   */
+  private resolveDependencyTargets(reference: string, task: Task): Task[] {
     const tasks = this.taskStateManager?.getTasks() ?? [];
     const dependency = parseDependencyReference(reference, 'markdown');
-    let matches: Task[] = [];
     if (dependency.kind === 'id') {
-      matches = tasks.filter((candidate) => candidate.id === dependency.id);
-    } else if (dependency.kind === 'markdown-anchor') {
+      return tasks.filter((candidate) => candidate.id === dependency.id);
+    }
+    if (dependency.kind === 'markdown-anchor') {
       const destination = this.app.metadataCache.getFirstLinkpathDest(
         dependency.path,
         task.path,
       );
-      matches = tasks.filter(
+      return tasks.filter(
         (candidate) =>
           candidate.path === destination?.path &&
           candidate.embedReference === `^${dependency.anchor}`,
       );
     }
-    if (matches.length !== 1) {
+    return [];
+  }
+
+  private async addBlockerFromClipboard(
+    task: Task,
+    reference: string,
+  ): Promise<void> {
+    const coordinator = this.config.taskUpdateCoordinator;
+    if (!coordinator) {
+      new Notice('Dependency updates are not ready yet');
+      return;
+    }
+    if (this.resolveDependencyTargets(reference, task).length !== 1) {
       new Notice('Dependency does not resolve to exactly one task');
       return;
     }

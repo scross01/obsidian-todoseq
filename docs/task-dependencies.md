@@ -211,7 +211,7 @@ Both kinds of identity are optional; [Task IDs and Anchors](task-ids.md) covers 
 
   Older notes may still have the anchor on the task line. TODOseq reads that anchor as before, and running **Copy anchor** moves it to the end of the block while keeping the same identifier and copied link. Repeated **Copy anchor** reuses the anchor without writing again. Scanning never rewrites notes, so an existing task-line anchor stays where it is until you run **Copy anchor**; references to it remain unresolvable in Obsidian until then.
 
-**Add copied link as blocker** reads one ID or file-qualified block link from the clipboard, resolves it to exactly one collected task, and appends it to the current task's `BLOCKER` list. Ambiguous or invalid clipboard content is rejected without writing.
+**Add copied link as blocker** appears in the menu only while the clipboard holds one ID or file-qualified block link that resolves to exactly one collected task. Choosing it appends that reference to the current task's `BLOCKER` list; ambiguous or invalid clipboard content is never written.
 
 Both actions sit together in the row's [task context menu](task-list.md#task-context-menu).
 
