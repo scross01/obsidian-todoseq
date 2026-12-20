@@ -24,6 +24,13 @@ export const DOCS_SEARCH_URL = `${DOCS_BASE_URL}/search.html`;
 export const DOCS_INDEX_URL = `${DOCS_BASE_URL}/index.html`;
 
 // ============================================================================
+// View Identifiers
+// ============================================================================
+
+/** Ribbon/view icon id for the TODOseq task list. */
+export const TASK_VIEW_ICON = 'list-todo';
+
+// ============================================================================
 // Built-in Task Keywords
 // ============================================================================
 

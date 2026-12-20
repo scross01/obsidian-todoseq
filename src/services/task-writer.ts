@@ -34,7 +34,7 @@ import {
 } from '../utils/task-line-utils';
 import { DateParser } from '../parser/date-parser';
 import type { EditorView } from '@codemirror/view';
-import TodoTracker from '../main';
+import type TodoTracker from '../main';
 import { getStateTransitionManager } from './task-update-coordinator';
 import {
   classifyTaskMetadataLine,

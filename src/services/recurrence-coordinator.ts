@@ -17,7 +17,7 @@ import {
 import { TaskStateManager } from './task-state-manager';
 import { TaskUpdateCoordinator } from './task-update-coordinator';
 import { App, TFile } from 'obsidian';
-import TodoTracker from '../main';
+import type TodoTracker from '../main';
 import { KeywordManager } from '../utils/keyword-manager';
 import { calculateNextRepeatDate } from '../utils/date-repeater';
 import {

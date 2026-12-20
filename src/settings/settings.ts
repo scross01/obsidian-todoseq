@@ -8,7 +8,7 @@ import {
   SettingDefinitionGroup,
   SettingGroupItem,
 } from 'obsidian';
-import TodoTracker from '../main';
+import type TodoTracker from '../main';
 import { TaskParser } from '../parser/task-parser';
 import {
   parseKeywordInput,

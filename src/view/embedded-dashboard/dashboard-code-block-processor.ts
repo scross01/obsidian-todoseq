@@ -3,7 +3,7 @@ import {
   MarkdownRenderChild,
   Notice,
 } from 'obsidian';
-import TodoTracker from '../../main';
+import type TodoTracker from '../../main';
 import { VaultScanner } from '../../services/vault-scanner';
 import { DashboardAggregator } from './aggregation';
 import type { Task } from '../../types/task';

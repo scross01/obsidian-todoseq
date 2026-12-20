@@ -22,7 +22,7 @@ import {
   selectTaskByStableIdentity,
   taskIdentityMatches,
 } from '../utils/task-identity';
-import TodoTracker from '../main';
+import type TodoTracker from '../main';
 import { TaskStateManager } from './task-state-manager';
 import { TaskWriter } from './task-writer';
 import { TFile, MarkdownView, Notice } from 'obsidian';

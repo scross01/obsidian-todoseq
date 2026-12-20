@@ -2,7 +2,7 @@ import {
   foldSearchText,
   SearchTextCache,
   isWordContinuation,
-} from '../src/search/search-text';
+} from '../src/utils/search-text';
 
 describe('foldSearchText', () => {
   it.each([

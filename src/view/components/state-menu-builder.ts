@@ -1,5 +1,5 @@
 import { Menu, Platform } from 'obsidian';
-import TodoTracker from '../../main';
+import type TodoTracker from '../../main';
 import { KeywordManager } from '../../utils/keyword-manager';
 import { VaultScanner } from '../../services/vault-scanner';
 

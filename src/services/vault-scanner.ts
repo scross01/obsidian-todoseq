@@ -5,7 +5,7 @@ import { ParserRegistry } from '../parser/parser-registry';
 import { ITaskParser, ParserConfig } from '../parser/types';
 import { TodoTrackerSettings } from '../settings/settings-types';
 import { taskComparator } from '../utils/task-sort';
-import TodoTracker from '../main';
+import type TodoTracker from '../main';
 import {
   getDefaultCoefficients,
   parseUrgencyCoefficients,

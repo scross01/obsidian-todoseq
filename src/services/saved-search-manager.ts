@@ -1,5 +1,5 @@
 import { SavedSearch, TodoTrackerSettings } from '../settings/settings-types';
-import { SortMethod } from '../view/task-list/task-list-filter';
+import type { SortMethod } from '../utils/task-sort';
 
 const MAX_NAME_LENGTH = 50;
 

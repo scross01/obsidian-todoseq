@@ -27,8 +27,6 @@ import { SmartDateProcessor } from './services/smart-date-processor';
 import { ArchiveService } from './services/archive-service';
 import { TaskDependencyManager } from './services/task-dependency-manager';
 
-export const TASK_VIEW_ICON = 'list-todo';
-
 export default class TodoTracker extends Plugin {
   declare settings: TodoTrackerSettings;
 

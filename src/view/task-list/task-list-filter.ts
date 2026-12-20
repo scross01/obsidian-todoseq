@@ -10,20 +10,13 @@ import {
 } from '../../utils/task-sort';
 import { createUrgencyScoreAccessor } from '../../utils/task-urgency';
 import { Task } from '../../types/task';
-import TodoTracker from '../../main';
+import type TodoTracker from '../../main';
 import { KeywordManager } from '../../utils/keyword-manager';
+import type { SortMethod } from '../../utils/task-sort';
+import type { TaskListViewMode } from '../../types/view-state';
 
-export type TaskListViewMode =
-  'showAll' | 'sortCompletedLast' | 'hideCompleted';
-export type SortMethod =
-  | 'default'
-  | 'sortByScheduled'
-  | 'sortByDeadline'
-  | 'sortByClosedDate'
-  | 'sortByStarted'
-  | 'sortByPriority'
-  | 'sortByUrgency'
-  | 'sortByKeyword';
+export type { SortMethod } from '../../utils/task-sort';
+export type { TaskListViewMode } from '../../types/view-state';
 
 /** How many tasks the current view-mode + future-dating filters are hiding. */
 export interface HiddenTaskCounts {

@@ -5,7 +5,7 @@ import {
   parseTableCells,
   getTableCellIndex,
 } from '../../utils/task-line-utils';
-import TodoTracker from '../../main';
+import type TodoTracker from '../../main';
 
 export class EditorKeywordMenu {
   private menuBuilder: StateMenuBuilder;
