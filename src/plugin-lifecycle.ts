@@ -442,13 +442,11 @@ export class PluginLifecycleManager {
       'add-copied-link-as-blocker',
       'Add copied link as blocker',
       'git-branch',
-      (task, writer) =>
+      (task) =>
         addBlockerFromClipboard(
           {
-            writer,
             app: this.plugin.app,
             taskStateManager: this.plugin.taskStateManager,
-            dependencyManager: this.plugin.taskDependencyManager,
             coordinator: this.plugin.taskUpdateCoordinator,
           },
           task,

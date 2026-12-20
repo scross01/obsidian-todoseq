@@ -78,8 +78,7 @@ interface ScheduledDateOption {
 }
 
 /**
- * Which transfer rows can render. Plans 171/175 extend this as their page
- * pickers are wired.
+ * Which transfer rows can render in Copy/Move to....
  */
 interface TransferAvailability {
   copyToday: boolean;
@@ -393,10 +392,8 @@ export class TaskContextMenu extends BaseDialog {
 
     if (writer) {
       const deps: IdentityActionDeps = {
-        writer,
         app: this.app,
         taskStateManager: this.taskStateManager,
-        dependencyManager: this.config.dependencyManager ?? null,
         coordinator: this.config.taskUpdateCoordinator ?? null,
       };
 
@@ -511,124 +508,96 @@ export class TaskContextMenu extends BaseDialog {
     });
   }
 
-  private buildCopyToTodayRow(): void {
+  private buildTodayTransferRow(
+    label: string,
+    icon: string,
+    callback: (task: Task) => void | Promise<void>,
+  ): void {
     if (!this.containerEl || !this.task) return;
 
-    const row = this.createMenuRow('Copy to today', 'clipboard-paste', () => {
+    const row = this.createMenuRow(label, icon, () => {
       if (this.task) {
-        void this.callbacks.onCopyTaskToToday(this.task);
+        void callback(this.task);
       }
       this.hide();
     });
     row.setAttribute('role', 'menuitem');
     this.focusableItems.push(row);
+  }
+
+  private buildPageTransferRow(
+    label: string,
+    icon: string,
+    action: 'copy' | 'move' | 'migrate',
+    callback: ((task: Task, file: TFile) => void | Promise<void>) | undefined,
+  ): void {
+    if (!this.containerEl || !this.task || !callback) return;
+
+    const row = this.createMenuRow(label, icon, () => {
+      const task = this.task; // hide() sets this.task = null
+      const app = this.app;
+      if (!task) return;
+
+      this.hide();
+      void import('./task-page-picker-modal').then(
+        ({ TaskPagePickerModal }) => {
+          const modal = new TaskPagePickerModal(app, {
+            action,
+            onChoose: (file) => {
+              void callback(task, file);
+            },
+          });
+          modal.open();
+        },
+      );
+    });
+    row.setAttribute('role', 'menuitem');
+    this.focusableItems.push(row);
+  }
+
+  private buildCopyToTodayRow(): void {
+    this.buildTodayTransferRow('Copy to today', 'clipboard-paste', (task) =>
+      this.callbacks.onCopyTaskToToday(task),
+    );
   }
 
   private buildMoveToTodayRow(): void {
-    if (!this.containerEl || !this.task) return;
-
-    const row = this.createMenuRow('Move to today', 'arrow-right', () => {
-      if (this.task) {
-        void this.callbacks.onMoveTaskToToday(this.task);
-      }
-      this.hide();
-    });
-    row.setAttribute('role', 'menuitem');
-    this.focusableItems.push(row);
+    this.buildTodayTransferRow('Move to today', 'arrow-right', (task) =>
+      this.callbacks.onMoveTaskToToday(task),
+    );
   }
 
   private buildMoveToPageRow(): void {
-    if (!this.containerEl || !this.task) return;
-    if (!this.callbacks.onMoveTaskToPage) return;
-
-    const row = this.createMenuRow('Move to...', 'arrow-right', () => {
-      const task = this.task; // hide() sets this.task = null
-      const callbacks = this.callbacks;
-      const app = this.app;
-      if (!task || !callbacks.onMoveTaskToPage) return;
-
-      this.hide();
-      void import('./task-page-picker-modal').then(
-        ({ TaskPagePickerModal }) => {
-          const modal = new TaskPagePickerModal(app, {
-            action: 'move',
-            onChoose: (file) => {
-              void callbacks.onMoveTaskToPage?.(task, file);
-            },
-          });
-          modal.open();
-        },
-      );
-    });
-    row.setAttribute('role', 'menuitem');
-    this.focusableItems.push(row);
+    this.buildPageTransferRow(
+      'Move to...',
+      'arrow-right',
+      'move',
+      this.callbacks.onMoveTaskToPage,
+    );
   }
 
   private buildCopyToPageRow(): void {
-    if (!this.containerEl || !this.task) return;
-    if (!this.callbacks.onCopyTaskToPage) return;
-
-    const row = this.createMenuRow('Copy to...', 'clipboard-paste', () => {
-      const task = this.task; // hide() sets this.task = null
-      const callbacks = this.callbacks;
-      const app = this.app;
-      if (!task || !callbacks.onCopyTaskToPage) return;
-
-      this.hide();
-      void import('./task-page-picker-modal').then(
-        ({ TaskPagePickerModal }) => {
-          const modal = new TaskPagePickerModal(app, {
-            action: 'copy',
-            onChoose: (file) => {
-              void callbacks.onCopyTaskToPage?.(task, file);
-            },
-          });
-          modal.open();
-        },
-      );
-    });
-    row.setAttribute('role', 'menuitem');
-    this.focusableItems.push(row);
+    this.buildPageTransferRow(
+      'Copy to...',
+      'clipboard-paste',
+      'copy',
+      this.callbacks.onCopyTaskToPage,
+    );
   }
 
   private buildMigrateToTodayRow(): void {
-    if (!this.containerEl || !this.task) return;
-
-    const row = this.createMenuRow('Migrate to today', 'arrow-up-right', () => {
-      if (this.task) {
-        void this.callbacks.onMigrateTaskToToday(this.task);
-      }
-      this.hide();
-    });
-    row.setAttribute('role', 'menuitem');
-    this.focusableItems.push(row);
+    this.buildTodayTransferRow('Migrate to today', 'arrow-up-right', (task) =>
+      this.callbacks.onMigrateTaskToToday(task),
+    );
   }
 
   private buildMigrateToPageRow(): void {
-    if (!this.containerEl || !this.task) return;
-    if (!this.callbacks.onMigrateTaskToPage) return;
-
-    const row = this.createMenuRow('Migrate to...', 'arrow-up-right', () => {
-      const task = this.task; // hide() sets this.task = null
-      const callbacks = this.callbacks;
-      const app = this.app;
-      if (!task || !callbacks.onMigrateTaskToPage) return;
-
-      this.hide();
-      void import('./task-page-picker-modal').then(
-        ({ TaskPagePickerModal }) => {
-          const modal = new TaskPagePickerModal(app, {
-            action: 'migrate',
-            onChoose: (file) => {
-              void callbacks.onMigrateTaskToPage?.(task, file);
-            },
-          });
-          modal.open();
-        },
-      );
-    });
-    row.setAttribute('role', 'menuitem');
-    this.focusableItems.push(row);
+    this.buildPageTransferRow(
+      'Migrate to...',
+      'arrow-up-right',
+      'migrate',
+      this.callbacks.onMigrateTaskToPage,
+    );
   }
 
   private buildScheduledSection(): void {

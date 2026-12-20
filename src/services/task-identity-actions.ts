@@ -1,6 +1,5 @@
 import type { App } from 'obsidian';
 import type { Task } from '../types/task';
-import type { TaskDependencyManager } from './task-dependency-manager';
 import type { TaskStateManager } from './task-state-manager';
 import type { TaskUpdateCoordinator } from './task-update-coordinator';
 import type { TaskWriter } from './task-writer';
@@ -18,10 +17,8 @@ export type IdentityActionResult =
   | { status: 'failed'; message: string };
 
 export interface IdentityActionDeps {
-  writer: TaskWriter;
   app: App;
   taskStateManager?: TaskStateManager | null;
-  dependencyManager?: TaskDependencyManager | null;
   coordinator?: TaskUpdateCoordinator | null;
 }
 
