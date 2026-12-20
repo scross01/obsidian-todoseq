@@ -4,6 +4,7 @@
  */
 
 import { RegexCache } from './regex-cache';
+import { escapeRegExp } from './patterns';
 
 // ============================================================================
 // Org-Mode Headline Patterns
@@ -33,9 +34,7 @@ export function buildOrgHeadlineRegex(
   regexCache?: RegexCache,
 ): RegExp {
   // Escape keywords for regex safety
-  const escapedKeywords = keywords
-    .map((k) => k.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'))
-    .join('|');
+  const escapedKeywords = keywords.map((k) => escapeRegExp(k)).join('|');
 
   const patternSource = `^(\\*+)\\s+(${escapedKeywords})\\s+(.*)$`;
 
@@ -53,9 +52,7 @@ export function buildOrgHeadlineRegex(
  * @returns Pattern source string
  */
 export function buildOrgHeadlinePatternSource(keywords: string[]): string {
-  const escapedKeywords = keywords
-    .map((k) => k.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'))
-    .join('|');
+  const escapedKeywords = keywords.map((k) => escapeRegExp(k)).join('|');
   return `^(\\*+)\\s+(${escapedKeywords})\\s+(.*)$`;
 }
 

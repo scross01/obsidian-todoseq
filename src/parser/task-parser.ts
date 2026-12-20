@@ -56,6 +56,7 @@ import {
   SINGLE_LINE_COMMENT_REGEX,
   stripMarkdownPrefixes,
   HEADING_PREFIX_SOURCE,
+  escapeRegExp,
 } from '../utils/patterns';
 
 type RegexPair = { test: RegExp; capture: RegExp };
@@ -236,9 +237,7 @@ export class TaskParser implements ITaskParser {
    * @returns Escaped keywords joined with OR operator
    */
   private static escapeKeywords(keywords: string[]): string {
-    return keywords
-      .map((k) => k.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'))
-      .join('|');
+    return keywords.map((k) => escapeRegExp(k)).join('|');
   }
 
   /**

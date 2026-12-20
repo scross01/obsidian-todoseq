@@ -5,7 +5,7 @@ import {
   WarningPeriodInfo,
   TaskPropertyKey,
 } from '../types/task';
-import { CHECKBOX_DETECTION_REGEX } from '../utils/patterns';
+import { CHECKBOX_DETECTION_REGEX, escapeRegExp } from '../utils/patterns';
 import {
   appendBlockAnchor,
   splitTrailingBlockAnchor,
@@ -712,7 +712,7 @@ export class TaskWriter {
         task.tableCell.cellIndex
       ];
       if (!cell) return lines;
-      const escaped = keyword.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+      const escaped = escapeRegExp(keyword);
       const migrated =
         migrateState === ''
           ? cell.content.replace(new RegExp(`^\\s*${escaped}\\s*`, 'i'), '')
@@ -1666,7 +1666,7 @@ export class TaskWriter {
       if (/^\s*:?(BLOCKER|ARCHIVED_BLOCKER)\+?:/i.test(line)) {
         for (const [oldId, newId] of idMap) {
           line = line.replace(
-            new RegExp(`(^|[:\\s])${this.escapeRegExp(oldId)}(?=\\s|$)`, 'g'),
+            new RegExp(`(^|[:\\s])${escapeRegExp(oldId)}(?=\\s|$)`, 'g'),
             `$1${newId}`,
           );
         }
@@ -1862,10 +1862,6 @@ export class TaskWriter {
     const { reports, failedEdits } = await this.referenceService.apply(edits);
     this.pendingReferenceEdits = failedEdits;
     return reports;
-  }
-
-  private escapeRegExp(value: string): string {
-    return value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
   }
 
   private static buildDateLineContent(

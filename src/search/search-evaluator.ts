@@ -875,10 +875,6 @@ export class SearchEvaluator {
     return fields;
   }
 
-  private static escapeRegex(str: string): string {
-    return str.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-  }
-
   /**
    * Evaluate scheduled date filter
    * @param value Filter value

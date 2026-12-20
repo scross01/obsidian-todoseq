@@ -6,7 +6,7 @@
 import { Task } from '../types/task';
 import { isDrawerEndLine, splitTrailingBlockAnchor } from './block-anchor';
 import { KeywordManager } from './keyword-manager';
-import { CHECKBOX_DETECTION_REGEX } from './patterns';
+import { CHECKBOX_DETECTION_REGEX, escapeRegExp } from './patterns';
 
 /**
  * Calculate the total indentation length (treating tabs as 2 spaces).
@@ -278,7 +278,7 @@ export function isTaskLine(
   const allKeywords = keywordManager.getAllKeywords();
   for (let i = 0; i < allKeywords.length; i++) {
     const keyword = allKeywords[i];
-    const escaped = keyword.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    const escaped = escapeRegExp(keyword);
     // Accept the same prefixes the parser allows: indentation, blockquote
     // markers and an optional bullet marker before the keyword.
     const taskPattern = new RegExp(

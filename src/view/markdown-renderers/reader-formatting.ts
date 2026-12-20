@@ -9,7 +9,7 @@ import {
   createSettingsChangeDetector,
   SettingsChangeDetector,
 } from '../../utils/settings-utils';
-import { PRIORITY_TOKEN_REGEX } from '../../utils/patterns';
+import { PRIORITY_TOKEN_REGEX, escapeRegExp } from '../../utils/patterns';
 import { getPriorityLevelName } from '../../utils/task-format';
 import {
   MarkdownPostProcessorContext,
@@ -3756,7 +3756,7 @@ export class ReaderViewFormatter {
           }
         }
         // If no parsed task found, return a minimal task for this line
-        const escapedKeyword = keyword.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+        const escapedKeyword = escapeRegExp(keyword);
         const minimalTask: Task = {
           path: file.path,
           line: lineNumber,

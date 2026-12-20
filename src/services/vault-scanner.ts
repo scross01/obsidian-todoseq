@@ -5,6 +5,7 @@ import { ParserRegistry } from '../parser/parser-registry';
 import { ITaskParser, ParserConfig } from '../parser/types';
 import { TodoTrackerSettings } from '../settings/settings-types';
 import { taskComparator } from '../utils/task-sort';
+import { escapeRegExp } from '../utils/patterns';
 import type TodoTracker from '../main';
 import {
   getDefaultCoefficients,
@@ -361,7 +362,7 @@ export class VaultScanner
           else if (pattern.endsWith('/')) {
             // Convert path to regex: match path prefix
             // Escape special regex characters in the path
-            const escapedPath = pattern.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+            const escapedPath = escapeRegExp(pattern);
             const pathRegex = this.regexCache.get(`^${escapedPath}`);
             return pathRegex.test(filePath);
           }

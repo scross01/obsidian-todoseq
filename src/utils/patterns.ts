@@ -253,15 +253,18 @@ export function extractTagsFromText(text: string): string[] {
 // Task Keyword Patterns
 // ============================================================================
 
+/** Escape a string for safe use as a literal inside a RegExp pattern. */
+export function escapeRegExp(value: string): string {
+  return value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+}
+
 /**
  * Escape keywords for use in regex patterns
  * @param keywords Array of keywords to escape
  * @returns Escaped keywords joined with OR operator
  */
 export function escapeKeywordsForRegex(keywords: string[]): string {
-  return keywords
-    .map((k) => k.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'))
-    .join('|');
+  return keywords.map((k) => escapeRegExp(k)).join('|');
 }
 
 /**

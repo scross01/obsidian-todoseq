@@ -9,6 +9,8 @@
  * transliteration and not a compatibility (NFKD/NFKC) normalization.
  */
 
+import { escapeRegExp } from './patterns';
+
 /** Letters that do not decompose into a Latin base plus a mark. */
 const LATIN_CHAR_MAP: Readonly<Record<string, string>> = {
   ø: 'o',
@@ -57,11 +59,6 @@ export function foldSearchText(value: string): string {
   return folded.normalize('NFC');
 }
 
-/** Escape literal text for use inside a regular expression. */
-export function escapeSearchRegex(value: string): string {
-  return value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-}
-
 /** True when a code point continues a word for phrase-boundary purposes. */
 export function isWordContinuation(char: string): boolean {
   return WORD_CONTINUATION.test(char);
@@ -100,7 +97,7 @@ export class SearchTextCache {
 
     const text = caseSensitive ? phrase : this.fold(phrase);
     const pattern = new RegExp(
-      `(?<![\\p{L}\\p{N}\\p{M}\\p{Pc}])${escapeSearchRegex(text)}(?![\\p{L}\\p{N}\\p{M}\\p{Pc}])`,
+      `(?<![\\p{L}\\p{N}\\p{M}\\p{Pc}])${escapeRegExp(text)}(?![\\p{L}\\p{N}\\p{M}\\p{Pc}])`,
       'u',
     );
     this.phrases.set(key, pattern);

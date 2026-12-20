@@ -10,6 +10,7 @@
 import { EditorView, ViewUpdate } from '@codemirror/view';
 import { MarkdownView } from 'obsidian';
 import type TodoTracker from '../main';
+import { escapeRegExp } from '../utils/patterns';
 import {
   NaturalDateParser,
   ParsedDateInfo,
@@ -498,7 +499,7 @@ export class SmartDateProcessor {
     let result = lineText;
 
     for (const date of dates) {
-      const escaped = date.dateStr.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+      const escaped = escapeRegExp(date.dateStr);
       const pattern = `\\s*${date.type}:\\s*${escaped}`;
       result = result.replace(new RegExp(pattern), '');
     }

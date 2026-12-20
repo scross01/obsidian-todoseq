@@ -1,6 +1,10 @@
 import { App, TFile } from 'obsidian';
 import { Task } from '../types/task';
-import { CHECKBOX_DETECTION_REGEX, BULLET_LIST_PATTERN } from './patterns';
+import {
+  CHECKBOX_DETECTION_REGEX,
+  BULLET_LIST_PATTERN,
+  escapeRegExp,
+} from './patterns';
 import {
   getIndentLength,
   getOwnedQuotedDateLineContent,
@@ -201,7 +205,7 @@ export function modifyLinesForMigration(
   const taskLineContent = result[taskLine];
   if (!taskLineContent) return result;
 
-  const escaped = oldKeyword.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  const escaped = escapeRegExp(oldKeyword);
   if (migrateState === '') {
     result[taskLine] = taskLineContent.replace(
       new RegExp(`^(.*?)\\b${escaped}\\b\\s*`, 'i'),
