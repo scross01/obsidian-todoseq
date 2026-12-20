@@ -21,7 +21,6 @@ import { buildWarningPeriodString } from '../utils/date-repeater';
 import {
   findDateLine,
   findDescriptionLine,
-  isTaskLine,
   parseTableCells,
   getTaskIndent,
   getDateLineIndent,
@@ -47,7 +46,6 @@ import {
   isPropertiesDrawerStart,
   parseDependencyValue,
   readTaskPropertiesDrawer,
-  type ParsedTaskProperties,
   type TaskPropertiesDrawer,
 } from '../utils/task-properties';
 import { buildWikiLink, findWikiLinks } from '../utils/task-link';
@@ -57,6 +55,8 @@ import {
   TaskReferenceScanResult,
   TaskReferenceService,
 } from './task-reference-service';
+import { TaskTableWriter } from './task-table-writer';
+import { TaskPropertiesWriter } from './task-properties-writer';
 
 /** A SCHEDULED/DEADLINE/CLOSED/STARTED date line kind. */
 type DateLineType = 'SCHEDULED' | 'DEADLINE' | 'CLOSED' | 'STARTED';
@@ -137,10 +137,41 @@ export class TaskWriter {
   /** Failed repairs kept session-only so the user can retry just those. */
   private pendingReferenceEdits: TaskReferenceEdit[] = [];
 
+  private tableWriter: TaskTableWriter;
+
+  private propertiesWriter: TaskPropertiesWriter;
+
   constructor(
     private readonly plugin: TodoTracker,
     private keywordManager: KeywordManager,
-  ) {}
+  ) {
+    this.tableWriter = new TaskTableWriter(plugin, keywordManager, {
+      generateTaskLine: (task, newState, keepPriority, keywordManager) =>
+        TaskWriter.generateTaskLine(
+          task,
+          newState,
+          keepPriority,
+          keywordManager,
+        ),
+      buildDateLineContent: (date, repeat, warningPeriod) =>
+        TaskWriter.buildDateLineContent(date, repeat, warningPeriod),
+      resolveClosedDateAction: (task, newState) =>
+        this.resolveClosedDateAction(task, newState),
+      lineMatchesRecurrenceTarget: (line, task) =>
+        this.lineMatchesRecurrenceTarget(line, task),
+      sameDate: (a, b) => this.sameDate(a, b),
+      sameRepeat: (a, b) => this.sameRepeat(a, b),
+      sameWarningPeriod: (a, b) => this.sameWarningPeriod(a, b),
+    });
+    this.propertiesWriter = new TaskPropertiesWriter(plugin, keywordManager, {
+      getTransferEditor: (file) => this.getTransferEditor(file),
+      readFileText: (file) => this.readFileText(file),
+      lineMatchesTask: (line, task) => this.lineMatchesTask(line, task),
+      blockAnchorOf: (lines, task) => this.blockAnchorOf(lines, task),
+      relocateBlockAnchor: (lines, taskLine, taskIndent, anchor) =>
+        this.relocateBlockAnchor(lines, taskLine, taskIndent, anchor),
+    });
+  }
 
   private get referenceService(): TaskReferenceService {
     return new TaskReferenceService(this.app);
@@ -227,6 +258,8 @@ export class TaskWriter {
    */
   public updateKeywordManager(keywordManager: KeywordManager): void {
     this.keywordManager = keywordManager;
+    this.tableWriter.updateKeywordManager(keywordManager);
+    this.propertiesWriter.updateKeywordManager(keywordManager);
   }
 
   private get app(): App {
@@ -325,13 +358,14 @@ export class TaskWriter {
       if (actualAnchor !== expectedAnchor) return false;
     }
 
-    const drawer = this.findOwnedPropertiesDrawer(lines, task);
+    const drawer = this.propertiesWriter.findOwnedPropertiesDrawer(lines, task);
     const ids =
       drawer?.entries.filter((entry) => entry.canonicalKey === 'ID') ?? [];
     if (!task.id) return ids.length === 0;
     if (ids.length !== 1) return false;
     return (
-      extractTaskProperties(drawer!, this.propertyFormat(task)).id === task.id
+      extractTaskProperties(drawer!, this.propertiesWriter.propertyFormat(task))
+        .id === task.id
     );
   }
 
@@ -439,66 +473,6 @@ export class TaskWriter {
       a.value === b.value &&
       a.unit === b.unit &&
       a.isFirstOnly === b.isFirstOnly
-    );
-  }
-
-  private tableCellPlanningMatches(
-    cellContent: string,
-    expected:
-      | {
-          scheduledDate?: Date | null;
-          scheduledDateRepeat?: DateRepeatInfo | null;
-          scheduledWarningPeriod?: WarningPeriodInfo | null;
-          deadlineDate?: Date | null;
-          deadlineDateRepeat?: DateRepeatInfo | null;
-          deadlineWarningPeriod?: WarningPeriodInfo | null;
-        }
-      | undefined,
-  ): boolean {
-    if (!expected) return true;
-    const matches = (
-      dateType: 'SCHEDULED' | 'DEADLINE',
-      expectedDate: Date | null | undefined,
-      expectedRepeat: DateRepeatInfo | null | undefined,
-      expectedWarning: WarningPeriodInfo | null | undefined,
-    ): boolean => {
-      if (expectedDate === undefined) return true;
-      const dateText =
-        cellContent.match(
-          new RegExp(
-            `<br\\s*/?>\\s*${dateType}:\\s*(<[^>]+>|\\[[^\\]]+\\])`,
-            'i',
-          ),
-        )?.[1] ?? null;
-      if (!dateText) {
-        return (
-          expectedDate === null &&
-          !expectedRepeat &&
-          (expectedWarning === undefined || expectedWarning === null)
-        );
-      }
-      const parsed = DateParser.parseDateWithRepeater(dateText);
-      return (
-        this.sameDate(parsed.date, expectedDate) &&
-        this.sameRepeat(parsed.repeat, expectedRepeat ?? null) &&
-        (expectedWarning === undefined ||
-          this.sameWarningPeriod(parsed.warningPeriod, expectedWarning ?? null))
-      );
-    };
-
-    return (
-      matches(
-        'SCHEDULED',
-        expected.scheduledDate,
-        expected.scheduledDateRepeat,
-        expected.scheduledWarningPeriod,
-      ) &&
-      matches(
-        'DEADLINE',
-        expected.deadlineDate,
-        expected.deadlineDateRepeat,
-        expected.deadlineWarningPeriod,
-      )
     );
   }
 
@@ -733,43 +707,10 @@ export class TaskWriter {
     return modifyLinesForMigration(lines, task.line, keyword, migrateState);
   }
 
-  private propertyFormat(task: Task): 'markdown' | 'org' {
-    return task.sourceFormat === 'org' ? 'org' : 'markdown';
-  }
-
   /** Find the task's own bounded drawer without walking into a child task. */
-  private findPropertiesDrawer(
-    lines: string[],
-    task: Task,
-  ): TaskPropertiesDrawer | null {
-    const format = this.propertyFormat(task);
-    const max = Math.min(lines.length, task.line + 60);
-    for (let i = task.line + 1; i < max; i++) {
-      const line = lines[i];
-      if (isPropertiesDrawerStart(line, format)) {
-        return readTaskPropertiesDrawer(lines, i, format, {
-          allowAnyIndent: true,
-        });
-      }
-      if (line.trim() === '') continue;
-      if (format === 'org' && /^\*/.test(line)) break;
-      if (format === 'org') {
-        if (
-          /^\s*(?:>\s*)*(SCHEDULED|DEADLINE|CLOSED|STARTED|DESCRIPTION):/.test(
-            line,
-          )
-        ) {
-          continue;
-        }
-      } else if (
-        this.isMarkdownPlanningMetadataLine(line, getTaskIndent(task))
-      ) {
-        continue;
-      }
-      break;
-    }
-    return null;
-  }
+  private findPropertiesDrawer: TaskPropertiesWriter['findPropertiesDrawer'] = (
+    ...args
+  ) => this.propertiesWriter.findPropertiesDrawer(...args);
 
   /**
    * True when a Markdown line is planning metadata the parser scans past.
@@ -820,43 +761,8 @@ export class TaskWriter {
    * metadata do not end a block, so this scan follows the parser rather than
    * a separate fixed-distance limit; prose or a heading stops it.
    */
-  private findOwnedPropertiesDrawer(
-    lines: string[],
-    task: Task,
-  ): TaskPropertiesDrawer | null {
-    const format = this.propertyFormat(task);
-    const taskIndent = format === 'markdown' ? getTaskIndent(task) : undefined;
-    for (let i = task.line + 1; i < lines.length; i++) {
-      const line = lines[i];
-      if (isPropertiesDrawerStart(line, format, taskIndent)) {
-        return readTaskPropertiesDrawer(lines, i, format, {
-          taskIndent,
-          isBoundary: (boundary) =>
-            isTaskLine(boundary, this.keywordManager) ||
-            /^#{1,6}\s+/.test(boundary) ||
-            CHECKBOX_DETECTION_REGEX.test(boundary),
-        });
-      }
-      if (line.trim() === '') continue;
-      if (format === 'org' && /^\*/.test(line)) break;
-      // Org has no DESCRIPTION line. The Org parser treats any non-planning
-      // line as body text, and a drawer after body text is not attached as
-      // entry properties, so it must not supply (or block) the identity here.
-      // Mirror its classification: a first SCHEDULED/DEADLINE timestamp keeps
-      // the line planning even inside a note, while CLOSED/STARTED only count
-      // at the start of a line.
-      const orgPlanning =
-        /(?:^|\s)(?:SCHEDULED|DEADLINE):\s*(?:<[^>]+>|\[[^\]]+\])/.test(line) ||
-        /^\s*(?:CLOSED|STARTED):/.test(line);
-      const planningMetadata =
-        format === 'org'
-          ? orgPlanning
-          : this.isMarkdownPlanningMetadataLine(line, taskIndent ?? '');
-      if (planningMetadata) continue;
-      break;
-    }
-    return null;
-  }
+  private findOwnedPropertiesDrawer: TaskPropertiesWriter['findOwnedPropertiesDrawer'] =
+    (...args) => this.propertiesWriter.findOwnedPropertiesDrawer(...args);
 
   private drawerLinePrefix(
     lines: string[],
@@ -876,86 +782,9 @@ export class TaskWriter {
       : `${prefix}:${update.key}: ${update.value}`;
   }
 
-  private applyDrawerUpdates(
-    lines: string[],
-    task: Task,
-    updates: readonly TaskPropertyUpdate[],
-  ): string[] {
-    const anchor = this.blockAnchorOf(lines, task);
-    const drawer = this.findPropertiesDrawer(lines, task);
-
-    if (!drawer) {
-      const values = updates.filter(
-        (update) => update.value !== null && update.value !== '',
-      );
-      if (values.length === 0) return lines;
-      const prefix = getDateLineIndent(task);
-      const index = this.calcDrawerInsertIndex(lines, task);
-      const block = [
-        `${prefix}:PROPERTIES:`,
-        ...values.map((update) => this.drawerPropertyLine(prefix, update)),
-        `${prefix}:END:`,
-      ];
-      const out = [...lines];
-      out.splice(index, 0, ...block);
-      this.relocateBlockAnchor(out, task.line, getTaskIndent(task), anchor);
-      return out;
-    }
-
-    const remove = new Set<number>();
-    const replace = new Map<number, string>();
-    const inserts: string[] = [];
-    const prefix = this.drawerLinePrefix(lines, drawer);
-
-    for (const update of updates) {
-      const entries = drawer.entries.filter(
-        (entry) => entry.canonicalKey === update.key,
-      );
-      if (entries.length === 0) {
-        if (update.value !== null && update.value !== '') {
-          const line = this.drawerPropertyLine(prefix, update);
-          if (!inserts.includes(line)) inserts.push(line);
-        }
-        continue;
-      }
-
-      if (update.value === null || update.value === '') {
-        for (const entry of entries) remove.add(entry.line);
-      } else {
-        const first = entries[0];
-        const original = lines[first.line] ?? '';
-        replace.set(
-          first.line,
-          `${original.slice(0, first.valueStart)}${update.value}`,
-        );
-        for (const entry of entries.slice(1)) remove.add(entry.line);
-      }
-    }
-
-    const removedEntries = drawer.entries.filter((entry) =>
-      remove.has(entry.line),
-    ).length;
-    const remainingEntries =
-      drawer.entries.length - removedEntries + inserts.length;
-    if (remainingEntries === 0) {
-      const out = [
-        ...lines.slice(0, drawer.startLine),
-        ...lines.slice(drawer.endLine + 1),
-      ];
-      this.relocateBlockAnchor(out, task.line, getTaskIndent(task), anchor);
-      return out;
-    }
-
-    const out: string[] = [];
-    for (let i = 0; i < lines.length; i++) {
-      if (i === drawer.endLine) out.push(...inserts);
-      if (remove.has(i)) continue;
-      out.push(replace.get(i) ?? lines[i]);
-    }
-    if (drawer.endLine >= lines.length) out.push(...inserts);
-    this.relocateBlockAnchor(out, task.line, getTaskIndent(task), anchor);
-    return out;
-  }
+  private applyDrawerUpdates: TaskPropertiesWriter['applyDrawerUpdates'] = (
+    ...args
+  ) => this.propertiesWriter.applyDrawerUpdates(...args);
 
   private calcDrawerInsertIndex(lines: string[], task: Task): number {
     let lastDate = task.line;
@@ -964,7 +793,11 @@ export class TaskWriter {
     for (let i = task.line + 1; i < lines.length; i++) {
       const line = lines[i];
       if (line.trim() === '') break;
-      if (this.propertyFormat(task) === 'org' && /^\*/.test(line)) break;
+      if (
+        this.propertiesWriter.propertyFormat(task) === 'org' &&
+        /^\*/.test(line)
+      )
+        break;
       const trimmed = line.trimStart();
       if (/^(SCHEDULED|DEADLINE|CLOSED|STARTED):/.test(trimmed)) {
         lastDate = i;
@@ -992,121 +825,16 @@ export class TaskWriter {
         : task.line + 1;
   }
 
-  private parsedProperties(
-    lines: string[],
-    task: Task,
-  ): ParsedTaskProperties | null {
-    const drawer = this.findPropertiesDrawer(lines, task);
-    return drawer
-      ? extractTaskProperties(drawer, this.propertyFormat(task))
-      : null;
-  }
+  private parsedProperties: TaskPropertiesWriter['parsedProperties'] = (
+    ...args
+  ) => this.propertiesWriter.parsedProperties(...args);
 
-  private applyPropertySnapshot(
-    task: Task,
-    parsed: ParsedTaskProperties | null,
-  ): Task {
-    const updated: Task = { ...task };
-    delete updated.properties;
-    delete updated.id;
-    delete updated.blockedBy;
-    delete updated.archivedBlockers;
-    delete updated.ordered;
-    delete updated.noblocking;
-    delete updated.propertyIssues;
-    if (parsed?.properties) updated.properties = parsed.properties;
-    if (parsed?.id !== undefined) updated.id = parsed.id;
-    if (parsed?.blockedBy !== undefined) updated.blockedBy = parsed.blockedBy;
-    if (parsed?.archivedBlockers !== undefined) {
-      updated.archivedBlockers = parsed.archivedBlockers;
-    }
-    if (parsed?.ordered !== undefined) updated.ordered = parsed.ordered;
-    if (parsed?.noblocking !== undefined)
-      updated.noblocking = parsed.noblocking;
-    if (parsed?.propertyIssues?.length) {
-      updated.propertyIssues = parsed.propertyIssues;
-    }
-    return updated;
-  }
+  private applyPropertySnapshot: TaskPropertiesWriter['applyPropertySnapshot'] =
+    (...args) => this.propertiesWriter.applyPropertySnapshot(...args);
 
-  private async writeDrawerMutation(
-    task: Task,
-    mutate: (lines: string[]) => string[],
-  ): Promise<TaskPropertyWriteResult> {
-    if (!supportsTaskMetadata(task) || task.isTableTask) {
-      return {
-        status: 'unsupported',
-        task: null,
-        lineDelta: 0,
-        reason: 'Task properties are not supported for this task source.',
-      };
-    }
-
-    const file = this.app.vault.getAbstractFileByPath(task.path);
-    if (!(file instanceof TFile)) {
-      return {
-        status: 'failed',
-        task: null,
-        lineDelta: 0,
-        reason: 'The task file could not be found.',
-      };
-    }
-
-    const editor = this.getTransferEditor(file);
-    let before: string[] = [];
-    let after: string[] = [];
-    let changed = false;
-
-    if (editor) {
-      before = Array.from({ length: editor.lineCount() }, (_, i) =>
-        editor.getLine(i),
-      );
-      if (!this.lineMatchesTask(before[task.line], task)) {
-        return { status: 'failed', task: null, lineDelta: 0 };
-      }
-      after = mutate(before);
-      changed = after.join('\n') !== before.join('\n');
-      if (changed) {
-        const last = editor.lineCount() - 1;
-        editor.replaceRange(
-          after.join('\n'),
-          { line: 0, ch: 0 },
-          {
-            line: last,
-            ch: (editor.getLine(last) ?? '').length,
-          },
-        );
-      }
-    } else {
-      await this.app.vault.process(file, (data) => {
-        before = data.split('\n');
-        if (!this.lineMatchesTask(before[task.line], task)) return data;
-        after = mutate(before);
-        changed = after.join('\n') !== data;
-        return changed ? after.join('\n') : data;
-      });
-    }
-
-    if (!changed) {
-      return {
-        status: 'success',
-        task: this.applyPropertySnapshot(
-          task,
-          this.parsedProperties(before, task),
-        ),
-        lineDelta: 0,
-      };
-    }
-
-    return {
-      status: 'success',
-      task: this.applyPropertySnapshot(
-        task,
-        this.parsedProperties(after, task),
-      ),
-      lineDelta: after.length - before.length,
-    };
-  }
+  private writeDrawerMutation: TaskPropertiesWriter['writeDrawerMutation'] = (
+    ...args
+  ) => this.propertiesWriter.writeDrawerMutation(...args);
 
   /** Copy ID action: reuse an authored ID, otherwise persist one UUID. */
   async ensureTaskId(task: Task): Promise<TaskIdentityWriteResult> {
@@ -1123,14 +851,17 @@ export class TaskWriter {
       const lines = (await this.readFileText(file)).split('\n');
       const drawer = this.findPropertiesDrawer(lines, task);
       const persisted = drawer
-        ? extractTaskProperties(drawer, this.propertyFormat(task)).id
+        ? extractTaskProperties(
+            drawer,
+            this.propertiesWriter.propertyFormat(task),
+          ).id
         : undefined;
       if (persisted) {
         return {
           status: 'success',
-          task: this.applyPropertySnapshot(
+          task: this.propertiesWriter.applyPropertySnapshot(
             task,
-            this.parsedProperties(lines, task),
+            this.propertiesWriter.parsedProperties(lines, task),
           ),
           lineDelta: 0,
           identity: persisted,
@@ -1266,7 +997,7 @@ export class TaskWriter {
     reference: string,
     add: boolean,
   ): Promise<TaskPropertyWriteResult> {
-    const format = this.propertyFormat(task);
+    const format = this.propertiesWriter.propertyFormat(task);
     const ref = reference.trim();
     if (!ref) {
       return {
@@ -1317,16 +1048,16 @@ export class TaskWriter {
     ) {
       return {
         status: 'success',
-        task: this.applyPropertySnapshot(
+        task: this.propertiesWriter.applyPropertySnapshot(
           task,
-          this.parsedProperties(lines, task),
+          this.propertiesWriter.parsedProperties(lines, task),
         ),
         lineDelta: 0,
       };
     }
 
-    return this.writeDrawerMutation(task, (sourceLines) =>
-      this.applyDrawerUpdates(sourceLines, task, [
+    return this.propertiesWriter.writeDrawerMutation(task, (sourceLines) =>
+      this.propertiesWriter.applyDrawerUpdates(sourceLines, task, [
         { key: 'BLOCKER', value: next.length ? next.join(' ') : null },
       ]),
     );
@@ -1370,7 +1101,7 @@ export class TaskWriter {
       };
     }
 
-    const format = this.propertyFormat(task);
+    const format = this.propertiesWriter.propertyFormat(task);
     const parsed = drawer ? extractTaskProperties(drawer, format) : {};
     const active = [...(parsed.blockedBy ?? [])];
     const history = [...(parsed.archivedBlockers ?? [])];
@@ -1403,13 +1134,13 @@ export class TaskWriter {
     ) {
       return {
         status: 'success',
-        task: this.applyPropertySnapshot(task, parsed),
+        task: this.propertiesWriter.applyPropertySnapshot(task, parsed),
         lineDelta: 0,
       };
     }
 
-    return this.writeDrawerMutation(task, (sourceLines) =>
-      this.applyDrawerUpdates(sourceLines, task, [
+    return this.propertiesWriter.writeDrawerMutation(task, (sourceLines) =>
+      this.propertiesWriter.applyDrawerUpdates(sourceLines, task, [
         { key: 'BLOCKER', value: active.length ? active.join(' ') : null },
         {
           key: 'ARCHIVED_BLOCKER',
@@ -1420,45 +1151,12 @@ export class TaskWriter {
   }
 
   /** Insert or replace supported drawer keys as one serialized write. */
-  async updateOrInsertPropertiesDrawer(
-    task: Task,
-    entries: readonly TaskPropertyUpdate[],
-  ): Promise<TaskPropertyWriteResult> {
-    return this.writeDrawerMutation(task, (lines) =>
-      this.applyDrawerUpdates(lines, task, entries),
-    );
-  }
+  private updateOrInsertPropertiesDrawer: TaskPropertiesWriter['updateOrInsertPropertiesDrawer'] =
+    (...args) => this.propertiesWriter.updateOrInsertPropertiesDrawer(...args);
 
   /** Remove a whole drawer or only the named supported keys. */
-  async removePropertiesDrawer(
-    task: Task,
-    keys?: readonly TaskPropertyKey[],
-  ): Promise<TaskPropertyWriteResult> {
-    if (!keys) {
-      const file = this.app.vault.getAbstractFileByPath(task.path);
-      if (!(file instanceof TFile)) {
-        return { status: 'failed', task: null, lineDelta: 0 };
-      }
-      const lines = await this.readFileText(file).then((text) =>
-        text.split('\n'),
-      );
-      const drawer = this.findPropertiesDrawer(lines, task);
-      if (!drawer) {
-        return { status: 'success', task, lineDelta: 0 };
-      }
-      return this.writeDrawerMutation(task, (sourceLines) => [
-        ...sourceLines.slice(0, drawer.startLine),
-        ...sourceLines.slice(drawer.endLine + 1),
-      ]);
-    }
-    return this.writeDrawerMutation(task, (lines) =>
-      this.applyDrawerUpdates(
-        lines,
-        task,
-        keys.map((key) => ({ key, value: null })),
-      ),
-    );
-  }
+  private removePropertiesDrawer: TaskPropertiesWriter['removePropertiesDrawer'] =
+    (...args) => this.propertiesWriter.removePropertiesDrawer(...args);
 
   /** Revalidate the source and rewrite it, or report that nothing changed. */
   private async rewriteSource(
@@ -1750,7 +1448,7 @@ export class TaskWriter {
     // identities that actually reached the destination.
     const remove = new Set<number>();
     const movedIds = new Set(transferredIds);
-    const format = this.propertyFormat(task);
+    const format = this.propertiesWriter.propertyFormat(task);
     for (let i = task.line; i <= end && i < out.length; i++) {
       if (!isPropertiesDrawerStart(out[i] ?? '', format)) continue;
       const drawer = readTaskPropertiesDrawer(out, i, format, {
@@ -2038,7 +1736,11 @@ export class TaskWriter {
   ): Promise<Task> {
     // Table tasks use vault.process for cell-level writes
     if (task.isTableTask && task.tableCell) {
-      return this.applyTableCellUpdate(task, newState, keepPriority);
+      return this.tableWriter.applyTableCellUpdate(
+        task,
+        newState,
+        keepPriority,
+      );
     }
 
     const settings = this.settings;
@@ -2317,279 +2019,37 @@ export class TaskWriter {
    * Extracts just the keyword+text part from generateTaskLine() output
    * and replaces the cell content in the table row.
    */
-  private isTableCellDateUpdate(task: Task): boolean {
-    return !!(task.isTableTask && task.tableCell);
-  }
 
-  private async modifyTableCell(
-    task: Task,
-    mutate: (cellContent: string) => string,
-    expected?: Task,
-    changedMessage = 'Task row changed before recurrence update',
-  ): Promise<boolean> {
-    const file = this.app.vault.getAbstractFileByPath(task.path);
-    if (!(file instanceof TFile)) return false;
+  private isTableCellDateUpdate: TaskTableWriter['isTableCellDateUpdate'] = (
+    ...args
+  ) => this.tableWriter.isTableCellDateUpdate(...args);
 
-    const mutateLine = (line: string): string | null => {
-      if (expected && !this.lineMatchesRecurrenceTarget(line, expected)) {
-        throw new Error(changedMessage);
-      }
-      const cell = parseTableCells(line)[task.tableCell!.cellIndex];
-      if (!cell) return null;
-      return replaceTableCellContent(
-        line,
-        task.tableCell!.cellIndex,
-        mutate(cell.content),
-      );
-    };
-
-    // If the file is open in the active source-mode editor, update the buffer
-    // directly via the Editor API. This mirrors applyLineUpdate's checkbox path
-    // and avoids Obsidian's vault.process merge corrupting the table row.
-    const md = this.app.workspace.getActiveViewOfType(MarkdownView);
-    const isActive = md?.file?.path === task.path;
-    const editor = md?.editor;
-    const isSourceMode =
-      isActive &&
-      !!editor &&
-      md?.getViewType() === 'markdown' &&
-      !!md?.getMode &&
-      md.getMode() === 'source';
-
-    if (isSourceMode) {
-      const line = editor.getLine(task.line);
-      if (typeof line !== 'string') return false;
-      const newLine = mutateLine(line);
-      if (newLine === null) return false;
-      editor.replaceRange(
-        newLine,
-        { line: task.line, ch: 0 },
-        { line: task.line, ch: line.length },
-      );
-      return true;
-    }
-
-    let applied = false;
-    await this.app.vault.process(file, (data) => {
-      const lines = data.split('\n');
-      if (task.line >= lines.length) return data;
-      const newLine = mutateLine(lines[task.line]);
-      if (newLine === null) return data;
-      lines[task.line] = newLine;
-      applied = true;
-      return lines.join('\n');
-    });
-    return applied;
-  }
-
-  private async applyTableCellUpdate(
-    task: Task,
-    newState: string,
-    keepPriority: boolean,
-  ): Promise<Task> {
-    const { newLine, completed } = TaskWriter.generateTaskLine(
-      task,
-      newState,
-      keepPriority,
-      this.keywordManager,
-    );
-
-    // Extract just the keyword + text part (strip indent + listMarker)
-    let cellContent = newLine;
-    if (cellContent.startsWith(task.indent)) {
-      cellContent = cellContent.slice(task.indent.length);
-    }
-    if (cellContent.startsWith(task.listMarker)) {
-      cellContent = cellContent.slice(task.listMarker.length);
-    }
-    cellContent = cellContent.trim();
-
-    // Table cells follow the same CLOSED matrix as list tasks
-    // (resolveClosedDateAction). The parser DOES read CLOSED from <br>
-    // segments into task.closedDate (TaskParser.parseTasksFromTableCells),
-    // so preserve/remove decisions apply to cells exactly as to lines.
-    const closedAction = this.resolveClosedDateAction(task, newState);
-
-    let fullCellContent = cellContent;
-    const applied = await this.modifyTableCell(
-      task,
-      (origCell) => {
-        const brIdx = origCell.indexOf('<br');
-        let dateSuffix = brIdx >= 0 ? origCell.substring(brIdx) : '';
-
-        if (closedAction === 'add') {
-          const closedDateStr = DateUtils.formatClosedDate(new Date());
-          // Cell CLOSED dates use the same [date] single-bracket format as
-          // non-cell CLOSED lines (formatClosedDate output is already
-          // bracketed — do NOT wrap again). The pattern tolerates historic
-          // bracket depths ([date], [[date]], [[[date]]]) from earlier
-          // writers so re-stamping migrates them in place.
-          const closedPattern =
-            /\s*<br\s*\/?>\s*CLOSED:\s*\[{1,3}[^\]]*\]{1,3}/i;
-          const closedTag = `<br>CLOSED: ${closedDateStr}`;
-          dateSuffix = closedPattern.test(dateSuffix)
-            ? dateSuffix.replace(closedPattern, closedTag)
-            : `${dateSuffix}${closedTag}`;
-        } else if (closedAction === 'remove') {
-          // Tolerate historic bracket depths: [[[date]]] (double-wrapping bug
-          // output), [[date]], [date]. Matching {1,3} on both sides removes
-          // the whole tag — a {1,2} matcher would orphan trailing ']'s.
-          dateSuffix = dateSuffix.replace(
-            /\s*<br\s*\/?>\s*CLOSED:\s*\[{1,3}[^\]]*\]{1,3}/i,
-            '',
-          );
-        }
-        // closedAction === 'keep': leave any existing CLOSED tag untouched.
-
-        fullCellContent = `${cellContent}${dateSuffix}`;
-        return fullCellContent;
-      },
-      task,
-      'Task row changed before state update',
-    );
-    if (!applied) {
-      throw new Error('Task row changed before state update');
-    }
-
-    const closedDate =
-      closedAction === 'add'
-        ? new Date()
-        : closedAction === 'remove'
-          ? null
-          : task.closedDate;
-
-    return {
-      ...task,
-      rawText: fullCellContent,
-      state: newState,
-      completed,
-      closedDate,
-    };
-  }
+  private applyTableCellUpdate: TaskTableWriter['applyTableCellUpdate'] = (
+    ...args
+  ) => this.tableWriter.applyTableCellUpdate(...args);
 
   /**
    * Replace cell content while preserving inline date lines.
    * Used by priority and other non-state updates on table tasks.
    */
-  private async applyTableCellContent(
-    task: Task,
-    cellContent: string,
-    extraUpdates: Partial<Task>,
-  ): Promise<Task> {
-    const applied = await this.modifyTableCell(
-      task,
-      (origCell) => {
-        const brIdx = origCell.indexOf('<br');
-        const dateSuffix = brIdx >= 0 ? origCell.substring(brIdx) : '';
-        return `${cellContent}${dateSuffix}`;
-      },
-      task,
-      'Task row changed before priority update',
-    );
-    if (!applied) {
-      throw new Error('Task row changed before priority update');
-    }
-
-    return { ...task, rawText: cellContent, ...extraUpdates };
-  }
+  private applyTableCellContent: TaskTableWriter['applyTableCellContent'] = (
+    ...args
+  ) => this.tableWriter.applyTableCellContent(...args);
 
   /**
    * Update a SCHEDULED/DEADLINE date inside a table cell.
    * Dates are stored inline as <br>SCHEDULED: <date> within the cell.
    */
-  private async applyTableCellDateUpdate(
-    task: Task,
-    newDate: Date,
-    dateType: 'SCHEDULED' | 'DEADLINE',
-    repeat?: DateRepeatInfo | null,
-    warningPeriod?: WarningPeriodInfo | null,
-  ): Promise<Task & { lineDelta?: number }> {
-    const dateStr = TaskWriter.buildDateLineContent(
-      newDate,
-      repeat,
-      warningPeriod,
-    );
-
-    const applied = await this.modifyTableCell(
-      task,
-      (cell) => {
-        const dateTag = `${dateType}: ${dateStr}`;
-        const existing = new RegExp(
-          `<br\\s*/?>\\s*${dateType}:\\s*<[^>]+>`,
-          'i',
-        );
-        return existing.test(cell)
-          ? cell.replace(existing, `<br>${dateTag}`)
-          : `${cell}<br>${dateTag}`;
-      },
-      task,
-      'Task row changed before date update',
-    );
-    if (!applied) {
-      throw new Error('Task row changed before date update');
-    }
-
-    const result: Task & { lineDelta?: number } = {
-      ...task,
-      ...(dateType === 'SCHEDULED'
-        ? {
-            scheduledDate: newDate,
-            scheduledDateRepeat: repeat ?? null,
-            scheduledWarningPeriod: warningPeriod ?? null,
-          }
-        : {
-            deadlineDate: newDate,
-            deadlineDateRepeat: repeat ?? null,
-            deadlineWarningPeriod: warningPeriod ?? null,
-          }),
-    };
-    return result;
-  }
+  private applyTableCellDateUpdate: TaskTableWriter['applyTableCellDateUpdate'] =
+    (...args) => this.tableWriter.applyTableCellDateUpdate(...args);
 
   /**
    * Remove a date (SCHEDULED or DEADLINE) from a table cell.
    * Strips the <br>DATE_TYPE: <date> from the cell content.
    */
-  private async removeTableCellDate(
-    task: Task,
-    dateType: 'SCHEDULED' | 'DEADLINE' | 'CLOSED',
-  ): Promise<Task & { lineDelta?: number }> {
-    const applied = await this.modifyTableCell(
-      task,
-      (cell) => {
-        if (dateType === 'CLOSED') {
-          // Tolerate historic bracket depths: [date], [[date]], [[[date]]]
-          // (the triple form is output of an earlier double-wrapping bug).
-          const datePattern = new RegExp(
-            `\\s*<br\\s*/?>\\s*${dateType}:\\s*\\[{1,3}[^\\]]*\\]{1,3}`,
-            'i',
-          );
-          return cell.replace(datePattern, '');
-        }
-        // SCHEDULED and DEADLINE use <date> format
-        const datePattern = new RegExp(
-          `\\s*<br\\s*/?>\\s*${dateType}:\\s*<[^>]+>`,
-          'i',
-        );
-        return cell.replace(datePattern, '');
-      },
-      task,
-      'Task row changed before date update',
-    );
-    if (!applied) {
-      throw new Error('Task row changed before date update');
-    }
-
-    const result: Task & { lineDelta?: number } = {
-      ...task,
-      ...(dateType === 'SCHEDULED'
-        ? { scheduledDate: null }
-        : dateType === 'DEADLINE'
-          ? { deadlineDate: null }
-          : { closedDate: null }),
-    };
-    return result;
-  }
+  private removeTableCellDate: TaskTableWriter['removeTableCellDate'] = (
+    ...args
+  ) => this.tableWriter.removeTableCellDate(...args);
 
   /**
    * Atomically apply a recurrence rollover to a table cell task: rewrite
@@ -2599,163 +2059,8 @@ export class TaskWriter {
    * removeDateLine machinery must never touch a table row (it would rewrite
    * the whole row as a plain task line).
    */
-  private async applyTableCellRecurrenceUpdate(
-    task: Task,
-    options: {
-      newScheduledDate?: Date | null;
-      newDeadlineDate?: Date | null;
-      newScheduledRepeat?: DateRepeatInfo | null;
-      newDeadlineRepeat?: DateRepeatInfo | null;
-      newScheduledWarningPeriod?: WarningPeriodInfo | null;
-      newDeadlineWarningPeriod?: WarningPeriodInfo | null;
-      newState?: string;
-      expectedRecurrence?: {
-        scheduledDate?: Date | null;
-        scheduledDateRepeat?: DateRepeatInfo | null;
-        scheduledWarningPeriod?: WarningPeriodInfo | null;
-        deadlineDate?: Date | null;
-        deadlineDateRepeat?: DateRepeatInfo | null;
-        deadlineWarningPeriod?: WarningPeriodInfo | null;
-      };
-    },
-    startedReset: { shouldResetStarted: boolean },
-  ): Promise<Task & { lineDelta?: number }> {
-    let newCellContent = task.rawText;
-
-    const applied = await this.modifyTableCell(
-      task,
-      (origCell) => {
-        if (
-          !this.tableCellPlanningMatches(origCell, options.expectedRecurrence)
-        ) {
-          throw new Error('Task row changed before recurrence update');
-        }
-        const brIdx = origCell.indexOf('<br');
-        let textPart = (
-          brIdx >= 0 ? origCell.substring(0, brIdx) : origCell
-        ).trim();
-        let dateSuffix = brIdx >= 0 ? origCell.substring(brIdx) : '';
-
-        // Swap the keyword (mirrors applyTableCellUpdate: strip indent +
-        // list marker so only keyword + priority + text land in the cell)
-        if (options.newState !== undefined) {
-          const generated = TaskWriter.generateTaskLine(
-            task,
-            options.newState,
-            true,
-            this.keywordManager,
-          );
-          let cellLine = generated.newLine;
-          if (cellLine.startsWith(task.indent)) {
-            cellLine = cellLine.slice(task.indent.length);
-          }
-          if (cellLine.startsWith(task.listMarker)) {
-            cellLine = cellLine.slice(task.listMarker.length);
-          }
-          textPart = cellLine.trim();
-        }
-
-        // Advance or remove an inline date segment in place; append only
-        // when the rollover adds a date the cell doesn't carry yet.
-        const replaceInlineDate = (
-          dateType: 'SCHEDULED' | 'DEADLINE',
-          dateStr: string | null,
-        ): void => {
-          const existing = new RegExp(
-            `\\s*<br\\s*/?>\\s*${dateType}:\\s*<[^>]+>`,
-            'i',
-          );
-          if (dateStr === null) {
-            dateSuffix = dateSuffix.replace(existing, '');
-            return;
-          }
-          const tag = `<br>${dateType}: ${dateStr}`;
-          dateSuffix = existing.test(dateSuffix)
-            ? dateSuffix.replace(existing, tag)
-            : `${dateSuffix}${tag}`;
-        };
-
-        if (options.newScheduledDate !== undefined) {
-          replaceInlineDate(
-            'SCHEDULED',
-            options.newScheduledDate === null
-              ? null
-              : TaskWriter.buildDateLineContent(
-                  options.newScheduledDate,
-                  options.newScheduledRepeat ?? task.scheduledDateRepeat,
-                  options.newScheduledWarningPeriod !== undefined
-                    ? options.newScheduledWarningPeriod
-                    : task.scheduledWarningPeriod,
-                ),
-          );
-        }
-
-        if (options.newDeadlineDate !== undefined) {
-          replaceInlineDate(
-            'DEADLINE',
-            options.newDeadlineDate === null
-              ? null
-              : TaskWriter.buildDateLineContent(
-                  options.newDeadlineDate,
-                  options.newDeadlineRepeat ?? task.deadlineDateRepeat,
-                  options.newDeadlineWarningPeriod !== undefined
-                    ? options.newDeadlineWarningPeriod
-                    : task.deadlineWarningPeriod,
-                ),
-          );
-        }
-
-        newCellContent = `${textPart}${dateSuffix}`;
-        return newCellContent;
-      },
-      task,
-    );
-    if (!applied) {
-      throw new Error('Task row changed before recurrence update');
-    }
-
-    const completed =
-      options.newState !== undefined
-        ? this.keywordManager.isCompleted(options.newState)
-        : task.completed;
-
-    return {
-      ...task,
-      rawText: newCellContent,
-      state: options.newState ?? task.state,
-      completed,
-      // Cells never stamp STARTED at rollover (documented limitation): with
-      // tracking on, the rolled occurrence starts unstamped; with tracking
-      // off the parsed value is kept (any hand-written segment also stays
-      // untouched in the file by the mutation above).
-      startedDate: startedReset.shouldResetStarted ? null : task.startedDate,
-      scheduledDate:
-        options.newScheduledDate !== undefined
-          ? options.newScheduledDate
-          : task.scheduledDate,
-      scheduledDateRepeat:
-        options.newScheduledRepeat !== undefined
-          ? options.newScheduledRepeat
-          : task.scheduledDateRepeat,
-      scheduledWarningPeriod:
-        options.newScheduledWarningPeriod !== undefined
-          ? options.newScheduledWarningPeriod
-          : task.scheduledWarningPeriod,
-      deadlineDate:
-        options.newDeadlineDate !== undefined
-          ? options.newDeadlineDate
-          : task.deadlineDate,
-      deadlineDateRepeat:
-        options.newDeadlineRepeat !== undefined
-          ? options.newDeadlineRepeat
-          : task.deadlineDateRepeat,
-      deadlineWarningPeriod:
-        options.newDeadlineWarningPeriod !== undefined
-          ? options.newDeadlineWarningPeriod
-          : task.deadlineWarningPeriod,
-      lineDelta: 0,
-    };
-  }
+  private applyTableCellRecurrenceUpdate: TaskTableWriter['applyTableCellRecurrenceUpdate'] =
+    (...args) => this.tableWriter.applyTableCellRecurrenceUpdate(...args);
 
   // Cycles a task to its next state using TaskStateTransitionManager and persists change
   async updateTaskState(
@@ -2817,7 +2122,7 @@ export class TaskWriter {
       const cellContent = `${task.state} ${priorityToken}${text}${
         anchor ? ` ${anchor}` : ''
       }`;
-      return this.applyTableCellContent(task, cellContent, {
+      return this.tableWriter.applyTableCellContent(task, cellContent, {
         priority: newPriority,
       });
     }
@@ -2916,7 +2221,9 @@ export class TaskWriter {
       const text = task.text ? ` ${task.text}` : '';
       const anchor = task.embedReference?.trim();
       const cellContent = `${task.state}${text}${anchor ? ` ${anchor}` : ''}`;
-      return this.applyTableCellContent(task, cellContent, { priority: null });
+      return this.tableWriter.applyTableCellContent(task, cellContent, {
+        priority: null,
+      });
     }
 
     // Reconstruct task line from task attributes (without priority)
@@ -2966,8 +2273,8 @@ export class TaskWriter {
     }
 
     // Table tasks store dates inline with <br> separators
-    if (this.isTableCellDateUpdate(task)) {
-      return this.applyTableCellDateUpdate(
+    if (this.tableWriter.isTableCellDateUpdate(task)) {
+      return this.tableWriter.applyTableCellDateUpdate(
         task,
         newDate,
         'SCHEDULED',
@@ -3041,8 +2348,8 @@ export class TaskWriter {
     }
 
     // Table tasks store dates inline — strip from cell
-    if (this.isTableCellDateUpdate(task)) {
-      return this.removeTableCellDate(task, 'SCHEDULED');
+    if (this.tableWriter.isTableCellDateUpdate(task)) {
+      return this.tableWriter.removeTableCellDate(task, 'SCHEDULED');
     }
 
     let lineDelta = 0;
@@ -3104,8 +2411,8 @@ export class TaskWriter {
     }
 
     // Table tasks store dates inline with <br> separators
-    if (this.isTableCellDateUpdate(task)) {
-      return this.applyTableCellDateUpdate(
+    if (this.tableWriter.isTableCellDateUpdate(task)) {
+      return this.tableWriter.applyTableCellDateUpdate(
         task,
         newDate,
         'DEADLINE',
@@ -3179,8 +2486,8 @@ export class TaskWriter {
     }
 
     // Table tasks store dates inline — strip from cell
-    if (this.isTableCellDateUpdate(task)) {
-      return this.removeTableCellDate(task, 'DEADLINE');
+    if (this.tableWriter.isTableCellDateUpdate(task)) {
+      return this.tableWriter.removeTableCellDate(task, 'DEADLINE');
     }
 
     let lineDelta = 0;
@@ -3680,8 +2987,8 @@ export class TaskWriter {
     }
 
     // Table tasks store dates inline — strip from cell
-    if (this.isTableCellDateUpdate(task)) {
-      await this.removeTableCellDate(task, 'CLOSED');
+    if (this.tableWriter.isTableCellDateUpdate(task)) {
+      await this.tableWriter.removeTableCellDate(task, 'CLOSED');
       return {
         task: { ...task, closedDate: null },
         lineDelta: 0,
@@ -3837,8 +3144,8 @@ export class TaskWriter {
     // applyTableCellUpdate), so the rolled snapshot carries startedDate
     // null when the rollover ran with tracking on — the file holds no
     // stamp.
-    if (this.isTableCellDateUpdate(task)) {
-      return this.applyTableCellRecurrenceUpdate(task, options, {
+    if (this.tableWriter.isTableCellDateUpdate(task)) {
+      return this.tableWriter.applyTableCellRecurrenceUpdate(task, options, {
         shouldResetStarted,
       });
     }
