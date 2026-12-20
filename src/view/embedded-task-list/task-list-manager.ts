@@ -1,3 +1,4 @@
+import type { App } from 'obsidian';
 import { Task } from '../../types/task';
 import { Search } from '../../search/search';
 import { TodoTrackerSettings } from '../../settings/settings-types';
@@ -47,6 +48,7 @@ export class EmbeddedTaskListManager {
     propertySearchEngine: PropertySearchEngine | null = null,
     dependencyStatus: DependencyStatusProvider | null = null,
     private readonly getBlockingCoefficient: () => number = () => 0,
+    private readonly app: App | null = null,
   ) {
     this.settings = settings;
     this.keywordManager = keywordManager;
@@ -203,6 +205,7 @@ export class EmbeddedTaskListManager {
         this.settings,
         this.propertySearchEngine ?? undefined,
         this.dependencyStatus ?? undefined,
+        this.app ?? undefined,
       );
     } catch (error) {
       console.error('Error evaluating search query:', error);

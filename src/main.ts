@@ -150,10 +150,6 @@ export default class TodoTracker extends Plugin {
       migrated as Partial<TodoTrackerSettings>,
     );
 
-    // Add app instance to settings (kept in memory, not saved)
-    (this.settings as TodoTrackerSettings & { app: typeof this.app }).app =
-      this.app;
-
     // Normalize settings shape: ensure all keyword arrays exist
     if (!this.settings.additionalInactiveKeywords) {
       this.settings.additionalInactiveKeywords = [];
@@ -177,18 +173,12 @@ export default class TodoTracker extends Plugin {
         urgencyCoefficients,
       );
 
-      // Sync KeywordManager reference from VaultScanner to main.ts
-      // This fixes the bug where loadSettings() didn't sync the KeywordManager
-      this.keywordManager = this.vaultScanner.getKeywordManager();
-
-      // Sync to TaskStateManager
-      this.taskStateManager.setKeywordManager(this.keywordManager);
-
       // Sync urgency coefficients to TaskUpdateCoordinator
       this.taskUpdateCoordinator?.setUrgencyCoefficients(urgencyCoefficients);
 
-      // Sync keyword manager to TaskUpdateCoordinator (which forwards to RecurrenceCoordinator)
-      this.taskUpdateCoordinator?.setKeywordManager(this.keywordManager);
+      // VaultScanner owns keyword recreation; install the new manager into
+      // every holder through the one sanctioned replacement point.
+      this.replaceKeywordManager(this.vaultScanner.getKeywordManager());
     }
   }
 
@@ -245,15 +235,9 @@ export default class TodoTracker extends Plugin {
       // Sync urgency coefficients to TaskUpdateCoordinator
       this.taskUpdateCoordinator?.setUrgencyCoefficients(urgencyCoefficients);
 
-      // Sync KeywordManager reference from VaultScanner to main.ts
-      this.keywordManager = this.vaultScanner.getKeywordManager();
-      // Also sync to TaskStateManager
-      this.taskStateManager.setKeywordManager(this.keywordManager);
-      // Sync to TaskWriter and ArchiveService: both hold KeywordManager
-      // references for keyword validation, and KeywordManager snapshots its
-      // resolution at construction — a stale reference would reject newly
-      // added keywords (e.g. a fresh archived target) until restart.
-      this.updateTaskWriterKeywordManager();
+      // VaultScanner owns keyword recreation; install the new manager into
+      // every holder through the one sanctioned replacement point.
+      this.replaceKeywordManager(this.vaultScanner.getKeywordManager());
 
       // Wait for the parser to be fully created
       this.vaultScanner.getParser();
@@ -342,17 +326,7 @@ export default class TodoTracker extends Plugin {
 
   // Obsidian lifecycle method called to save settings
   async saveSettings() {
-    // Create a clean copy of settings for saving (excluding non-serializable properties)
-    const settingsToSave = { ...this.settings } as TodoTrackerSettings & {
-      app?: typeof this.app;
-    };
-    delete settingsToSave.app; // Remove app instance before saving
-
-    // Add app instance to settings (kept in memory, not saved)
-    (this.settings as TodoTrackerSettings & { app: typeof this.app }).app =
-      this.app;
-
-    await this.saveData(settingsToSave);
+    await this.saveData(this.settings);
 
     // Structural settings are read live by the dependency manager; drop its
     // derived snapshot so a toggle is reflected without a rescan or restart.
@@ -411,23 +385,16 @@ export default class TodoTracker extends Plugin {
   }
 
   /**
-   * Update the KeywordManager in TaskWriter with new settings.
-   * Called when settings that affect KeywordManager change.
+   * Install a freshly built KeywordManager into every holder. KeywordManager
+   * snapshots its resolution at construction, so holders never mutate one in
+   * place; they all receive the same new instance.
    */
-  public updateTaskWriterKeywordManager(): void {
-    if (this.taskEditor && this.vaultScanner) {
-      this.taskEditor.updateKeywordManager(
-        this.vaultScanner.getKeywordManager(),
-      );
-    }
-    // The archive service validates mapping targets against the archived
-    // keyword group — it must see the fresh manager too, or newly added
-    // archived keywords are rejected as invalid targets until restart.
-    if (this.archiveService && this.vaultScanner) {
-      this.archiveService.updateKeywordManager(
-        this.vaultScanner.getKeywordManager(),
-      );
-    }
+  public replaceKeywordManager(keywordManager: KeywordManager): void {
+    this.keywordManager = keywordManager;
+    this.taskStateManager.setKeywordManager(keywordManager);
+    this.taskUpdateCoordinator?.setKeywordManager(keywordManager);
+    this.taskEditor?.updateKeywordManager(keywordManager);
+    this.archiveService?.updateKeywordManager(keywordManager);
   }
 
   // Force refresh of editor decorations in all visible markdown editors

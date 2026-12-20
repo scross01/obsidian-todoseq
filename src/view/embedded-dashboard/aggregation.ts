@@ -1,3 +1,4 @@
+import type { App } from 'obsidian';
 import { Task, KeywordGroup } from '../../types/task';
 import { Search } from '../../search/search';
 import { SearchEvaluator } from '../../search/search-evaluator';
@@ -305,6 +306,7 @@ export class DashboardAggregator {
     keywordManager: KeywordManager,
     propertySearchEngine: PropertySearchEngine | null = null,
     dependencyStatus: DependencyStatusProvider | null = null,
+    private app: App | null = null,
   ) {
     this.settings = settings;
     this.keywordManager = keywordManager;
@@ -381,6 +383,7 @@ export class DashboardAggregator {
       this.settings,
       this.propertySearchEngine ?? undefined,
       this.dependencyStatus ?? undefined,
+      this.app ?? undefined,
     );
   }
 

@@ -149,6 +149,8 @@ describe('SearchEvaluator - Comprehensive', () => {
         false,
         settings,
         mockEngine,
+        undefined,
+        mockApp,
       );
       expect(result).toBe(true);
     });
@@ -184,6 +186,8 @@ describe('SearchEvaluator - Comprehensive', () => {
         false,
         settings,
         null,
+        undefined,
+        mockApp,
       );
       expect(result).toBe(true);
     });
@@ -219,6 +223,8 @@ describe('SearchEvaluator - Comprehensive', () => {
         false,
         settings,
         null,
+        undefined,
+        mockApp,
       );
       expect(result).toBe(true);
     });
@@ -254,6 +260,8 @@ describe('SearchEvaluator - Comprehensive', () => {
         false,
         settings,
         null,
+        undefined,
+        mockApp,
       );
       expect(result).toBe(false);
     });
@@ -289,6 +297,8 @@ describe('SearchEvaluator - Comprehensive', () => {
         false,
         settings,
         null,
+        undefined,
+        mockApp,
       );
       expect(result).toBe(true);
     });
@@ -324,6 +334,8 @@ describe('SearchEvaluator - Comprehensive', () => {
         false,
         settings,
         null,
+        undefined,
+        mockApp,
       );
       expect(result).toBe(true);
     });
@@ -359,6 +371,8 @@ describe('SearchEvaluator - Comprehensive', () => {
         false,
         settings,
         null,
+        undefined,
+        mockApp,
       );
       expect(result).toBe(true);
     });
@@ -394,6 +408,8 @@ describe('SearchEvaluator - Comprehensive', () => {
         false,
         settings,
         null,
+        undefined,
+        mockApp,
       );
       expect(result).toBe(true);
     });
@@ -429,6 +445,8 @@ describe('SearchEvaluator - Comprehensive', () => {
         false,
         settings,
         null,
+        undefined,
+        mockApp,
       );
       expect(result).toBe(true);
     });
@@ -464,6 +482,8 @@ describe('SearchEvaluator - Comprehensive', () => {
         false,
         settings,
         null,
+        undefined,
+        mockApp,
       );
       expect(result).toBe(true);
     });
@@ -499,6 +519,8 @@ describe('SearchEvaluator - Comprehensive', () => {
         false,
         settings,
         null,
+        undefined,
+        mockApp,
       );
       expect(result).toBe(true);
     });
@@ -535,6 +557,8 @@ describe('SearchEvaluator - Comprehensive', () => {
         false,
         settings,
         null,
+        undefined,
+        mockApp,
       );
       expect(result).toBe(true);
     });
@@ -570,6 +594,8 @@ describe('SearchEvaluator - Comprehensive', () => {
         false,
         settings,
         null,
+        undefined,
+        mockApp,
       );
       expect(result).toBe(true);
     });
@@ -602,6 +628,8 @@ describe('SearchEvaluator - Comprehensive', () => {
         false,
         settings,
         null,
+        undefined,
+        mockApp,
       );
       expect(result).toBe(false);
     });
@@ -1558,6 +1586,8 @@ describe('SearchEvaluator - Comprehensive', () => {
         false,
         settings,
         mockEngine,
+        undefined,
+        mockApp,
       );
       expect(result).toBe(true);
     });
@@ -2808,6 +2838,8 @@ describe('SearchEvaluator - Comprehensive', () => {
         false,
         settings,
         mockEngine,
+        undefined,
+        mockApp,
       );
       expect(result).toBe(true);
     });
@@ -2843,6 +2875,8 @@ describe('SearchEvaluator - Comprehensive', () => {
         false,
         settings,
         null,
+        undefined,
+        mockApp,
       );
       expect(result).toBe(true);
     });
@@ -2878,6 +2912,8 @@ describe('SearchEvaluator - Comprehensive', () => {
         false,
         settings,
         null,
+        undefined,
+        mockApp,
       );
       expect(result).toBe(true);
     });
@@ -2913,6 +2949,8 @@ describe('SearchEvaluator - Comprehensive', () => {
         false,
         settings,
         null,
+        undefined,
+        mockApp,
       );
       expect(result).toBe(false);
     });
@@ -2948,6 +2986,8 @@ describe('SearchEvaluator - Comprehensive', () => {
         false,
         settings,
         null,
+        undefined,
+        mockApp,
       );
       expect(result).toBe(true);
     });
@@ -2983,6 +3023,8 @@ describe('SearchEvaluator - Comprehensive', () => {
         false,
         settings,
         null,
+        undefined,
+        mockApp,
       );
       expect(result).toBe(true);
     });
@@ -3018,6 +3060,8 @@ describe('SearchEvaluator - Comprehensive', () => {
         false,
         settings,
         null,
+        undefined,
+        mockApp,
       );
       expect(result).toBe(true);
     });
@@ -3053,6 +3097,8 @@ describe('SearchEvaluator - Comprehensive', () => {
         false,
         settings,
         null,
+        undefined,
+        mockApp,
       );
       expect(result).toBe(true);
     });
@@ -3088,6 +3134,8 @@ describe('SearchEvaluator - Comprehensive', () => {
         false,
         settings,
         null,
+        undefined,
+        mockApp,
       );
       expect(result).toBe(true);
     });
@@ -3123,6 +3171,8 @@ describe('SearchEvaluator - Comprehensive', () => {
         false,
         settings,
         null,
+        undefined,
+        mockApp,
       );
       expect(result).toBe(true);
     });
@@ -3158,6 +3208,8 @@ describe('SearchEvaluator - Comprehensive', () => {
         false,
         settings,
         null,
+        undefined,
+        mockApp,
       );
       expect(result).toBe(true);
     });
@@ -3194,6 +3246,8 @@ describe('SearchEvaluator - Comprehensive', () => {
         false,
         settings,
         null,
+        undefined,
+        mockApp,
       );
       expect(result).toBe(true);
     });
@@ -3229,6 +3283,8 @@ describe('SearchEvaluator - Comprehensive', () => {
         false,
         settings,
         null,
+        undefined,
+        mockApp,
       );
       expect(result).toBe(true);
     });
@@ -3258,6 +3314,8 @@ describe('SearchEvaluator - Comprehensive', () => {
         false,
         settings,
         null,
+        undefined,
+        mockApp,
       );
       expect(result).toBe(false);
     });
@@ -3455,6 +3513,8 @@ describe('SearchEvaluator - Comprehensive', () => {
         false,
         settings,
         null,
+        undefined,
+        mockApp,
       );
       expect(result).toBe(false);
     });
@@ -3490,6 +3550,8 @@ describe('SearchEvaluator - Comprehensive', () => {
         true,
         settings,
         null,
+        undefined,
+        mockApp,
       );
       expect(result).toBe(true);
     });
@@ -3525,6 +3587,8 @@ describe('SearchEvaluator - Comprehensive', () => {
         true,
         settings,
         null,
+        undefined,
+        mockApp,
       );
       expect(result).toBe(true);
     });
@@ -3560,6 +3624,8 @@ describe('SearchEvaluator - Comprehensive', () => {
         false,
         settings,
         null,
+        undefined,
+        mockApp,
       );
       expect(result).toBe(true);
     });
@@ -3597,6 +3663,8 @@ describe('SearchEvaluator - Comprehensive', () => {
         false,
         settings,
         null,
+        undefined,
+        mockApp,
       );
       expect(result).toBe(true);
     });
@@ -3634,6 +3702,8 @@ describe('SearchEvaluator - Comprehensive', () => {
         false,
         settings,
         null,
+        undefined,
+        mockApp,
       );
       expect(result).toBe(true);
     });
@@ -3669,6 +3739,8 @@ describe('SearchEvaluator - Comprehensive', () => {
         false,
         settings,
         null,
+        undefined,
+        mockApp,
       );
       expect(result).toBe(true);
     });
@@ -3704,6 +3776,8 @@ describe('SearchEvaluator - Comprehensive', () => {
         false,
         settings,
         null,
+        undefined,
+        mockApp,
       );
       expect(result).toBe(true);
     });
@@ -3739,6 +3813,8 @@ describe('SearchEvaluator - Comprehensive', () => {
         false,
         settings,
         null,
+        undefined,
+        mockApp,
       );
       expect(result).toBe(true);
     });
@@ -3774,6 +3850,8 @@ describe('SearchEvaluator - Comprehensive', () => {
         false,
         settings,
         null,
+        undefined,
+        mockApp,
       );
       expect(result).toBe(false);
     });
@@ -3811,6 +3889,8 @@ describe('SearchEvaluator - Comprehensive', () => {
         false,
         settings,
         null,
+        undefined,
+        mockApp,
       );
       expect(result).toBe(true);
     });
@@ -3846,6 +3926,8 @@ describe('SearchEvaluator - Comprehensive', () => {
         false,
         settings,
         null,
+        undefined,
+        mockApp,
       );
       expect(result).toBe(false);
     });
@@ -3883,6 +3965,8 @@ describe('SearchEvaluator - Comprehensive', () => {
         false,
         settings,
         null,
+        undefined,
+        mockApp,
       );
       expect(result).toBe(true);
     });
@@ -3919,6 +4003,8 @@ describe('SearchEvaluator - Comprehensive', () => {
         false,
         settings,
         null,
+        undefined,
+        mockApp,
       );
       expect(result).toBe(false);
     });
@@ -3954,6 +4040,8 @@ describe('SearchEvaluator - Comprehensive', () => {
         false,
         settings,
         null,
+        undefined,
+        mockApp,
       );
       expect(result).toBe(true);
     });
@@ -3989,6 +4077,8 @@ describe('SearchEvaluator - Comprehensive', () => {
         false,
         settings,
         null,
+        undefined,
+        mockApp,
       );
       expect(result).toBe(true);
     });
@@ -4025,6 +4115,8 @@ describe('SearchEvaluator - Comprehensive', () => {
         false,
         settings,
         null,
+        undefined,
+        mockApp,
       );
       expect(result).toBe(true);
     });
@@ -4060,6 +4152,8 @@ describe('SearchEvaluator - Comprehensive', () => {
         false,
         settings,
         null,
+        undefined,
+        mockApp,
       );
       expect(result).toBe(true);
     });
@@ -4166,6 +4260,8 @@ describe('SearchEvaluator - Comprehensive', () => {
         false,
         settings,
         null,
+        undefined,
+        mockApp,
       );
       expect(result).toBe(false);
     });

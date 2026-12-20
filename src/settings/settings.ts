@@ -180,10 +180,9 @@ export class TodoTrackerSettingTab extends PluginSettingTab {
       return this.rescanAndRefresh();
     },
     useExtendedCheckboxStyles: async () => {
-      // Re-create parser to update KeywordManager with new settings
+      // Re-create parser to update KeywordManager with new settings; the
+      // replacement point installs it into every holder.
       await this.plugin.recreateParser();
-      // Update KeywordManager in TaskWriter with new settings
-      this.plugin.updateTaskWriterKeywordManager();
     },
   };
 

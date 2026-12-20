@@ -368,6 +368,7 @@ export class TaskListRenderer {
             plugin.settings,
             plugin.propertySearchEngine ?? undefined,
             plugin.taskDependencyManager ?? undefined,
+            plugin.app,
           );
         } catch {
           // If there's an error in parsing, fall back to simple search
