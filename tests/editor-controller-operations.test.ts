@@ -8,7 +8,12 @@ import {
   createBaseTask,
   emulateEditorReplaceRange,
 } from './helpers/test-helper';
-import { isDailyNotesPluginEnabledSync } from '../src/utils/daily-note-utils';
+import {
+  isDailyNotesPluginEnabledSync,
+  getTodayDailyNote,
+  isTaskOnTodayDailyNote,
+} from '../src/utils/daily-note-utils';
+import { showReferenceRepairNotice } from '../src/view/components/reference-repair-notice';
 
 type MockDatePickerCallbacks = {
   onDateSelected: (
@@ -45,8 +50,15 @@ jest.mock('../src/utils/daily-note-utils', () => ({
   isTaskOnTodayDailyNote: jest.fn(),
 }));
 
+jest.mock('../src/view/components/reference-repair-notice', () => ({
+  showReferenceRepairNotice: jest.fn(),
+}));
+
 const mockIsDailyNotesPluginEnabledSync =
   isDailyNotesPluginEnabledSync as jest.Mock;
+const mockGetTodayDailyNote = getTodayDailyNote as jest.Mock;
+const mockIsTaskOnTodayDailyNote = isTaskOnTodayDailyNote as jest.Mock;
+const mockShowReferenceRepairNotice = showReferenceRepairNotice as jest.Mock;
 
 describe('Editor Controller - Operations (copy, move, migrate, context menu)', () => {
   let editorController: EditorController;
@@ -89,6 +101,7 @@ describe('Editor Controller - Operations (copy, move, migrate, context menu)', (
       taskEditor: {
         updateTaskState: jest.fn().mockResolvedValue({}),
         updateTaskPriority: jest.fn().mockResolvedValue({}),
+        transferTask: jest.fn().mockResolvedValue({ status: 'success' }),
       },
       taskStateManager: {
         findTaskByPathAndLine: jest.fn().mockReturnValue(null),
@@ -1479,5 +1492,252 @@ describe('Editor Controller - Operations (copy, move, migrate, context menu)', (
       );
       expect(result).toBe(true);
     });
+  });
+
+  describe('transfer to today via TaskWriter.transferTask', () => {
+    const mockTodayNote = {
+      path: 'daily/2026-12-20.md',
+      basename: '2026-12-20',
+    };
+    const flush = () => new Promise((resolve) => setTimeout(resolve, 0));
+
+    beforeEach(() => {
+      mockIsDailyNotesPluginEnabledSync.mockReturnValue(true);
+      mockGetTodayDailyNote.mockClear();
+      mockIsTaskOnTodayDailyNote.mockClear();
+      mockShowReferenceRepairNotice.mockClear();
+      mockGetTodayDailyNote.mockResolvedValue(mockTodayNote);
+      mockIsTaskOnTodayDailyNote.mockReturnValue(false);
+      settings.migrateToTodayState = 'DONE';
+      mockEditor.setValue = jest.fn();
+      mockPlugin.app.vault = {
+        read: jest.fn().mockResolvedValue('Existing daily note.\n'),
+        modify: jest.fn().mockResolvedValue(undefined),
+        process: jest.fn().mockResolvedValue(undefined),
+      };
+    });
+
+    afterEach(() => {
+      mockIsDailyNotesPluginEnabledSync.mockReturnValue(false);
+    });
+
+    const getTransferMock = (): jest.Mock =>
+      mockPlugin.taskEditor.transferTask as jest.Mock;
+
+    it('copies to today through transferTask without vault.modify', async () => {
+      const result = editorController.handleCopyTaskToTodayAtCursor(
+        false,
+        mockEditor as any,
+        mockView as any,
+      );
+      expect(result).toBe(true);
+
+      await flush();
+
+      expect(mockGetTodayDailyNote).toHaveBeenCalledWith(mockPlugin.app);
+      expect(mockIsTaskOnTodayDailyNote).toHaveBeenCalled();
+      const transferTask = getTransferMock();
+      expect(transferTask).toHaveBeenCalledTimes(1);
+      expect(transferTask).toHaveBeenCalledWith(
+        expect.objectContaining({ line: 0, path: 'test.md' }),
+        mockTodayNote,
+        'copy',
+      );
+      expect(Notice).toHaveBeenCalledWith('Task copied to today daily note');
+      expect(mockPlugin.app.vault.modify).not.toHaveBeenCalled();
+      expect(mockPlugin.app.vault.read).not.toHaveBeenCalled();
+    });
+
+    it('moves to today through transferTask without the deletion loop or setValue', async () => {
+      const result = editorController.handleMoveTaskToTodayAtCursor(
+        false,
+        mockEditor as any,
+        mockView as any,
+      );
+      expect(result).toBe(true);
+
+      await flush();
+
+      const transferTask = getTransferMock();
+      expect(transferTask).toHaveBeenCalledTimes(1);
+      expect(transferTask).toHaveBeenCalledWith(
+        expect.objectContaining({ line: 0, path: 'test.md' }),
+        mockTodayNote,
+        'move',
+      );
+      expect(Notice).toHaveBeenCalledWith('Task moved to today daily note');
+      expect(mockEditor.replaceRange).not.toHaveBeenCalled();
+      expect(mockEditor.setValue).not.toHaveBeenCalled();
+      expect(mockPlugin.app.vault.modify).not.toHaveBeenCalled();
+    });
+
+    it('migrates to today through transferTask without setValue', async () => {
+      const result = editorController.handleMigrateTaskToTodayAtCursor(
+        false,
+        mockEditor as any,
+        mockView as any,
+      );
+      expect(result).toBe(true);
+
+      await flush();
+
+      const transferTask = getTransferMock();
+      expect(transferTask).toHaveBeenCalledTimes(1);
+      expect(transferTask).toHaveBeenCalledWith(
+        expect.objectContaining({ line: 0, path: 'test.md' }),
+        mockTodayNote,
+        'migrate',
+      );
+      expect(Notice).toHaveBeenCalledWith('Task migrated to today daily note');
+      expect(mockEditor.setValue).not.toHaveBeenCalled();
+      expect(mockPlugin.app.vault.modify).not.toHaveBeenCalled();
+    });
+
+    it('does not transfer when the task is already on the today note', async () => {
+      mockIsTaskOnTodayDailyNote.mockReturnValue(true);
+
+      const result = editorController.handleCopyTaskToTodayAtCursor(
+        false,
+        mockEditor as any,
+        mockView as any,
+      );
+      expect(result).toBe(true);
+
+      await flush();
+
+      const transferTask = getTransferMock();
+      expect(transferTask).not.toHaveBeenCalled();
+      expect(Notice).toHaveBeenCalledWith(
+        'Task is already on today daily note',
+      );
+      expect(mockPlugin.app.vault.modify).not.toHaveBeenCalled();
+    });
+
+    it('cleans the slash command before transfer and re-parses the cleaned line', async () => {
+      const lines = ['TODO Test task text /high'];
+      const slashEditor: any = {
+        getLine: (index: number) => lines[index] ?? '',
+        lineCount: () => lines.length,
+        getCursor: () => ({ line: 0, ch: 24 }),
+        getValue: () => lines.join('\n'),
+        replaceRange: jest.fn((text: string, from: any, to: any) =>
+          emulateEditorReplaceRange(lines, text, from, to),
+        ),
+        setValue: jest.fn(),
+        setCursor: jest.fn(),
+        setSelection: jest.fn(),
+      };
+
+      const result = editorController.handleCopyTaskToTodayAtCursor(
+        false,
+        slashEditor,
+        mockView as any,
+      );
+      expect(result).toBe(true);
+
+      await flush();
+
+      const transferTask = getTransferMock();
+      expect(transferTask).toHaveBeenCalledTimes(1);
+      expect(slashEditor.replaceRange.mock.invocationCallOrder[0]).toBeLessThan(
+        transferTask.mock.invocationCallOrder[0],
+      );
+
+      expect(slashEditor.getLine(0)).toBe('TODO Test task text');
+      const passedTask = transferTask.mock.calls[0][0];
+      expect(passedTask.line).toBe(0);
+      expect(passedTask.path).toBe('test.md');
+      expect(passedTask.text).not.toContain('/high');
+      expect(passedTask.text).toContain('Test task text');
+      expect(transferTask).toHaveBeenCalledWith(
+        expect.objectContaining({ line: 0 }),
+        mockTodayNote,
+        'copy',
+      );
+    });
+
+    it('maps a destination-failed result to the per-action failure notice', async () => {
+      const transferTask = getTransferMock();
+      transferTask.mockResolvedValueOnce({
+        status: 'destination-failed',
+        reason: 'write failed',
+      });
+
+      editorController.handleCopyTaskToTodayAtCursor(
+        false,
+        mockEditor as any,
+        mockView as any,
+      );
+      await flush();
+
+      expect(transferTask).toHaveBeenCalledTimes(1);
+      expect(Notice).toHaveBeenCalledWith('Failed to copy task to today');
+    });
+
+    it('routes a partial-references result through the shared repair notice', async () => {
+      const transferTask = getTransferMock();
+      transferTask.mockResolvedValueOnce({
+        status: 'partial-references',
+        referenceRepairs: [
+          { failed: ['link-a', 'link-b'] },
+          { failed: ['link-c'] },
+        ],
+        unreadablePaths: ['notes/missing.md'],
+      });
+
+      editorController.handleMoveTaskToTodayAtCursor(
+        false,
+        mockEditor as any,
+        mockView as any,
+      );
+      await flush();
+
+      expect(transferTask).toHaveBeenCalledWith(
+        expect.any(Object),
+        mockTodayNote,
+        'move',
+      );
+      expect(mockShowReferenceRepairNotice).toHaveBeenCalledTimes(1);
+      const repairCall = mockShowReferenceRepairNotice.mock.calls[0];
+      expect(repairCall[0]).toBe(mockPlugin.taskEditor);
+      expect(repairCall[1]).toBe(3);
+      expect(repairCall[2]).toEqual(['notes/missing.md']);
+      expect(repairCall[3]).toBeFalsy();
+      expect(Notice).not.toHaveBeenCalledWith('Task moved to today daily note');
+    });
+
+    it.each([
+      [
+        'already-there',
+        { status: 'already-there' },
+        'Task is already on today daily note',
+      ],
+      [
+        'stale-source',
+        { status: 'stale-source', reason: 'stale' },
+        'Task has changed; please try again',
+      ],
+      [
+        'partial',
+        { status: 'partial', reason: 'partial' },
+        'Task copied, but the original could not be updated',
+      ],
+    ])(
+      'maps the %s transfer result to its notice',
+      async (_label, result, expectedNotice) => {
+        const transferTask = getTransferMock();
+        transferTask.mockResolvedValueOnce(result);
+
+        editorController.handleCopyTaskToTodayAtCursor(
+          false,
+          mockEditor as any,
+          mockView as any,
+        );
+        await flush();
+
+        expect(transferTask).toHaveBeenCalledTimes(1);
+        expect(Notice).toHaveBeenCalledWith(expectedNotice);
+      },
+    );
   });
 });
