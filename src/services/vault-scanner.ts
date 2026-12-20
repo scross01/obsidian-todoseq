@@ -16,7 +16,6 @@ import { TaskStateManager } from './task-state-manager';
 import { RegexCache } from '../utils/regex-cache';
 import { IVaultScannerStatusProvider } from './property-search-engine';
 import { KeywordManager } from '../utils/keyword-manager';
-import { ChangeTracker } from './change-tracker';
 import { EventEmitter } from '../utils/event-emitter';
 import { yieldToEventLoop } from '../utils/event-loop';
 import { collectStructuralEntries } from '../utils/task-structure-entries';
@@ -74,7 +73,6 @@ export class VaultScanner
     urgencyCoefficients: UrgencyCoefficients,
     keywordManager: KeywordManager,
     parserRegistry: ParserRegistry,
-    private changeTracker: ChangeTracker,
   ) {
     super('VaultScanner');
     this.keywordManager = keywordManager;
@@ -559,9 +557,8 @@ export class VaultScanner
    * Reconcile one file from persisted truth after a failed plugin write.
    *
    * Deliberately bypasses the skip marker this plugin wrote before the failed
-   * write and the ChangeTracker's expected-content suppression: the file is
-   * the authority after a failure. Publication is guarded by the caller so an
-   * older failure cannot overwrite a newer optimistic request.
+   * write: the file is the authority after a failure. Publication is guarded by
+   * the caller so an older failure cannot overwrite a newer optimistic request.
    *
    * Returns the parsed, non-archived tasks for the file, or null when the
    * path is excluded. A missing file removes only that file's tasks.
@@ -659,18 +656,6 @@ export class VaultScanner
       const nonArchivedTasks = fileTasks.filter(
         (task) => !this.keywordManager.isArchived(task.state),
       );
-
-      // Check if this is an expected change using ChangeTracker
-      const fileContent = await this.plugin.app.vault.read(file);
-      const checkResult = this.changeTracker.isExpectedChange(
-        file.path,
-        fileContent,
-      );
-
-      // Skip update if this is an expected change (plugin-initiated)
-      if (checkResult.isExpected) {
-        return;
-      }
 
       // Capture current state AFTER the awaited reads. A scan or another
       // event may have published newer state for unrelated paths (or this

@@ -63,8 +63,7 @@ function createFixture(enforceBlockedTasks = true) {
     plugin as never,
     state,
     keywordManager,
-    { isExpectedChange: () => false } as never,
-    dependencyManager,
+        dependencyManager,
   );
   return { blocked, blocker, coordinator, dependencyManager, state, writer };
 }

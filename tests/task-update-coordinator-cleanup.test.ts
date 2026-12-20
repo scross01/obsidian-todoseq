@@ -5,7 +5,6 @@
 
 import { TaskUpdateCoordinator } from '../src/services/task-update-coordinator';
 import { TaskStateManager } from '../src/services/task-state-manager';
-import { ChangeTracker } from '../src/services/change-tracker';
 import {
   createBaseTask,
   createTestKeywordManager,
@@ -57,7 +56,6 @@ describe('TaskUpdateCoordinator - Memory Leak Cleanup', () => {
   let taskUpdateCoordinator: TaskUpdateCoordinator;
   let taskStateManager: TaskStateManager;
   let keywordManager: any;
-  let changeTracker: ChangeTracker;
 
   // Fixed base time for timezone-independent tests
   const BASE_TIME = 1000000000000; // September 9, 2001 01:46:40 UTC
@@ -84,13 +82,10 @@ describe('TaskUpdateCoordinator - Memory Leak Cleanup', () => {
     taskStateManager = new TaskStateManager(keywordManager);
     mockPlugin.taskStateManager = taskStateManager;
 
-    changeTracker = new ChangeTracker();
-
     taskUpdateCoordinator = new TaskUpdateCoordinator(
       mockPlugin as any,
       taskStateManager,
       keywordManager,
-      changeTracker,
     );
 
     mockPlugin.taskEditor.updateTaskState.mockImplementation(
@@ -117,7 +112,6 @@ describe('TaskUpdateCoordinator - Memory Leak Cleanup', () => {
         mockPlugin as any,
         taskStateManager,
         keywordManager,
-        changeTracker,
       );
 
       // The cleanup interval should be started
@@ -317,7 +311,6 @@ describe('TaskUpdateCoordinator - Memory Leak Cleanup', () => {
         mockPlugin as any,
         taskStateManager,
         keywordManager,
-        changeTracker,
       );
 
       // Check that setInterval was called with the correct interval

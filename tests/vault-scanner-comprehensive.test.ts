@@ -12,7 +12,6 @@ import {
 import { Task } from '../src/types/task';
 import { App, TFile } from 'obsidian';
 import TodoTracker from '../src/main';
-import { ChangeTracker } from '../src/services/change-tracker';
 
 /**
  * Helper function to create a TFile instance for testing
@@ -26,7 +25,6 @@ describe('VaultScanner', () => {
   let taskStateManager: TaskStateManager;
   let mockApp: jest.Mocked<App>;
   let settings: ReturnType<typeof createBaseSettings>;
-  let changeTracker: ChangeTracker;
 
   beforeEach(() => {
     settings = createBaseSettings();
@@ -55,8 +53,6 @@ describe('VaultScanner', () => {
       taskStateManager,
       keywordManager,
     } as unknown as TodoTracker;
-
-    changeTracker = new ChangeTracker();
 
     const urgencyCoefficients = {
       priorityHigh: 6,
@@ -94,13 +90,11 @@ describe('VaultScanner', () => {
       urgencyCoefficients,
       keywordManager,
       parserRegistry,
-      changeTracker,
     );
   });
 
   afterEach(() => {
     vaultScanner.destroy();
-    changeTracker.destroy();
   });
 
   describe('Event Management', () => {
@@ -1068,28 +1062,6 @@ TODO task outside blocks
       expect(vaultScanner.getTasks()).toHaveLength(1);
     });
 
-    it('should skip when change is tracked as expected', async () => {
-      const file = new TFile('test.md', 'test.md', 'md');
-      const existingTask = createBaseTask({
-        path: 'test.md',
-        text: 'old text',
-      });
-      taskStateManager.setTasks([existingTask]);
-
-      changeTracker.registerExpectedChange('test.md', '- TODO new text');
-
-      mockApp.vault.cachedRead.mockResolvedValue('- TODO new text');
-      mockApp.vault.read.mockResolvedValue('- TODO new text');
-
-      const tasksChanged = jest.fn();
-      vaultScanner.on('tasks-changed', tasksChanged);
-
-      await vaultScanner.processIncrementalChange(file);
-
-      expect(tasksChanged).not.toHaveBeenCalled();
-      expect(vaultScanner.getTasks()[0].text).toBe('old text');
-    });
-
     it('should skip during addSkipIncrementalChange window', async () => {
       const file = new TFile('test.md', 'test.md', 'md');
 
@@ -1104,8 +1076,7 @@ TODO task outside blocks
 
     it('should handle errors during read', async () => {
       const file = new TFile('test.md', 'test.md', 'md');
-      mockApp.vault.cachedRead.mockResolvedValue('- TODO new task');
-      mockApp.vault.read = jest.fn().mockRejectedValue(new Error('Read error'));
+      mockApp.vault.cachedRead.mockRejectedValue(new Error('Read error'));
 
       const scanError = jest.fn();
       vaultScanner.on('scan-error', scanError);

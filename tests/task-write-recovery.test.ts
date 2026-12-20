@@ -6,7 +6,6 @@ import { TFile } from 'obsidian';
 import { TaskUpdateCoordinator } from '../src/services/task-update-coordinator';
 import { TaskStateManager } from '../src/services/task-state-manager';
 import { VaultScanner } from '../src/services/vault-scanner';
-import { ChangeTracker } from '../src/services/change-tracker';
 import { Task } from '../src/types/task';
 import {
   createBaseSettings,
@@ -56,7 +55,6 @@ describe('standalone recovery', () => {
       undefined as never,
       keywordManager,
       { getParser: () => null, getAllParsers: () => [] } as never,
-      new ChangeTracker({} as never),
     );
     const scanFile = jest.fn().mockResolvedValue([persisted]) as unknown as (
       file: TFile,
@@ -93,7 +91,6 @@ describe('standalone recovery', () => {
       undefined as never,
       keywordManager,
       { getParser: () => null, getAllParsers: () => [] } as never,
-      new ChangeTracker({} as never),
     );
 
     await scanner.reconcileFileAfterFailedWrite('gone.md', null, true);

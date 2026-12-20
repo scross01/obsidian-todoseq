@@ -47,7 +47,6 @@ function createHarness() {
     plugin as never,
     stateManager,
     keywordManager,
-    {} as never,
   );
   return { coordinator, stateManager, taskEditor, vaultScanner };
 }

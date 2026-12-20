@@ -143,8 +143,7 @@ function createEditorDateCoordinator(initial: string) {
     plugin as never,
     state,
     keywordManager,
-    { isExpectedChange: () => false } as never,
-  );
+      );
   return {
     coordinator,
     writer,

@@ -96,7 +96,7 @@ export class PluginLifecycleManager {
       parserRegistry.register(codeCommentParser);
     }
 
-    // VaultScanner - use shared KeywordManager and ChangeTracker from main.ts
+    // VaultScanner - use shared KeywordManager from main.ts
     this.plugin.vaultScanner = new VaultScanner(
       this.plugin,
       this.plugin.settings,
@@ -104,7 +104,6 @@ export class PluginLifecycleManager {
       urgencyCoefficients,
       this.plugin.keywordManager,
       parserRegistry,
-      this.plugin.changeTracker,
     );
 
     // Dependency state is derived from the central task snapshot. The scanner
@@ -168,12 +167,11 @@ export class PluginLifecycleManager {
     // Expose EventCoordinator on plugin for other components
     this.plugin.eventCoordinator = this.eventCoordinator;
 
-    // Initialize task update coordinator with shared ChangeTracker
+    // Initialize task update coordinator
     this.plugin.taskUpdateCoordinator = new TaskUpdateCoordinator(
       this.plugin,
       this.plugin.taskStateManager,
       this.plugin.keywordManager,
-      this.plugin.changeTracker,
       this.plugin.taskDependencyManager,
     );
 

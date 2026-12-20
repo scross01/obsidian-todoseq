@@ -8,7 +8,6 @@ import { VaultScanner } from '../src/services/vault-scanner';
 import { TaskStateManager } from '../src/services/task-state-manager';
 import { TaskParser } from '../src/parser/task-parser';
 import { ParserRegistry } from '../src/parser/parser-registry';
-import { ChangeTracker } from '../src/services/change-tracker';
 import { KeywordManager } from '../src/utils/keyword-manager';
 import { App, TFile } from 'obsidian';
 import {
@@ -37,7 +36,6 @@ function deferred<T>() {
 describe('scanner state consistency', () => {
   let scanner: VaultScanner;
   let taskStateManager: TaskStateManager;
-  let changeTracker: ChangeTracker;
   let keywordManager: KeywordManager;
   let content: Map<string, string>;
   let files: TFile[];
@@ -81,8 +79,6 @@ describe('scanner state consistency', () => {
       keywordManager,
     };
 
-    changeTracker = new ChangeTracker();
-
     const parserRegistry = new ParserRegistry();
     const taskParser = TaskParser.create(keywordManager, mockApp, undefined, {
       includeCalloutBlocks: settings.includeCalloutBlocks,
@@ -99,13 +95,11 @@ describe('scanner state consistency', () => {
       undefined,
       keywordManager,
       parserRegistry,
-      changeTracker,
     );
   });
 
   afterEach(() => {
     scanner.destroy();
-    changeTracker.destroy();
   });
 
   function addFile(path: string, text: string): TFile {

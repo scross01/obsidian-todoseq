@@ -47,7 +47,6 @@ jest.mock('../src/main', () => ({
       getCommittedRevision: jest.fn().mockReturnValue(0),
       subscribe: jest.fn().mockReturnValue(jest.fn()),
     };
-    changeTracker = {};
     vaultScanner = null;
     propertySearchEngine = null;
     eventCoordinator = null;
@@ -237,7 +236,6 @@ describe('PluginLifecycleManager', () => {
         getCommittedRevision: jest.fn().mockReturnValue(0),
         subscribe: jest.fn().mockReturnValue(jest.fn()),
       },
-      changeTracker: {},
       vaultScanner: null,
       propertySearchEngine: null,
       eventCoordinator: null,

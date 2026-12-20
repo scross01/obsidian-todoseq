@@ -22,7 +22,6 @@ import { KeywordManager } from './utils/keyword-manager';
 import { TaskUpdateCoordinator } from './services/task-update-coordinator';
 import { PropertySearchEngine } from './services/property-search-engine';
 import { EventCoordinator } from './services/event-coordinator';
-import { ChangeTracker } from './services/change-tracker';
 import { SmartDateProcessor } from './services/smart-date-processor';
 import { ArchiveService } from './services/archive-service';
 import { TaskDependencyManager } from './services/task-dependency-manager';
@@ -35,9 +34,6 @@ export default class TodoTracker extends Plugin {
 
   // Centralized keyword manager - single source of truth for keywords
   public keywordManager: KeywordManager;
-
-  // Centralized change tracker - single source of truth for expected changes
-  public changeTracker: ChangeTracker;
 
   // Centralized task update coordinator (created by PluginLifecycleManager)
   public taskUpdateCoordinator: TaskUpdateCoordinator | null = null;
@@ -106,11 +102,6 @@ export default class TodoTracker extends Plugin {
     this.keywordManager = new KeywordManager(this.settings);
     this.taskStateManager = new TaskStateManager(this.keywordManager);
 
-    // Initialize centralized change tracker
-    this.changeTracker = new ChangeTracker({
-      defaultTimeoutMs: 5000,
-    });
-
     // Initialize managers
     this.editorController = new EditorController(this, this.keywordManager);
     this.uiManager = new UIManager(this);
@@ -139,11 +130,6 @@ export default class TodoTracker extends Plugin {
 
   // Obsidian lifecycle method called when the plugin is unloaded
   onunload(): void {
-    // Clean up change tracker
-    if (this.changeTracker) {
-      this.changeTracker.destroy();
-    }
-
     // Delegate cleanup to lifecycle manager (which owns propertySearchEngine,
     // event coordinator, vault scanner, etc.)
     void this.lifecycleManager?.onunload();
