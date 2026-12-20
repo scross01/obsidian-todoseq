@@ -21,12 +21,14 @@ const MAIN_JS = path.join(REPO_ROOT, 'main.js');
 const STYLES_CSS = path.join(REPO_ROOT, 'styles.css');
 
 /**
- * Re-baselined 2026-12-12: the bundle carries the MIT licence text of the
- * dependencies it ships (see THIRD-PARTY-NOTICES.md), about 900 gzipped bytes
- * that cannot be trimmed. Previous baseline: 2026-11-24, target-ownership and
- * recurrence work (180 KiB).
+ * Re-baselined 2026-12-20: the context-menu transfer submenu, the shared
+ * identity-action service and the native page picker for copy/move/migrate.
+ * Previous baseline: 2026-12-12, when the bundle carried the MIT licence text
+ * of the dependencies it ships (see THIRD-PARTY-NOTICES.md), about 900 gzipped
+ * bytes that cannot be trimmed. Earlier baseline: 2026-11-24, target-ownership
+ * and recurrence work (180 KiB).
  */
-const GZIP_CEILING_BYTES = 185 * 1024;
+const GZIP_CEILING_BYTES = 190 * 1024;
 
 function gzipBytes(file: string): number {
   return zlib.gzipSync(fs.readFileSync(file)).length;

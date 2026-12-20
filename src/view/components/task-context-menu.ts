@@ -83,9 +83,11 @@ interface ScheduledDateOption {
  */
 interface TransferAvailability {
   copyToday: boolean;
+  copyPage: boolean;
   moveToday: boolean;
   movePage: boolean;
   migrateToday: boolean;
+  migratePage: boolean;
   some: boolean;
 }
 
@@ -462,29 +464,46 @@ export class TaskContextMenu extends BaseDialog {
   ): TransferAvailability {
     const migrateEnabled = !!this.config.migrateToTodayState;
     const copyToday = dailyNotesEnabled;
+    const copyPage = !!this.callbacks.onCopyTaskToPage;
     const moveToday = dailyNotesEnabled;
     const movePage = !!this.callbacks.onMoveTaskToPage;
     const migrateToday = dailyNotesEnabled && migrateEnabled;
+    const migratePage = migrateEnabled && !!this.callbacks.onMigrateTaskToPage;
     return {
       copyToday,
+      copyPage,
       moveToday,
       movePage,
       migrateToday,
-      some: copyToday || moveToday || movePage || migrateToday,
+      migratePage,
+      some:
+        copyToday ||
+        copyPage ||
+        moveToday ||
+        movePage ||
+        migrateToday ||
+        migratePage,
     };
   }
 
   private buildTransferSubmenu(availability: TransferAvailability): void {
+    const copyGroup: Array<() => void> = [];
+    if (availability.copyToday)
+      copyGroup.push(() => this.buildCopyToTodayRow());
+    if (availability.copyPage) copyGroup.push(() => this.buildCopyToPageRow());
+
     const moveGroup: Array<() => void> = [];
     if (availability.moveToday)
       moveGroup.push(() => this.buildMoveToTodayRow());
     if (availability.movePage) moveGroup.push(() => this.buildMoveToPageRow());
 
-    const groups: Array<Array<() => void>> = [
-      availability.copyToday ? [() => this.buildCopyToTodayRow()] : [],
-      moveGroup,
-      availability.migrateToday ? [() => this.buildMigrateToTodayRow()] : [],
-    ];
+    const migrateGroup: Array<() => void> = [];
+    if (availability.migrateToday)
+      migrateGroup.push(() => this.buildMigrateToTodayRow());
+    if (availability.migratePage)
+      migrateGroup.push(() => this.buildMigrateToPageRow());
+
+    const groups = [copyGroup, moveGroup, migrateGroup];
     const nonEmpty = groups.filter((group) => group.length > 0);
     nonEmpty.forEach((group, index) => {
       if (index > 0) this.addSeparator();
@@ -529,14 +548,44 @@ export class TaskContextMenu extends BaseDialog {
       if (!task || !callbacks.onMoveTaskToPage) return;
 
       this.hide();
-      void import('./move-task-page-modal').then(({ MoveTaskPageModal }) => {
-        const modal = new MoveTaskPageModal(app, {
-          onChoose: (file) => {
-            void callbacks.onMoveTaskToPage?.(task, file);
-          },
-        });
-        modal.open();
-      });
+      void import('./task-page-picker-modal').then(
+        ({ TaskPagePickerModal }) => {
+          const modal = new TaskPagePickerModal(app, {
+            action: 'move',
+            onChoose: (file) => {
+              void callbacks.onMoveTaskToPage?.(task, file);
+            },
+          });
+          modal.open();
+        },
+      );
+    });
+    row.setAttribute('role', 'menuitem');
+    this.focusableItems.push(row);
+  }
+
+  private buildCopyToPageRow(): void {
+    if (!this.containerEl || !this.task) return;
+    if (!this.callbacks.onCopyTaskToPage) return;
+
+    const row = this.createMenuRow('Copy to...', 'clipboard-paste', () => {
+      const task = this.task; // hide() sets this.task = null
+      const callbacks = this.callbacks;
+      const app = this.app;
+      if (!task || !callbacks.onCopyTaskToPage) return;
+
+      this.hide();
+      void import('./task-page-picker-modal').then(
+        ({ TaskPagePickerModal }) => {
+          const modal = new TaskPagePickerModal(app, {
+            action: 'copy',
+            onChoose: (file) => {
+              void callbacks.onCopyTaskToPage?.(task, file);
+            },
+          });
+          modal.open();
+        },
+      );
     });
     row.setAttribute('role', 'menuitem');
     this.focusableItems.push(row);
@@ -550,6 +599,33 @@ export class TaskContextMenu extends BaseDialog {
         void this.callbacks.onMigrateTaskToToday(this.task);
       }
       this.hide();
+    });
+    row.setAttribute('role', 'menuitem');
+    this.focusableItems.push(row);
+  }
+
+  private buildMigrateToPageRow(): void {
+    if (!this.containerEl || !this.task) return;
+    if (!this.callbacks.onMigrateTaskToPage) return;
+
+    const row = this.createMenuRow('Migrate to...', 'arrow-up-right', () => {
+      const task = this.task; // hide() sets this.task = null
+      const callbacks = this.callbacks;
+      const app = this.app;
+      if (!task || !callbacks.onMigrateTaskToPage) return;
+
+      this.hide();
+      void import('./task-page-picker-modal').then(
+        ({ TaskPagePickerModal }) => {
+          const modal = new TaskPagePickerModal(app, {
+            action: 'migrate',
+            onChoose: (file) => {
+              void callbacks.onMigrateTaskToPage?.(task, file);
+            },
+          });
+          modal.open();
+        },
+      );
     });
     row.setAttribute('role', 'menuitem');
     this.focusableItems.push(row);

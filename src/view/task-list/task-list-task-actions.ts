@@ -322,19 +322,41 @@ export class TaskListTaskActions {
     await this.transferTaskToToday(task, 'migrate');
   }
 
-  /** Move a task to any chosen note, with destination-aware notices. */
-  async moveTaskToPage(task: Task, target: TFile): Promise<void> {
+  /** Copy, move or migrate a task to any chosen note. */
+  private async transferTaskToPage(
+    task: Task,
+    target: TFile,
+    action: 'copy' | 'move' | 'migrate',
+  ): Promise<void> {
     const writer = this.deps.getPlugin().taskEditor;
     if (!writer) {
       new Notice('Failed to write task');
       return;
     }
-    const result = await writer.transferTask(task, target, 'move');
+    const result = await writer.transferTask(task, target, action);
     const name = target.basename || target.path;
-    this.notifyTransfer(result, `Task moved to ${name}`, {
+    const verb =
+      action === 'copy'
+        ? 'copied'
+        : action === 'migrate'
+          ? 'migrated'
+          : 'moved';
+    this.notifyTransfer(result, `Task ${verb} to ${name}`, {
       alreadyThere: 'Task is already in this note',
       destinationFailed: `Failed to write to ${name}`,
     });
+  }
+
+  async copyTaskToPage(task: Task, target: TFile): Promise<void> {
+    await this.transferTaskToPage(task, target, 'copy');
+  }
+
+  async moveTaskToPage(task: Task, target: TFile): Promise<void> {
+    await this.transferTaskToPage(task, target, 'move');
+  }
+
+  async migrateTaskToPage(task: Task, target: TFile): Promise<void> {
+    await this.transferTaskToPage(task, target, 'migrate');
   }
 }
 
@@ -388,6 +410,18 @@ export function createTaskListContextMenu(
         const freshTask = findFresh(task);
         if (freshTask) {
           await actions.moveTaskToPage(freshTask, file);
+        }
+      },
+      onCopyTaskToPage: async (task, file) => {
+        const freshTask = findFresh(task);
+        if (freshTask) {
+          await actions.copyTaskToPage(freshTask, file);
+        }
+      },
+      onMigrateTaskToPage: async (task, file) => {
+        const freshTask = findFresh(task);
+        if (freshTask) {
+          await actions.migrateTaskToPage(freshTask, file);
         }
       },
       ...actions.getContextMenuSharedCallbacks(),
