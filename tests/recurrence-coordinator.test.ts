@@ -254,6 +254,21 @@ describe('RecurrenceCoordinator', () => {
       expect(result.error).toBe('Task has no repeat dates');
     });
 
+    it('should report a clear error when used before setTaskUpdateCoordinator', async () => {
+      mockParser.getDateLineType.mockReturnValue('scheduled');
+      const task = createMockTask({
+        scheduledDateRepeat: { type: '+', unit: 'w', value: 1, raw: '+1w' },
+        deadlineDateRepeat: null,
+      });
+
+      const result = await coordinator.performRecurrenceUpdate(task);
+
+      expect(result.success).toBe(false);
+      expect(result.error).toBe(
+        'RecurrenceCoordinator used before setTaskUpdateCoordinator()',
+      );
+    });
+
     it('should handle errors gracefully', async () => {
       (mockApp.vault.read as jest.Mock).mockImplementationOnce(() =>
         Promise.reject(new Error('Read error')),

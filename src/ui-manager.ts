@@ -122,7 +122,8 @@ export class UIManager {
             attachedEditors.add(editorContent);
 
             // Handle click events on checkboxes and task keywords
-            const clickHandler = (event: MouseEvent) => {
+            const clickHandler = (event: Event): void => {
+              if (!(event instanceof MouseEvent)) return;
               const target = event.target as HTMLElement;
 
               // Handle checkbox clicks
@@ -153,7 +154,8 @@ export class UIManager {
 
             // Handle touch events to prevent text selection and ensure consistent behavior
             let touchStartTime: number;
-            const touchHandler = (event: TouchEvent) => {
+            const touchHandler = (event: Event): void => {
+              if (!(event instanceof TouchEvent)) return;
               const target = event.target as HTMLElement;
               const keywordElement = target.closest(
                 '.todoseq-keyword-formatted',
@@ -763,7 +765,8 @@ export class UIManager {
             }
             attachedEditors.add(editorContent);
 
-            const contextMenuHandler = (evt: MouseEvent) => {
+            const contextMenuHandler = (evt: Event): void => {
+              if (!(evt instanceof MouseEvent)) return;
               const target = evt.target as HTMLElement;
 
               // Use .closest() to reliably find the keyword element regardless of nesting

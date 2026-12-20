@@ -1287,7 +1287,7 @@ export class TaskKeywordDecorator {
 }
 
 export class TaskKeywordPluginView {
-  decorations: DecorationSet;
+  decorations: DecorationSet = Decoration.none;
   private settings: TodoTrackerSettings;
   private getParser: () => TaskParser | null;
   private getDependencyManager: () => TaskDependencyManager | null;

@@ -97,7 +97,7 @@ export interface RecurrenceCoordinatorOptions {
 export class RecurrenceCoordinator {
   private recurrenceTimeouts: Map<string, number> = new Map();
   private readonly defaultDelayMs: number;
-  private taskUpdateCoordinator: TaskUpdateCoordinator;
+  private taskUpdateCoordinator: TaskUpdateCoordinator | null = null;
 
   constructor(
     private plugin: TodoTracker,
@@ -497,6 +497,11 @@ export class RecurrenceCoordinator {
       // Use TaskUpdateCoordinator to update the task
       // This ensures all updates go through the unified flow
       // Warning periods are determined here (preserves -Nd, strips --Nd)
+      if (!this.taskUpdateCoordinator) {
+        throw new Error(
+          'RecurrenceCoordinator used before setTaskUpdateCoordinator()',
+        );
+      }
       const outcome = await this.taskUpdateCoordinator.updateTaskRecurrence(
         taskForUpdate,
         {

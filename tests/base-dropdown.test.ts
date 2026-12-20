@@ -107,6 +107,10 @@ describe('BaseDropdown', () => {
       const container = activeDocument.querySelector('.todoseq-dropdown');
       expect((container as HTMLElement).style.width).toBe('300px');
     });
+
+    it('cleans up without ever showing the dropdown', () => {
+      expect(() => dropdown.cleanup()).not.toThrow();
+    });
   });
 
   describe('show / hide', () => {
