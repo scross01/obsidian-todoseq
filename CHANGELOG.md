@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- The task menu now groups transfer actions under **Copy/Move to...**, and task IDs, anchors and blockers can be copied from the command palette.
 - **Add copied link as blocker** now appears in the task context menu only while the clipboard holds a task ID or block-anchor link that resolves to a single task, instead of always being listed.
 - Fixed search matching task block anchors, so searching a topic such as `todoseq` no longer returns tasks only because their line ends in an anchor like `^todoseq-abc123`.
 - Fixed custom keyword fields clearing spaces and commas while typing, and stopped partial keywords from rescanning the vault during typing. Keyword edits now apply after a longer pause or when the field loses focus.

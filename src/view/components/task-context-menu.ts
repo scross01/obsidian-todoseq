@@ -1,10 +1,10 @@
-import { setIcon, App, Notice, setTooltip } from 'obsidian';
+import { setIcon, App, Notice, setTooltip, TFile } from 'obsidian';
 import { Task, WarningPeriodInfo } from '../../types/task';
 import { DateRepeatInfo } from '../../types/task';
 import { DateUtils } from '../../utils/date-utils';
 import { isDailyNotesPluginEnabled } from '../../utils/daily-note-utils';
 import { isPhoneDevice } from '../../utils/mobile-utils';
-import { ownerDocumentOf } from '../../utils/element-context';
+import { ownerDocumentOf, ownerWindowOf } from '../../utils/element-context';
 import { DatePicker, DatePickerMode } from './date-picker-menu';
 import { TaskStateManager } from '../../services/task-state-manager';
 import { BaseDialog } from './base-dialog';
@@ -12,9 +12,13 @@ import type { TaskWriter } from '../../services/task-writer';
 import type { TaskDependencyManager } from '../../services/task-dependency-manager';
 import type { TaskUpdateCoordinator } from '../../services/task-update-coordinator';
 import {
-  parseDependencyReference,
-  parseDependencyValue,
-} from '../../utils/task-properties';
+  addBlockerFromClipboard,
+  copyTaskAnchor,
+  copyTaskId,
+  findClipboardDependency,
+  type IdentityActionDeps,
+  type IdentityActionResult,
+} from '../../services/task-identity-actions';
 
 /**
  * Callback types for context menu actions
@@ -25,6 +29,9 @@ export type TaskContextMenuCallbacks = {
   onCopyTaskToToday: (task: Task) => void | Promise<void>;
   onMoveTaskToToday: (task: Task) => void | Promise<void>;
   onMigrateTaskToToday: (task: Task) => void | Promise<void>;
+  onCopyTaskToPage?: (task: Task, file: TFile) => void | Promise<void>;
+  onMoveTaskToPage?: (task: Task, file: TFile) => void | Promise<void>;
+  onMigrateTaskToPage?: (task: Task, file: TFile) => void | Promise<void>;
   onPriorityChange: (
     task: Task,
     priority: 'high' | 'med' | 'low' | null,
@@ -71,6 +78,17 @@ interface ScheduledDateOption {
 }
 
 /**
+ * Which transfer rows can render. Plans 171/175 extend this as their page
+ * pickers are wired.
+ */
+interface TransferAvailability {
+  copyToday: boolean;
+  moveToday: boolean;
+  migrateToday: boolean;
+  some: boolean;
+}
+
+/**
  * Priority option definition
  */
 interface PriorityOption {
@@ -105,6 +123,15 @@ export class TaskContextMenu extends BaseDialog {
   private taskStateManager: TaskStateManager | null = null;
   private datePicker: DatePicker | null = null;
   onHide: (() => void) | null = null;
+
+  /** Open menu levels; index 0 is the root menu container. */
+  private menuStack: HTMLElement[] = [];
+  /** Focusable items per open level, parallel to menuStack. */
+  private levelFocusables: HTMLElement[][] = [];
+  /** Focused index per open level, parallel to menuStack. */
+  private levelFocusedIndex: number[] = [];
+  private submenuEl: HTMLElement | null = null;
+  private submenuParentRow: HTMLElement | null = null;
 
   constructor(
     callbacks: TaskContextMenuCallbacks,
@@ -189,6 +216,12 @@ export class TaskContextMenu extends BaseDialog {
     // Remove backdrop
     this.removeBackdrop();
 
+    this.menuStack = [];
+    this.levelFocusables = [];
+    this.levelFocusedIndex = [];
+    this.submenuEl = null;
+    this.submenuParentRow = null;
+
     if (this.containerEl && this.containerEl.parentNode) {
       this.containerEl.remove();
     }
@@ -207,6 +240,64 @@ export class TaskContextMenu extends BaseDialog {
    */
   isVisible(): boolean {
     return this.isShowing;
+  }
+
+  protected override handleKeyDown(e: KeyboardEvent): void {
+    if (!this.isShowing) return;
+    const hasSubmenu = this.menuStack.length > 1;
+
+    switch (e.key) {
+      case 'Escape':
+        e.preventDefault();
+        e.stopPropagation();
+        if (hasSubmenu) this.closeSubmenu(true);
+        else this.hide();
+        return;
+
+      case 'ArrowLeft':
+        if (hasSubmenu) {
+          e.preventDefault();
+          e.stopPropagation();
+          this.closeSubmenu(true);
+        }
+        return;
+
+      case 'ArrowRight': {
+        const item = this.focusableItems[this.focusedIndex];
+        if (item?.getAttribute('aria-haspopup') === 'menu') {
+          e.preventDefault();
+          e.stopPropagation();
+          if (this.submenuEl && this.submenuParentRow === item) {
+            this.focusFirstChild();
+          } else {
+            item.click();
+            if (this.submenuEl && this.submenuParentRow === item) {
+              this.focusFirstChild();
+            }
+          }
+        }
+        return;
+      }
+
+      case 'Enter':
+      case ' ': {
+        const item = this.focusableItems[this.focusedIndex];
+        if (item?.getAttribute('aria-haspopup') === 'menu') {
+          e.preventDefault();
+          e.stopPropagation();
+          item.click();
+          if (this.submenuEl && this.submenuParentRow === item) {
+            this.focusFirstChild();
+          }
+          return;
+        }
+        super.handleKeyDown(e);
+        return;
+      }
+
+      default:
+        super.handleKeyDown(e);
+    }
   }
 
   /**
@@ -230,45 +321,27 @@ export class TaskContextMenu extends BaseDialog {
     });
 
     this.focusableItems = [];
+    this.menuStack = [this.containerEl];
+    this.levelFocusables = [this.focusableItems];
+    this.levelFocusedIndex = [-1];
 
-    // Go to task
+    // One async check per build feeds every daily-note row.
+    const dailyNotesEnabled = await isDailyNotesPluginEnabled(this.app);
+
     this.buildGoToTaskRow();
-
-    // Separator
     this.addSeparator();
-
-    // Priority section
     this.buildPrioritySection();
-
-    // Separator
     this.addSeparator();
-
-    // Scheduled date section
     this.buildScheduledSection();
-
-    // Separator
     this.addSeparator();
-
-    // Deadline row
     this.buildDeadlineRow();
-
-    // Separator
     this.addSeparator();
 
-    // Copy task
     this.buildCopyTaskRow();
+    this.buildTransferSubmenuRow(dailyNotesEnabled);
 
-    // Dependencies and completion escape hatch
+    // Identity actions and the completion escape hatch.
     await this.buildDependencySection();
-
-    // Copy to today (only if daily notes plugin is enabled)
-    await this.buildCopyToTodayRow();
-
-    // Move to today (only if daily notes plugin is enabled)
-    await this.buildMoveToTodayRow();
-
-    // Migrate to today (only if daily notes plugin is enabled AND feature is enabled)
-    await this.buildMigrateToTodayRow();
   }
 
   private buildGoToTaskRow(): void {
@@ -314,42 +387,47 @@ export class TaskContextMenu extends BaseDialog {
       );
 
     if (!writer && !canCompleteAnyway) return;
-    this.addSeparator();
 
     if (writer) {
+      const deps: IdentityActionDeps = {
+        writer,
+        app: this.app,
+        taskStateManager: this.taskStateManager,
+        dependencyManager: this.config.dependencyManager ?? null,
+        coordinator: this.config.taskUpdateCoordinator ?? null,
+      };
+
+      this.addSeparator();
       this.focusableItems.push(
         this.createMenuRow('Copy ID', 'fingerprint', () => {
-          void this.copyTaskId(writer, task);
+          void copyTaskId(writer, task).then((result) =>
+            this.finishIdentityAction(result),
+          );
+        }),
+      );
+      this.focusableItems.push(
+        this.createMenuRow('Copy anchor', 'link', () => {
+          void copyTaskAnchor(writer, task).then((result) =>
+            this.finishIdentityAction(result),
+          );
         }),
       );
 
-      const anchorSupported =
-        !task.isTableTask &&
-        !task.path.toLowerCase().endsWith('.org') &&
-        task.sourceFormat !== 'org' &&
-        task.sourceFormat !== 'code-comment';
-      this.focusableItems.push(
-        this.createMenuRow(
-          anchorSupported ? 'Copy anchor' : 'Copy anchor (Markdown only)',
-          'link',
-          () => {
-            if (anchorSupported) void this.copyTaskAnchor(writer, task);
-            else
-              new Notice('Block anchors are available for Markdown tasks only');
-          },
-        ),
-      );
-      const blockerReference = await this.readClipboardDependency(task);
+      const blockerReference = await findClipboardDependency(deps, task);
       if (blockerReference) {
+        this.addSeparator();
         this.focusableItems.push(
           this.createMenuRow('Add copied link as blocker', 'git-branch', () => {
-            void this.addBlockerFromClipboard(task, blockerReference);
+            void addBlockerFromClipboard(deps, task, blockerReference).then(
+              (result) => this.finishIdentityAction(result),
+            );
           }),
         );
       }
     }
 
     if (canCompleteAnyway) {
+      this.addSeparator();
       this.focusableItems.push(
         this.createMenuRow('Complete anyway', 'unlock', () => {
           void this.callbacks.onCompleteAnyway?.(task);
@@ -359,122 +437,55 @@ export class TaskContextMenu extends BaseDialog {
     }
   }
 
-  private async copyTaskId(writer: TaskWriter, task: Task): Promise<void> {
-    const result = await writer.ensureTaskId(task);
-    if (result.status !== 'success' || !result.identity) {
-      new Notice(result.reason ?? 'Failed to create a task ID');
-      return;
-    }
-    try {
-      await navigator.clipboard.writeText(result.identity);
-      new Notice('Task ID copied');
-    } catch {
-      new Notice('Task ID saved, but copying to the clipboard failed');
-    }
-    this.hide();
+  private finishIdentityAction(result: IdentityActionResult): void {
+    new Notice(result.message);
+    if (result.status === 'success') this.hide();
   }
 
-  private async copyTaskAnchor(writer: TaskWriter, task: Task): Promise<void> {
-    const result = await writer.ensureBlockAnchor(task);
-    if (result.status !== 'success' || !result.link) {
-      new Notice(result.reason ?? 'Failed to create a block anchor');
-      return;
-    }
-    try {
-      await navigator.clipboard.writeText(result.link);
-      new Notice('Task anchor link copied');
-    } catch {
-      new Notice('Anchor saved, but copying to the clipboard failed');
-    }
-    this.hide();
-  }
-
-  /**
-   * Read the clipboard and return the one dependency reference it holds,
-   * or null when it does not hold exactly one ID or file-qualified block link
-   * that resolves to exactly one collected task.
-   */
-  private async readClipboardDependency(task: Task): Promise<string | null> {
-    let text: string;
-    try {
-      text = (await navigator.clipboard.readText()).trim();
-    } catch {
-      return null;
-    }
-    if (!text) return null;
-    const parsed = parseDependencyValue(text, 'markdown');
-    if (parsed.references.length !== 1 || parsed.issues.length > 0) {
-      return null;
-    }
-    const reference = parsed.references[0];
-    const dependency = parseDependencyReference(reference, 'markdown');
-    if (dependency.kind !== 'id' && dependency.kind !== 'markdown-anchor') {
-      return null;
-    }
-    return this.resolveDependencyTargets(reference, task).length === 1
-      ? reference
-      : null;
-  }
-
-  /**
-   * The collected tasks a dependency reference names: an ID match, or a
-   * file-qualified block link resolved through Obsidian's link cache.
-   */
-  private resolveDependencyTargets(reference: string, task: Task): Task[] {
-    const tasks = this.taskStateManager?.getTasks() ?? [];
-    const dependency = parseDependencyReference(reference, 'markdown');
-    if (dependency.kind === 'id') {
-      return tasks.filter((candidate) => candidate.id === dependency.id);
-    }
-    if (dependency.kind === 'markdown-anchor') {
-      const destination = this.app.metadataCache.getFirstLinkpathDest(
-        dependency.path,
-        task.path,
-      );
-      return tasks.filter(
-        (candidate) =>
-          candidate.path === destination?.path &&
-          candidate.embedReference === `^${dependency.anchor}`,
-      );
-    }
-    return [];
-  }
-
-  private async addBlockerFromClipboard(
-    task: Task,
-    reference: string,
-  ): Promise<void> {
-    const coordinator = this.config.taskUpdateCoordinator;
-    if (!coordinator) {
-      new Notice('Dependency updates are not ready yet');
-      return;
-    }
-    if (this.resolveDependencyTargets(reference, task).length !== 1) {
-      new Notice('Dependency does not resolve to exactly one task');
-      return;
-    }
-    const result = await coordinator.updateTaskDependency(task, 'add', [
-      reference,
-    ]);
-    if (result.status !== 'applied') {
-      new Notice(
-        result.status === 'failed' && result.reason
-          ? result.reason
-          : 'Failed to add the blocker',
-      );
-      return;
-    }
-    new Notice('Blocker added');
-    this.hide();
-  }
-
-  private async buildCopyToTodayRow(): Promise<void> {
+  private buildTransferSubmenuRow(dailyNotesEnabled: boolean): void {
     if (!this.containerEl || !this.task) return;
+    const availability = this.getTransferAvailability(dailyNotesEnabled);
+    if (!availability.some) return;
 
-    // Only show if daily notes plugin is enabled
-    if (!(await isDailyNotesPluginEnabled(this.app))) {
-      return;
-    }
+    const parent = this.createSubmenuRow(
+      'Copy/Move to...',
+      'arrow-right-left',
+      () => this.buildTransferSubmenu(availability),
+    );
+    parent.setAttribute('role', 'menuitem');
+    this.focusableItems.push(parent);
+  }
+
+  private getTransferAvailability(
+    dailyNotesEnabled: boolean,
+  ): TransferAvailability {
+    const migrateEnabled = !!this.config.migrateToTodayState;
+    const copyToday = dailyNotesEnabled;
+    const moveToday = dailyNotesEnabled;
+    const migrateToday = dailyNotesEnabled && migrateEnabled;
+    return {
+      copyToday,
+      moveToday,
+      migrateToday,
+      some: copyToday || moveToday || migrateToday,
+    };
+  }
+
+  private buildTransferSubmenu(availability: TransferAvailability): void {
+    const groups: Array<Array<() => void>> = [
+      availability.copyToday ? [() => this.buildCopyToTodayRow()] : [],
+      availability.moveToday ? [() => this.buildMoveToTodayRow()] : [],
+      availability.migrateToday ? [() => this.buildMigrateToTodayRow()] : [],
+    ];
+    const nonEmpty = groups.filter((group) => group.length > 0);
+    nonEmpty.forEach((group, index) => {
+      if (index > 0) this.addSeparator();
+      group.forEach((build) => build());
+    });
+  }
+
+  private buildCopyToTodayRow(): void {
+    if (!this.containerEl || !this.task) return;
 
     const row = this.createMenuRow('Copy to today', 'clipboard-paste', () => {
       if (this.task) {
@@ -486,13 +497,8 @@ export class TaskContextMenu extends BaseDialog {
     this.focusableItems.push(row);
   }
 
-  private async buildMoveToTodayRow(): Promise<void> {
+  private buildMoveToTodayRow(): void {
     if (!this.containerEl || !this.task) return;
-
-    // Only show if daily notes plugin is enabled
-    if (!(await isDailyNotesPluginEnabled(this.app))) {
-      return;
-    }
 
     const row = this.createMenuRow('Move to today', 'arrow-right', () => {
       if (this.task) {
@@ -504,18 +510,8 @@ export class TaskContextMenu extends BaseDialog {
     this.focusableItems.push(row);
   }
 
-  private async buildMigrateToTodayRow(): Promise<void> {
+  private buildMigrateToTodayRow(): void {
     if (!this.containerEl || !this.task) return;
-
-    // Only show if daily notes plugin is enabled AND migrate state keyword is set
-    if (!(await isDailyNotesPluginEnabled(this.app))) {
-      return;
-    }
-
-    // Check if migrate state keyword is configured
-    if (!this.config.migrateToTodayState) {
-      return;
-    }
 
     const row = this.createMenuRow('Migrate to today', 'arrow-up-right', () => {
       if (this.task) {
@@ -712,11 +708,12 @@ export class TaskContextMenu extends BaseDialog {
     iconName: string,
     onClick: () => void,
   ): HTMLElement {
-    if (!this.containerEl) {
+    const container = this.activeMenuContainer;
+    if (!container) {
       throw new Error('Container element not initialized');
     }
 
-    const row = this.containerEl.createDiv({
+    const row = container.createDiv({
       cls: 'menu-item todoseq-context-menu-row',
       attr: {
         tabindex: '-1',
@@ -751,10 +748,163 @@ export class TaskContextMenu extends BaseDialog {
   }
 
   private addSeparator(): void {
-    if (!this.containerEl) return;
-    this.containerEl.createDiv({
+    const container = this.activeMenuContainer;
+    if (!container) return;
+    container.createDiv({
       cls: 'menu-separator',
+      attr: { role: 'separator' },
     });
+  }
+
+  // ─── Submenu levels ────────────────────────────────────────────
+
+  private get activeMenuContainer(): HTMLElement | null {
+    return this.menuStack[this.menuStack.length - 1] ?? this.containerEl;
+  }
+
+  private createSubmenuRow(
+    label: string,
+    iconName: string,
+    build: () => void,
+  ): HTMLElement {
+    let row: HTMLElement | null = null;
+    const created = this.createMenuRow(label, iconName, () => {
+      if (row) this.toggleSubmenu(row, build);
+    });
+    row = created;
+    created.addClass('todoseq-context-menu-submenu-parent');
+    created.setAttribute('aria-haspopup', 'menu');
+    created.setAttribute('aria-expanded', 'false');
+    const chevron = created.createSpan({
+      cls: 'todoseq-context-menu-row-chevron',
+    });
+    setIcon(chevron, 'chevron-right');
+    created.addEventListener('mouseenter', () => {
+      if (!this.submenuEl || this.submenuParentRow !== created) {
+        this.openSubmenu(created, build, false);
+      }
+    });
+    return created;
+  }
+
+  private toggleSubmenu(parent: HTMLElement, build: () => void): void {
+    if (this.submenuEl && this.submenuParentRow === parent) {
+      this.closeSubmenu(true);
+    } else {
+      this.openSubmenu(parent, build, true);
+    }
+  }
+
+  private openSubmenu(
+    parent: HTMLElement,
+    build: () => void,
+    focusFirst: boolean,
+  ): void {
+    if (!this.containerEl) return;
+    if (this.submenuEl && this.submenuParentRow === parent) {
+      if (focusFirst) this.focusFirstChild();
+      return;
+    }
+    this.closeSubmenu(false);
+
+    const last = this.levelFocusedIndex.length - 1;
+    if (last >= 0) this.levelFocusedIndex[last] = this.focusedIndex;
+
+    const submenu = this.containerEl.createDiv({
+      cls: 'menu todoseq-context-menu-submenu',
+      attr: { role: 'menu', 'aria-label': parent.textContent ?? 'Submenu' },
+    });
+    const inline = isPhoneDevice();
+    if (inline) {
+      submenu.addClass('is-inline');
+      parent.insertAdjacentElement('afterend', submenu);
+    }
+
+    this.submenuEl = submenu;
+    this.submenuParentRow = parent;
+    parent.setAttribute('aria-expanded', 'true');
+    this.menuStack.push(submenu);
+    this.levelFocusables.push([]);
+    this.levelFocusedIndex.push(-1);
+    this.focusableItems = this.levelFocusables[this.levelFocusables.length - 1];
+    this.focusedIndex = -1;
+
+    build();
+
+    if (!inline) this.positionSubmenu(parent, submenu);
+    if (focusFirst) this.focusFirstChild();
+  }
+
+  private positionSubmenu(parent: HTMLElement, submenu: HTMLElement): void {
+    if (!this.containerEl) return;
+    const win = ownerWindowOf(this.containerEl);
+    const containerRect = this.containerEl.getBoundingClientRect();
+    const parentRect = parent.getBoundingClientRect();
+    const margin = 8;
+
+    submenu.addClass('is-measuring');
+    submenu.setCssProps({
+      maxHeight: `${Math.max(120, win.innerHeight - margin * 2)}px`,
+    });
+
+    const rect = submenu.getBoundingClientRect();
+    let left = parentRect.right - containerRect.left;
+    let top = parentRect.top - containerRect.top;
+
+    if (parentRect.right + rect.width > win.innerWidth - margin) {
+      left = parentRect.left - containerRect.left - rect.width;
+    }
+    if (left + containerRect.left < margin) {
+      left = margin - containerRect.left;
+    }
+    if (top + rect.height > win.innerHeight - margin) {
+      top = parentRect.bottom - containerRect.top - rect.height;
+    }
+    if (top + containerRect.top < margin) {
+      top = margin - containerRect.top;
+    }
+
+    submenu.setCssProps({
+      left: `${left}px`,
+      top: `${top}px`,
+    });
+    submenu.removeClass('is-measuring');
+  }
+
+  private closeSubmenu(returnFocus: boolean): void {
+    const submenu = this.submenuEl;
+    const parent = this.submenuParentRow;
+    if (!submenu || !parent) return;
+
+    submenu.remove();
+    this.submenuEl = null;
+    this.submenuParentRow = null;
+    parent.setAttribute('aria-expanded', 'false');
+    this.menuStack.pop();
+    this.levelFocusables.pop();
+    this.levelFocusedIndex.pop();
+
+    const last = this.levelFocusables.length - 1;
+    this.focusableItems = this.levelFocusables[last] ?? this.focusableItems;
+    this.focusedIndex = this.levelFocusedIndex[last] ?? -1;
+
+    if (returnFocus) {
+      if (this.focusedIndex < 0) {
+        const index = this.focusableItems.indexOf(parent);
+        this.focusedIndex = index >= 0 ? index : 0;
+      }
+      const item = this.focusableItems[this.focusedIndex];
+      item?.addClass('is-focused');
+      item?.focus();
+    }
+  }
+
+  private focusFirstChild(): void {
+    if (this.focusableItems.length === 0) return;
+    this.focusedIndex = 0;
+    const item = this.focusableItems[0];
+    item.addClass('is-focused');
+    item.focus();
   }
 
   private getScheduledDateOptions(): ScheduledDateOption[] {

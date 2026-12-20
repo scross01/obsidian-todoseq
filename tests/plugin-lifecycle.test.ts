@@ -1,6 +1,7 @@
 import { PluginLifecycleManager } from '../src/plugin-lifecycle';
 import { PropertySearchEngine } from '../src/services/property-search-engine';
 import { createBaseSettings } from './helpers/test-helper';
+import { MarkdownView } from 'obsidian';
 
 // Mock obsidian
 jest.mock('obsidian', () => ({
@@ -235,6 +236,7 @@ describe('PluginLifecycleManager', () => {
         getRevision: jest.fn().mockReturnValue(0),
         getCommittedRevision: jest.fn().mockReturnValue(0),
         subscribe: jest.fn().mockReturnValue(jest.fn()),
+        findTaskByPathAndLine: jest.fn().mockReturnValue(undefined),
       },
       vaultScanner: null,
       propertySearchEngine: null,
@@ -433,6 +435,40 @@ describe('PluginLifecycleManager', () => {
       expect((override![0] as { name: string }).name).toBe(
         'Complete anyway (blocked task)',
       );
+    });
+
+    it('registers the identity commands and disables them without a task', async () => {
+      await lifecycleManager.onload();
+      const calls = (pluginMock.addCommand as jest.Mock).mock.calls;
+      const expected: Record<string, string> = {
+        'copy-task-id': 'Copy task ID',
+        'copy-task-anchor': 'Copy task anchor',
+        'add-copied-link-as-blocker': 'Add copied link as blocker',
+      };
+
+      for (const [id, name] of Object.entries(expected)) {
+        const command = calls.find(
+          (call) => (call[0] as { id: string }).id === id,
+        )?.[0] as {
+          name: string;
+          editorCheckCallback: (
+            checking: boolean,
+            editor: { getCursor: () => { line: number } },
+            ctx: unknown,
+          ) => boolean;
+        };
+        expect(command).toBeDefined();
+        expect(command.name).toBe(name);
+
+        const view = new (MarkdownView as unknown as new () => object)();
+        expect(
+          command.editorCheckCallback(
+            false,
+            { getCursor: () => ({ line: 0 }) },
+            view,
+          ),
+        ).toBe(false);
+      }
     });
 
     it('should add settings tab', async () => {

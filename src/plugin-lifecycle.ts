@@ -42,6 +42,12 @@ import {
   smartDateHighlightPlugin,
 } from './view/editor-extensions/smart-date-extension';
 import { DisposalRegistry } from './utils/disposal-registry';
+import {
+  addBlockerFromClipboard,
+  copyTaskAnchor,
+  copyTaskId,
+  type IdentityActionResult,
+} from './services/task-identity-actions';
 
 /** Window flag key to detect hot reload vs fresh Obsidian startup */
 const TODOSEQ_HOT_RELOAD_FLAG = '__todoseq_wasUnloaded';
@@ -59,6 +65,44 @@ export class PluginLifecycleManager {
   private disposals = new DisposalRegistry();
 
   constructor(private plugin: TodoTracker) {}
+
+  /**
+   * Register an editor command that runs an identity action on the task under
+   * the cursor. The menu and the command palette share the action functions.
+   */
+  private registerIdentityCommand(
+    id: string,
+    name: string,
+    icon: string,
+    run: (task: Task, writer: TaskWriter) => Promise<IdentityActionResult>,
+    needsCoordinator = false,
+  ): void {
+    this.plugin.addCommand({
+      id,
+      name,
+      icon,
+      editorCheckCallback: (
+        checking: boolean,
+        editor: Editor,
+        ctx: MarkdownView | MarkdownFileInfo,
+      ) => {
+        if (!(ctx instanceof MarkdownView)) return false;
+        const writer = this.plugin.taskEditor;
+        const task = this.plugin.taskStateManager.findTaskByPathAndLine(
+          ctx.file?.path ?? '',
+          editor.getCursor().line,
+        );
+        if (!writer || !task) return false;
+        if (needsCoordinator && !this.plugin.taskUpdateCoordinator)
+          return false;
+        if (checking) return true;
+        void run(task, writer).then((result) => {
+          new Notice(result.message);
+        });
+        return true;
+      },
+    });
+  }
 
   /**
    * Obsidian lifecycle method called when the plugin is loaded.
@@ -380,6 +424,37 @@ export class PluginLifecycleManager {
         return true;
       },
     });
+
+    // Identity actions, shared with the task context menu.
+    this.registerIdentityCommand(
+      'copy-task-id',
+      'Copy task ID',
+      'fingerprint',
+      (task, writer) => copyTaskId(writer, task),
+    );
+    this.registerIdentityCommand(
+      'copy-task-anchor',
+      'Copy task anchor',
+      'link',
+      (task, writer) => copyTaskAnchor(writer, task),
+    );
+    this.registerIdentityCommand(
+      'add-copied-link-as-blocker',
+      'Add copied link as blocker',
+      'git-branch',
+      (task, writer) =>
+        addBlockerFromClipboard(
+          {
+            writer,
+            app: this.plugin.app,
+            taskStateManager: this.plugin.taskStateManager,
+            dependencyManager: this.plugin.taskDependencyManager,
+            coordinator: this.plugin.taskUpdateCoordinator,
+          },
+          task,
+        ),
+      true,
+    );
 
     // Add editor command to cycle task state
     this.plugin.addCommand({

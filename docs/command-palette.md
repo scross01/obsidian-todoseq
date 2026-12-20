@@ -13,6 +13,9 @@ TODOseq adds the commands below to Obsidian's Command Palette. Each can also be 
 - TODOseq: Undo last archive run
 - TODOseq: Toggle task state _(editor only)_
 - TODOseq: Complete anyway (blocked task) _(editor only)_
+- TODOseq: Copy task ID _(editor only)_
+- TODOseq: Copy task anchor _(editor only)_
+- TODOseq: Add copied link as blocker _(editor only)_
 - TODOseq: Cycle task state _(editor only)_
 - TODOseq: Copy task to today _(editor only)_
 - TODOseq: Move task to today _(editor only)_
@@ -84,6 +87,24 @@ Completes the task at the cursor even though a dependency still blocks it, movin
 **Availability**: Only when the cursor is on an incomplete task that is currently blocked.
 
 See [Completion enforcement and task actions](task-dependencies.md#completion-enforcement-and-task-actions).
+
+### Copy task ID
+
+Copies the ID of the task at the cursor, creating and saving one first when the task has none. This is the command-palette form of **Copy ID** in the task context menu.
+
+**Availability**: Only when the cursor is on a task.
+
+### Copy task anchor
+
+Copies a file-qualified block-anchor link for the task at the cursor, creating and saving the anchor first when needed. Available for Markdown task lines only. This is the command-palette form of **Copy anchor** in the task context menu.
+
+**Availability**: Only when the cursor is on a Markdown task.
+
+### Add copied link as blocker
+
+Adds the ID or block-anchor link on the clipboard as a blocker of the task at the cursor. The clipboard must hold exactly one reference that resolves to exactly one collected task. This is the command-palette form of **Add copied link as blocker** in the task context menu.
+
+**Availability**: Only when the cursor is on a task and the dependency coordinator is ready.
 
 ### Cycle task state
 
