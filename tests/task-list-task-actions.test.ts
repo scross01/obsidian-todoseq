@@ -93,6 +93,36 @@ describe('TaskListTaskActions page transfer', () => {
     expect(messages()).toContain('Task moved to today daily note');
   });
 
+  it('copies a task to the chosen page', async () => {
+    await actions.copyTaskToPage(task, target);
+
+    expect(transferTask).toHaveBeenCalledWith(task, target, 'copy');
+    expect(messages()).toContain('Task copied to Other');
+  });
+
+  it('migrates a task to the chosen page', async () => {
+    await actions.migrateTaskToPage(task, target);
+
+    expect(transferTask).toHaveBeenCalledWith(task, target, 'migrate');
+    expect(messages()).toContain('Task migrated to Other');
+  });
+
+  it('reports a copied task that is already in the chosen note', async () => {
+    transferTask.mockResolvedValue({ status: 'already-there' });
+
+    await actions.copyTaskToPage(task, target);
+
+    expect(messages()).toContain('Task is already in this note');
+  });
+
+  it('reports a migrate destination that could not be written', async () => {
+    transferTask.mockResolvedValue({ status: 'destination-failed' });
+
+    await actions.migrateTaskToPage(task, target);
+
+    expect(messages()).toContain('Failed to write to Other');
+  });
+
   it('reports a missing writer', async () => {
     const plugin = { taskEditor: null, app: {} } as unknown as TodoTracker;
     const noWriter = new TaskListTaskActions({

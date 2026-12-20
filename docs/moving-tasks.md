@@ -8,7 +8,7 @@ Some copy/move actions require a daily-note provider: the Daily Notes core plugi
 
 Copy, move and drag-and-drop take the whole task block: the task line, its consecutive metadata lines and its indented child tasks. Metadata means `SCHEDULED:`, `DEADLINE:`, `CLOSED:`, `STARTED:` and `DESCRIPTION:` lines directly below the task — no blank line or prose in between. A line that is not one of those ends the block, so a sibling task or paragraph is never dragged along.
 
-Migrate to Today is the exception: the copy keeps the full block, while the source line keeps `STARTED:`, `CLOSED:` and `DESCRIPTION:` and loses only the `SCHEDULED:` and `DEADLINE:` dates it is moving to the new copy.
+Migrate is the exception: the copy keeps the full block, while the source line keeps `STARTED:`, `CLOSED:` and `DESCRIPTION:` and loses only the `SCHEDULED:` and `DEADLINE:` dates it is moving to the new copy. This applies to both today and another page.
 
 A task with an `ID` or block anchor keeps it, and the references TODOseq can find are updated to follow the task. See [Task IDs and Anchors](task-ids.md) for how identities work and what [Task Dependencies](task-dependencies.md#moving-and-copying-tasks) does with them.
 
@@ -19,6 +19,10 @@ Copy puts the task text on the clipboard and leaves the note unchanged.
 ## Copy to today
 
 Copy to Today adds a copy to today's daily note and leaves the original where it is.
+
+## Copy to another page
+
+**Copy to...** in the **Copy/Move to...** submenu opens the same searchable note list and adds a copy of the whole task block to the chosen note, leaving the original in place. A copied task with an ID or block anchor gets a new identity so the copy never competes with the original.
 
 ## Move to today
 
@@ -71,6 +75,10 @@ A keyword plus text, such as `ARCHIVED (moved)`, adds context:
 
 ARCHIVED (moved) Review project timeline
 ```
+
+## Migrate to another page
+
+**Migrate to...** in the **Copy/Move to...** submenu copies the task to the chosen note and replaces the original's keyword with the configured [migrated state keyword](settings.md#migrated-state-keyword), exactly like Migrate to Today. It is available only when that keyword is configured.
 
 ## If something goes wrong
 

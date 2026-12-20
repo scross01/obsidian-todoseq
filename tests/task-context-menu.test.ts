@@ -77,14 +77,19 @@ jest.mock('../src/view/components/date-picker-menu', () => ({
   }),
 }));
 
-let capturedPageModalOptions: { onChoose: (file: unknown) => void } | null =
-  null;
+let capturedPageModalOptions: {
+  action: string;
+  onChoose: (file: unknown) => void;
+} | null = null;
 const pageModalOpen = jest.fn();
-jest.mock('../src/view/components/move-task-page-modal', () => ({
-  MoveTaskPageModal: jest
+jest.mock('../src/view/components/task-page-picker-modal', () => ({
+  TaskPagePickerModal: jest
     .fn()
     .mockImplementation(
-      (_app: unknown, opts: { onChoose: (file: unknown) => void }) => {
+      (
+        _app: unknown,
+        opts: { action: string; onChoose: (file: unknown) => void },
+      ) => {
         capturedPageModalOptions = opts;
         return { open: pageModalOpen, close: jest.fn() };
       },
@@ -1280,6 +1285,7 @@ describe('TaskContextMenu', () => {
         expect(pageMenu.isVisible()).toBe(false);
         expect(pageModalOpen).toHaveBeenCalled();
         expect(capturedPageModalOptions).not.toBeNull();
+        expect(capturedPageModalOptions!.action).toBe('move');
 
         const fakeFile = { path: 'notes/target.md' };
         capturedPageModalOptions!.onChoose(fakeFile);
@@ -1306,6 +1312,134 @@ describe('TaskContextMenu', () => {
             .querySelector('.todoseq-context-menu-submenu')!
             .querySelectorAll('.menu-separator').length,
         ).toBe(0);
+      } finally {
+        pageMenu.cleanup();
+      }
+    });
+  });
+
+  describe('Copy to... and Migrate to... rows', () => {
+    const copyPage = jest.fn();
+    const migratePage = jest.fn();
+
+    const submenuLabels = (): Array<string | null> =>
+      Array.from(
+        activeDocument.querySelectorAll(
+          '.todoseq-context-menu-submenu .todoseq-context-menu-row-label',
+        ),
+      ).map((label) => label.textContent);
+
+    const findRow = (label: string): HTMLElement | undefined =>
+      Array.from(
+        activeDocument.querySelectorAll<HTMLElement>(
+          '.todoseq-context-menu-row',
+        ),
+      ).find(
+        (candidate) =>
+          candidate.querySelector('.todoseq-context-menu-row-label')
+            ?.textContent === label,
+      );
+
+    const openMenuWith = async (
+      extra: Partial<TaskContextMenuCallbacks> = {},
+      migrateState?: string,
+    ): Promise<TaskContextMenu> => {
+      const pageMenu = new TaskContextMenu(
+        { ...callbacks, ...extra },
+        { ...config, migrateToTodayState: migrateState },
+        app,
+      );
+      await pageMenu.show(task, { x: 100, y: 100 });
+      openTransferSubmenu();
+      return pageMenu;
+    };
+
+    beforeEach(() => {
+      pageModalOpen.mockClear();
+      copyPage.mockClear();
+      migratePage.mockClear();
+      capturedPageModalOptions = null;
+    });
+
+    it('is hidden without the callbacks', async () => {
+      mockDailyNotesEnabled = true;
+      const pageMenu = await openMenuWith();
+      try {
+        expect(submenuLabels()).not.toContain('Copy to...');
+        expect(submenuLabels()).not.toContain('Migrate to...');
+      } finally {
+        pageMenu.cleanup();
+      }
+    });
+
+    it('opens the copy picker from the Copy group', async () => {
+      mockDailyNotesEnabled = true;
+      const pageMenu = await openMenuWith({ onCopyTaskToPage: copyPage });
+      try {
+        const labels = submenuLabels();
+        expect(labels.indexOf('Copy to...')).toBe(
+          labels.indexOf('Copy to today') + 1,
+        );
+
+        findRow('Copy to...')!.click();
+        await Promise.resolve();
+        await Promise.resolve();
+
+        expect(pageMenu.isVisible()).toBe(false);
+        expect(capturedPageModalOptions!.action).toBe('copy');
+        const fakeFile = { path: 'notes/target.md' };
+        capturedPageModalOptions!.onChoose(fakeFile);
+        expect(copyPage).toHaveBeenCalledWith(task, fakeFile);
+      } finally {
+        pageMenu.cleanup();
+      }
+    });
+
+    it('hides Migrate to... without the migrate keyword', async () => {
+      mockDailyNotesEnabled = true;
+      const pageMenu = await openMenuWith({
+        onMigrateTaskToPage: migratePage,
+      });
+      try {
+        expect(submenuLabels()).not.toContain('Migrate to...');
+      } finally {
+        pageMenu.cleanup();
+      }
+    });
+
+    it('opens the migrate picker from the Migrate group', async () => {
+      mockDailyNotesEnabled = true;
+      const pageMenu = await openMenuWith(
+        { onMigrateTaskToPage: migratePage },
+        'DONE',
+      );
+      try {
+        const labels = submenuLabels();
+        expect(labels.indexOf('Migrate to...')).toBe(
+          labels.indexOf('Migrate to today') + 1,
+        );
+
+        findRow('Migrate to...')!.click();
+        await Promise.resolve();
+        await Promise.resolve();
+
+        expect(capturedPageModalOptions!.action).toBe('migrate');
+        const fakeFile = { path: 'notes/target.md' };
+        capturedPageModalOptions!.onChoose(fakeFile);
+        expect(migratePage).toHaveBeenCalledWith(task, fakeFile);
+      } finally {
+        pageMenu.cleanup();
+      }
+    });
+
+    it('shows Migrate to... without daily notes when the keyword is set', async () => {
+      mockDailyNotesEnabled = false;
+      const pageMenu = await openMenuWith(
+        { onMigrateTaskToPage: migratePage },
+        'DONE',
+      );
+      try {
+        expect(submenuLabels()).toEqual(['Migrate to...']);
       } finally {
         pageMenu.cleanup();
       }

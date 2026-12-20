@@ -133,7 +133,7 @@ The date picker adds a calendar view, a time picker and repeat options.
 
 - **Copy** - Copy the task text to your clipboard. This includes the task keyword, priority, and task text, making it easy to paste the task elsewhere.
 
-- **Copy/Move to...** - Opens a submenu of transfer actions, grouped by what happens to the original task: **Copy** keeps it, **Move** removes it, and **Migrate** replaces its keyword with the configured migrated state. Each group starts with its `today` row (requires the Daily Notes plugin) and, when a page picker is available, a `...` row that opens a searchable list of notes.
+- **Copy/Move to...** - Opens a submenu of transfer actions, grouped by what happens to the original task: **Copy** keeps it, **Move** removes it, and **Migrate** replaces its keyword with the configured migrated state. Each group has a `today` row (requires the Daily Notes plugin) and a `...` row that opens a searchable list of notes.
 
 - **Copy ID** / **Copy anchor** - Copy a stable reference to the task for links, embeds or a dependency. See [Task IDs and Anchors](task-ids.md).
 
@@ -143,11 +143,15 @@ Inside **Copy/Move to...**:
 
 - **Copy to today** - Copy the task to the end of today's daily note, keeping the original in place. Requires the Daily Notes plugin.
 
+- **Copy to...** - Copy the task to any note chosen from a searchable list, keeping the original in place.
+
 - **Move to today** - Remove the task from its note and append it to today's daily note. Requires the Daily Notes plugin.
 
 - **Move to...** - Choose any note from a searchable list (currently open notes first) and move the task there. Does not require the Daily Notes plugin.
 
 - **Migrate to today** - Copy the task to today's daily note and replace the original's keyword with the configured [migrated state keyword](settings.md#migrated-state-keyword). Requires the Daily Notes plugin and a configured keyword.
+
+- **Migrate to...** - Copy the task to any note chosen from a searchable list and replace the original's keyword with the configured migrated state keyword. Requires a configured keyword.
 
 The context menu supports keyboard navigation with arrow keys and Enter to select options, and can be dismissed with Escape. On mobile devices, long-press on a task row opens the context menu. When opened from the phone sidebar (or a pop-out window) the menu and its date picker stay in that document, so they stay centered, keep working from the keyboard, and dismiss when the sidebar scrolls. On phones, the menu for changing a task's state uses the device's native menu.
 
