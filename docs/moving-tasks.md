@@ -24,6 +24,10 @@ Copy to Today adds a copy to today's daily note and leaves the original where it
 
 Move to Today appends the task to today's daily note and deletes it from its original file.
 
+## Move to another page
+
+**Move to...** in the **Copy/Move to...** submenu opens a searchable list of every note, with the notes currently open listed first. Choosing a page appends the whole task block there and removes it from the source. Unlike the today actions it does not require the Daily Notes plugin. IDs, anchors and references are preserved and repaired exactly as with Move to today, and picking the note the task is already in reports that it is already there.
+
 ## Migrate to today
 
 Migrate to Today copies the task to today's daily note and replaces the original's keyword with a custom state, marking it as moved or archived in place.

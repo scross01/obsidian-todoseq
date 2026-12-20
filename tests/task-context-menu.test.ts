@@ -77,6 +77,20 @@ jest.mock('../src/view/components/date-picker-menu', () => ({
   }),
 }));
 
+let capturedPageModalOptions: { onChoose: (file: unknown) => void } | null =
+  null;
+const pageModalOpen = jest.fn();
+jest.mock('../src/view/components/move-task-page-modal', () => ({
+  MoveTaskPageModal: jest
+    .fn()
+    .mockImplementation(
+      (_app: unknown, opts: { onChoose: (file: unknown) => void }) => {
+        capturedPageModalOptions = opts;
+        return { open: pageModalOpen, close: jest.fn() };
+      },
+    ),
+}));
+
 describe('TaskContextMenu', () => {
   let menu: TaskContextMenu;
   let callbacks: TaskContextMenuCallbacks;
@@ -1190,6 +1204,110 @@ describe('TaskContextMenu', () => {
         ).not.toBeNull();
       } finally {
         mockIsPhoneDevice = false;
+      }
+    });
+  });
+
+  describe('Move to... row', () => {
+    const movePage = jest.fn();
+
+    const submenuLabels = (): Array<string | null> =>
+      Array.from(
+        activeDocument.querySelectorAll(
+          '.todoseq-context-menu-submenu .todoseq-context-menu-row-label',
+        ),
+      ).map((label) => label.textContent);
+
+    beforeEach(() => {
+      pageModalOpen.mockClear();
+      movePage.mockClear();
+      capturedPageModalOptions = null;
+    });
+
+    it('is hidden without the callback', async () => {
+      mockDailyNotesEnabled = true;
+      await menu.show(task, { x: 100, y: 100 });
+      openTransferSubmenu();
+
+      expect(submenuLabels()).not.toContain('Move to...');
+    });
+
+    it('sits after Move to today in the Move group', async () => {
+      mockDailyNotesEnabled = true;
+      const pageMenu = new TaskContextMenu(
+        { ...callbacks, onMoveTaskToPage: movePage },
+        config,
+        app,
+      );
+      try {
+        await pageMenu.show(task, { x: 100, y: 100 });
+        openTransferSubmenu();
+
+        const labels = submenuLabels();
+        expect(labels.indexOf('Move to...')).toBe(
+          labels.indexOf('Move to today') + 1,
+        );
+        expect(labels).not.toContain('Migrate to...');
+      } finally {
+        pageMenu.cleanup();
+      }
+    });
+
+    it('opens the picker, hides the menu and routes the chosen file', async () => {
+      mockDailyNotesEnabled = true;
+      const pageMenu = new TaskContextMenu(
+        { ...callbacks, onMoveTaskToPage: movePage },
+        config,
+        app,
+      );
+      try {
+        await pageMenu.show(task, { x: 100, y: 100 });
+        openTransferSubmenu();
+        const row = Array.from(
+          activeDocument.querySelectorAll<HTMLElement>(
+            '.todoseq-context-menu-row',
+          ),
+        ).find(
+          (candidate) =>
+            candidate.querySelector('.todoseq-context-menu-row-label')
+              ?.textContent === 'Move to...',
+        );
+        expect(row).toBeDefined();
+        row!.click();
+        await Promise.resolve();
+        await Promise.resolve();
+
+        expect(pageMenu.isVisible()).toBe(false);
+        expect(pageModalOpen).toHaveBeenCalled();
+        expect(capturedPageModalOptions).not.toBeNull();
+
+        const fakeFile = { path: 'notes/target.md' };
+        capturedPageModalOptions!.onChoose(fakeFile);
+        expect(movePage).toHaveBeenCalledWith(task, fakeFile);
+      } finally {
+        pageMenu.cleanup();
+      }
+    });
+
+    it('renders alone in the Move group when daily notes is disabled', async () => {
+      mockDailyNotesEnabled = false;
+      const pageMenu = new TaskContextMenu(
+        { ...callbacks, onMoveTaskToPage: movePage },
+        config,
+        app,
+      );
+      try {
+        await pageMenu.show(task, { x: 100, y: 100 });
+        openTransferSubmenu();
+
+        expect(submenuLabels()).toEqual(['Move to...']);
+        expect(
+          activeDocument
+            .querySelector('.todoseq-context-menu-submenu')!
+            .querySelectorAll('.menu-separator').length,
+        ).toBe(0);
+      } finally {
+        pageMenu.cleanup();
       }
     });
   });
