@@ -4,15 +4,12 @@ import { Task, WarningPeriodInfo } from '../types/task';
 import TodoTracker from '../main';
 import { detectListMarker } from '../utils/patterns';
 import { KeywordManager } from '../utils/keyword-manager';
-import {
-  getTaskRemovalRange,
-  modifyLinesForMigration,
-  readTaskBlockFromLines,
-} from '../utils/task-sub-bullets';
+import { readTaskBlockFromLines } from '../utils/task-sub-bullets';
 import {
   getStateTransitionManager,
   type TaskUpdateOutcome,
 } from './task-update-coordinator';
+import type { TaskTransferResult } from './task-writer';
 import {
   getTodayDailyNote,
   isDailyNotesPluginEnabledSync,
@@ -34,6 +31,7 @@ import {
   relocateBlockAnchorInEditor,
 } from '../utils/task-block-anchor';
 import { TaskContextMenu } from '../view/components/task-context-menu';
+import { showReferenceRepairNotice } from '../view/components/reference-repair-notice';
 import {
   DatePicker,
   DatePickerMode,
@@ -1381,20 +1379,26 @@ export class EditorController {
         // before reading content, so we never use stale parsed data
         this.cleanSlashCommandFromEditorLine(editor, lineNumber);
 
-        // Re-read from the now-cleaned editor
-        const editorContent = editor.getValue();
-        const editorLines = editorContent.split('\n');
-        const allLines = readTaskBlockFromLines(editorLines, task);
+        const cleanedLine = editor.getLine(lineNumber);
+        const taskToTransfer =
+          this.parseTaskFromLine(
+            cleanedLine,
+            lineNumber,
+            view.file?.path || '',
+          ) ?? task;
 
-        const currentContent = await this.plugin.app.vault.read(todayNote);
-        const newContent =
-          currentContent.trimEnd() + '\n\n' + allLines.join('\n') + '\n';
+        const writer = this.plugin.taskEditor;
+        if (!writer) {
+          new Notice('Failed to write task');
+          return;
+        }
 
-        // Write the updated content back to the file
-        await this.plugin.app.vault.modify(todayNote, newContent);
-
-        // Show notification
-        new Notice('Task copied to today daily note');
+        const result = await writer.transferTask(
+          taskToTransfer,
+          todayNote,
+          'copy',
+        );
+        this.notifyEditorTransferResult(result, 'copy');
       } catch (error) {
         console.error('[TODOseq] Failed to copy task to today:', error);
         new Notice('Failed to copy task to today');
@@ -1535,22 +1539,26 @@ export class EditorController {
         // Remove any slash command text directly from the editor line
         this.cleanSlashCommandFromEditorLine(editor, lineNumber);
 
-        const fileContent = editor.getValue();
-        const fileLines = fileContent.split('\n');
-        const allLines = readTaskBlockFromLines(fileLines, task);
+        const cleanedLine = editor.getLine(lineNumber);
+        const taskToTransfer =
+          this.parseTaskFromLine(
+            cleanedLine,
+            lineNumber,
+            view.file?.path || '',
+          ) ?? task;
 
-        const todayContent = await this.plugin.app.vault.read(todayNote);
-        const newTodayContent =
-          todayContent.trimEnd() + '\n\n' + allLines.join('\n') + '\n';
-        await this.plugin.app.vault.modify(todayNote, newTodayContent);
-
-        const { start, end } = getTaskRemovalRange(fileLines, task);
-        for (let i = end; i >= start; i--) {
-          editor.replaceRange('', { line: i, ch: 0 }, { line: i + 1, ch: 0 });
+        const writer = this.plugin.taskEditor;
+        if (!writer) {
+          new Notice('Failed to write task');
+          return;
         }
 
-        // Show notification
-        new Notice('Task moved to today daily note');
+        const result = await writer.transferTask(
+          taskToTransfer,
+          todayNote,
+          'move',
+        );
+        this.notifyEditorTransferResult(result, 'move');
       } catch (error) {
         console.error('[TODOseq] Failed to move task to today:', error);
         new Notice('Failed to move task to today');
@@ -1618,9 +1626,6 @@ export class EditorController {
       return false;
     }
 
-    // Get the migrated state keyword from settings
-    const migrateState = this.plugin.settings.migrateToTodayState;
-
     // Perform the async operation without waiting
     void (async () => {
       try {
@@ -1640,35 +1645,26 @@ export class EditorController {
         // Remove any slash command text directly from the editor line
         this.cleanSlashCommandFromEditorLine(editor, lineNumber);
 
-        const fileContent = editor.getValue();
-        const fileLines = fileContent.split('\n');
-        const allLines = readTaskBlockFromLines(fileLines, task);
+        const cleanedLine = editor.getLine(lineNumber);
+        const taskToTransfer =
+          this.parseTaskFromLine(
+            cleanedLine,
+            lineNumber,
+            view.file?.path || '',
+          ) ?? task;
 
-        const todayContent = await this.plugin.app.vault.read(todayNote);
-        const newTodayContent =
-          todayContent.trimEnd() + '\n\n' + allLines.join('\n') + '\n';
-        await this.plugin.app.vault.modify(todayNote, newTodayContent);
-
-        const taskKeyword = task.state || 'TODO';
-        const modified = modifyLinesForMigration(
-          fileLines,
-          lineNumber,
-          taskKeyword,
-          migrateState,
-        );
-
-        const updatedSource = modified.join('\n');
-        const currentSource = fileContent;
-        if (updatedSource !== currentSource) {
-          const cursor = editor.getCursor();
-          editor.setValue(updatedSource);
-          if (cursor.line < editor.lineCount()) {
-            editor.setCursor(cursor);
-          }
+        const writer = this.plugin.taskEditor;
+        if (!writer) {
+          new Notice('Failed to write task');
+          return;
         }
 
-        // Show notification
-        new Notice('Task migrated to today daily note');
+        const result = await writer.transferTask(
+          taskToTransfer,
+          todayNote,
+          'migrate',
+        );
+        this.notifyEditorTransferResult(result, 'migrate');
       } catch (error) {
         console.error('[TODOseq] Failed to migrate task to today:', error);
         new Notice('Failed to migrate task to today');
@@ -1676,6 +1672,56 @@ export class EditorController {
     })();
 
     return true;
+  }
+
+  private notifyEditorTransferResult(
+    result: TaskTransferResult,
+    action: 'copy' | 'move' | 'migrate',
+  ): void {
+    const successMessage =
+      action === 'copy'
+        ? 'Task copied to today daily note'
+        : action === 'move'
+          ? 'Task moved to today daily note'
+          : 'Task migrated to today daily note';
+    const failureMessage =
+      action === 'copy'
+        ? 'Failed to copy task to today'
+        : action === 'move'
+          ? 'Failed to move task to today'
+          : 'Failed to migrate task to today';
+
+    switch (result.status) {
+      case 'success':
+        new Notice(successMessage);
+        break;
+      case 'already-there':
+        new Notice('Task is already on today daily note');
+        break;
+      case 'stale-source':
+        new Notice('Task has changed; please try again');
+        break;
+      case 'destination-failed':
+        new Notice(failureMessage);
+        break;
+      case 'partial':
+        new Notice('Task copied, but the original could not be updated');
+        break;
+      case 'partial-references': {
+        const failed =
+          result.referenceRepairs?.reduce(
+            (total, report) => total + report.failed.length,
+            0,
+          ) ?? 0;
+        showReferenceRepairNotice(
+          this.plugin.taskEditor,
+          failed,
+          result.unreadablePaths,
+          result.referenceDiscoveryFailed,
+        );
+        break;
+      }
+    }
   }
 
   /**
