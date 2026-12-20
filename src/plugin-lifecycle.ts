@@ -35,6 +35,7 @@ import {
   smartDatePlugin,
   smartDateHighlightPlugin,
 } from './view/editor-extensions/smart-date-extension';
+import { DisposalRegistry } from './utils/disposal-registry';
 
 /** Window flag key to detect hot reload vs fresh Obsidian startup */
 const TODOSEQ_HOT_RELOAD_FLAG = '__todoseq_wasUnloaded';
@@ -48,6 +49,8 @@ export class PluginLifecycleManager {
   private dependencyRefreshTimer: number | null = null;
   /** Bridges task-state publications to the debounced dependency refresh. */
   private taskStateUnsubscribe: (() => void) | null = null;
+  /** Component teardowns, drained in registration order by onunload. */
+  private disposals = new DisposalRegistry();
 
   constructor(private plugin: TodoTracker) {}
 
@@ -766,6 +769,62 @@ export class PluginLifecycleManager {
         console.error('TODOseq: Fatal background scanning error:', err);
       });
     });
+
+    this.registerDisposals();
+  }
+
+  /**
+   * Register every component teardown in the exact order `onunload` used to
+   * perform it. The coordinator's synchronous timer stop stays ahead of the
+   * EventCoordinator await because registration order is drain order.
+   */
+  private registerDisposals(): void {
+    if (this.disposals.disposed || this.disposals.size > 0) return;
+    const d = this.disposals;
+    d.register('embedded task list processor', () =>
+      this.plugin.embeddedTaskListProcessor?.cleanup(),
+    );
+    d.register('embedded dashboard processor', () =>
+      this.plugin.dashboardProcessor?.cleanup(),
+    );
+    d.register('dependency refresh timer', () => {
+      if (this.dependencyRefreshTimer !== null) {
+        window.clearTimeout(this.dependencyRefreshTimer);
+        this.dependencyRefreshTimer = null;
+      }
+    });
+    d.register('task dependency manager', () => {
+      this.plugin.taskDependencyManager?.destroy();
+      this.plugin.taskDependencyManager = null;
+    });
+    d.register('task update coordinator', () => {
+      this.plugin.taskUpdateCoordinator?.destroy();
+      this.plugin.taskUpdateCoordinator = null;
+    });
+    d.register('event coordinator', () => this.eventCoordinator?.destroy());
+    d.register('vault scanner', () => this.plugin.vaultScanner?.destroy());
+    d.register('property search engine', () => {
+      this.plugin.propertySearchEngine?.destroy();
+      this.plugin.propertySearchEngine = null;
+    });
+    d.register('ui manager', () => this.plugin.uiManager?.cleanup());
+    d.register('status bar manager', () => {
+      this.plugin.statusBarManager?.cleanup();
+      this.plugin.statusBarManager = null;
+    });
+    d.register('reader view formatter', () => {
+      this.plugin.readerViewFormatter?.cleanup();
+      this.plugin.readerViewFormatter = null;
+    });
+    d.register('smart date processor', () => {
+      this.plugin.smartDateProcessor?.destroy();
+      this.plugin.smartDateProcessor = null;
+    });
+    d.register('remaining references', () => {
+      this.plugin.taskEditor = null;
+      this.plugin.editorKeywordMenu = null;
+      this.plugin.taskFormatters.clear();
+    });
   }
 
   /**
@@ -795,65 +854,14 @@ export class PluginLifecycleManager {
       leaf.detach();
     }
 
-    // Clean up embedded task list processor
-    if (this.plugin.embeddedTaskListProcessor) {
-      this.plugin.embeddedTaskListProcessor.cleanup();
+    // Drain every registered component teardown in registration (teardown)
+    // order. The registry isolates failures and awaits async disposals.
+    // Registration normally happens at the end of onload; the fallback covers
+    // an unload that arrives before onload finished.
+    if (!this.disposals.disposed && this.disposals.size === 0) {
+      this.registerDisposals();
     }
-
-    // Clean up embedded dashboard processor
-    if (this.plugin.dashboardProcessor) {
-      this.plugin.dashboardProcessor.cleanup();
-    }
-
-    // Stop plugin-owned update timers and pending delayed recurrence work
-    // synchronously, before the first await in teardown.
-    if (this.dependencyRefreshTimer !== null) {
-      window.clearTimeout(this.dependencyRefreshTimer);
-      this.dependencyRefreshTimer = null;
-    }
-    this.plugin.taskDependencyManager?.destroy();
-    this.plugin.taskDependencyManager = null;
-    if (this.plugin.taskUpdateCoordinator) {
-      this.plugin.taskUpdateCoordinator.destroy();
-      this.plugin.taskUpdateCoordinator = null;
-    }
-
-    // Clean up EventCoordinator (removes all vault event listeners)
-    await this.eventCoordinator?.destroy();
-
-    // Clean up VaultScanner resources
-    this.plugin.vaultScanner?.destroy();
-
-    // Destroy PropertySearchEngine and clear plugin reference.
-    // The instance is owned by this lifecycle manager - no static singleton to reset.
-    this.plugin.propertySearchEngine?.destroy();
-    this.plugin.propertySearchEngine = null;
-
-    // Clean up UI manager resources
-    this.plugin.uiManager?.cleanup();
-
-    // Clean up status bar manager
-    if (this.plugin.statusBarManager) {
-      this.plugin.statusBarManager.cleanup();
-      this.plugin.statusBarManager = null;
-    }
-
-    // Clean up reader view formatter
-    if (this.plugin.readerViewFormatter) {
-      this.plugin.readerViewFormatter.cleanup();
-      this.plugin.readerViewFormatter = null;
-    }
-
-    // Clean up smart date processor
-    if (this.plugin.smartDateProcessor) {
-      this.plugin.smartDateProcessor.destroy();
-      this.plugin.smartDateProcessor = null;
-    }
-
-    // Clear any remaining references
-    this.plugin.taskEditor = null;
-    this.plugin.editorKeywordMenu = null;
-    this.plugin.taskFormatters.clear();
+    await this.disposals.disposeAll();
   }
 
   /**

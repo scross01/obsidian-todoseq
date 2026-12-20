@@ -38,6 +38,8 @@ export interface SearchBatchContext {
   text: SearchTextCache;
   /** Immutable dependency snapshot acquired once for this pass. */
   blockedKeys: ReadonlySet<string> | null;
+  /** Obsidian app for property fallbacks; owned by the caller, never settings. */
+  app?: App;
 }
 
 /**
@@ -55,20 +57,11 @@ interface PropertyEngineResolution {
 }
 
 export class SearchEvaluator {
-  /** Get the app instance from settings.app (populated by Plugin.loadSettings). */
-  private static getApp(settings?: TodoTrackerSettings): App | undefined {
-    return (settings as TodoTrackerSettings & { app?: App })?.app;
-  }
-
   /**
-   * Get the file for a task, using the app instance from settings.
+   * Get the file for a task, using the app passed down from the caller.
    * Used as fallback when PropertySearchEngine is not available
    */
-  private static getFileForTask(
-    task: Task,
-    settings?: TodoTrackerSettings,
-  ): TFile {
-    const app = this.getApp(settings);
+  private static getFileForTask(task: Task, app?: App): TFile {
     if (!app) {
       throw new Error('Cannot get file: App not available');
     }
@@ -92,8 +85,9 @@ export class SearchEvaluator {
     settings?: TodoTrackerSettings,
     propertySearchEngine?: PropertySearchEngine,
     batchContext?: SearchBatchContext,
+    app?: App,
   ): Promise<boolean> {
-    const context = batchContext ?? this.createBatchContext();
+    const context = batchContext ?? this.createBatchContext(app);
     switch (node.type) {
       case 'term':
         return node.value
@@ -120,6 +114,7 @@ export class SearchEvaluator {
           caseSensitive,
           settings,
           propertySearchEngine,
+          context.app,
         );
       case 'and':
         return node.children
@@ -186,8 +181,9 @@ export class SearchEvaluator {
     settings?: TodoTrackerSettings,
     engineFiles?: Map<string, Set<string> | null>,
     batchContext?: SearchBatchContext,
+    app?: App,
   ): boolean {
-    const context = batchContext ?? this.createBatchContext();
+    const context = batchContext ?? this.createBatchContext(app);
     switch (node.type) {
       case 'term':
         return node.value
@@ -218,7 +214,7 @@ export class SearchEvaluator {
           node,
           task,
           caseSensitive,
-          settings,
+          context.app,
           resolved,
         );
       }
@@ -271,6 +267,7 @@ export class SearchEvaluator {
     node: SearchNode,
     settings?: TodoTrackerSettings,
     dependencyStatus?: { getBlockedKeys(): ReadonlySet<string> },
+    app?: App,
   ): SearchBatchContext {
     const stateGroupKeywords = new Map<
       string,
@@ -306,15 +303,17 @@ export class SearchEvaluator {
       stateGroupKeywords,
       text: new SearchTextCache(),
       blockedKeys: dependencyStatus?.getBlockedKeys() ?? null,
+      app,
     };
   }
 
   /** Minimal context for a direct per-row evaluation without a batch pass. */
-  private static createBatchContext(): SearchBatchContext {
+  private static createBatchContext(app?: App): SearchBatchContext {
     return {
       stateGroupKeywords: new Map(),
       text: new SearchTextCache(),
       blockedKeys: null,
+      app,
     };
   }
 
@@ -1169,6 +1168,7 @@ export class SearchEvaluator {
     caseSensitive: boolean,
     settings?: TodoTrackerSettings,
     propertySearchEngine?: PropertySearchEngine,
+    app?: App,
   ): Promise<boolean> {
     const built = this.buildPropertyQuery(node);
     if (!built) return false;
@@ -1184,7 +1184,7 @@ export class SearchEvaluator {
       node,
       task,
       caseSensitive,
-      settings,
+      app,
       matchingFiles,
     );
   }
@@ -1297,7 +1297,7 @@ export class SearchEvaluator {
     node: SearchNode,
     task: Task,
     caseSensitive: boolean,
-    settings?: TodoTrackerSettings,
+    app?: App,
     matchingFiles?: Set<string> | null,
   ): boolean {
     const built = this.buildPropertyQuery(node);
@@ -1312,12 +1312,11 @@ export class SearchEvaluator {
 
     let file;
     try {
-      file = this.getFileForTask(task, settings);
+      file = this.getFileForTask(task, app);
     } catch {
       return false;
     }
 
-    const app = this.getApp(settings);
     if (!app) {
       return false;
     }

@@ -74,7 +74,7 @@ jest.mock('../src/main', () => ({
     refreshAllTaskListViews = jest.fn();
     updateTaskListViewSettings = jest.fn();
     updateTaskUpdateCoordinatorSettings = jest.fn();
-    updateTaskWriterKeywordManager = jest.fn();
+    replaceKeywordManager = jest.fn();
     register = jest.fn();
     registerEditorExtension = jest.fn();
     registerView = jest.fn();
@@ -263,7 +263,7 @@ describe('PluginLifecycleManager', () => {
       refreshAllTaskListViews: jest.fn(),
       updateTaskListViewSettings: jest.fn(),
       updateTaskUpdateCoordinatorSettings: jest.fn(),
-      updateTaskWriterKeywordManager: jest.fn(),
+      replaceKeywordManager: jest.fn(),
       register: jest.fn(),
       registerEditorExtension: jest.fn(),
       registerView: jest.fn(),

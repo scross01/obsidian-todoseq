@@ -8,6 +8,7 @@ import {
 import { Task } from '../types/task';
 import { TodoTrackerSettings } from '../settings/settings-types';
 import type { PropertySearchEngine } from '../services/property-search-engine';
+import type { App } from 'obsidian';
 
 /**
  * Thin facade over SearchParser and SearchEvaluator.
@@ -30,6 +31,7 @@ export class Search {
     settings?: TodoTrackerSettings,
     propertySearchEngine?: PropertySearchEngine,
     dependencyStatus?: DependencyStatusProvider,
+    app?: App,
   ): Promise<boolean> {
     try {
       // Route through Search.parse (not SearchParser.parse) so jest.spyOn on
@@ -44,8 +46,14 @@ export class Search {
         settings,
         propertySearchEngine,
         dependencyStatus
-          ? SearchEvaluator.buildBatchContext(ast, settings, dependencyStatus)
+          ? SearchEvaluator.buildBatchContext(
+              ast,
+              settings,
+              dependencyStatus,
+              app,
+            )
           : undefined,
+        app,
       );
     } catch (error) {
       if (error instanceof SearchError) {
@@ -84,6 +92,7 @@ export class Search {
     settings?: TodoTrackerSettings,
     propertySearchEngine?: PropertySearchEngine,
     dependencyStatus?: DependencyStatusProvider,
+    app?: App,
   ): Promise<Task[]> {
     if (!query.trim()) return tasks;
     try {
@@ -116,7 +125,7 @@ export class Search {
         caseSensitive,
         settings,
         engineFiles,
-        SearchEvaluator.buildBatchContext(ast, settings, dependencyStatus),
+        SearchEvaluator.buildBatchContext(ast, settings, dependencyStatus, app),
       );
     } catch (error) {
       if (error instanceof SearchError) {

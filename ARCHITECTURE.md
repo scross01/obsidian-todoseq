@@ -1241,7 +1241,7 @@ The [`ParserRegistry`](src/parser/parser-registry.ts) manages multiple parsers a
 ### Parser Lifecycle
 
 1. **Initialization**: `PluginLifecycleManager` creates the `ParserRegistry`, then registers `TaskParser` (and conditionally `OrgModeTaskParser` / `CodeCommentTaskParser` when their settings are enabled) via `registry.register(parser)`. `TaskParser.create()` receives KeywordManager as the first argument. `VaultScanner` is constructed with the fully configured registry.
-2. **Settings Updates**: When settings change, `VaultScanner.updateSettings()` creates a new KeywordManager and updates parsers via `updateConfig()`; `TodoTracker.recreateParser()` dynamically registers/unregisters the org-mode and code-comment parsers when their feature toggles change.
+2. **Settings Updates**: When settings change, `VaultScanner.updateSettings()` creates a new KeywordManager and updates parsers via `updateConfig()`; `TodoTracker.replaceKeywordManager()` is the single sanctioned point that installs the new instance into every holder (state manager, update coordinator and its recurrence coordinator, task writer, archive service). `TodoTracker.recreateParser()` dynamically registers/unregisters the org-mode and code-comment parsers when their feature toggles change.
 3. **File Scanning**: `VaultScanner` uses `ParserRegistry` to parse files based on extension
 4. **Parser Access**: Use `vaultScanner.getParser()` (markdown parser) or `vaultScanner.getParserRegistry()` to access registered parsers
 
@@ -1582,7 +1582,7 @@ Correct task writes rest on these invariants; each is enforced by the named mech
 
 ## Plugin teardown ownership
 
-`PluginLifecycleManager.onunload` owns the update coordinator and destroys and clears it synchronously, before awaiting `EventCoordinator.destroy`, so its repeating cleanup timer and pending recurrence timeouts stop with the plugin. `UIManager` records the exact capture-phase options it installs, clears their removal options with the same object shape, and tracks delayed editor setup in owned timer handles guarded by a disposal flag, so cleanup cancels setup instead of letting it reattach handlers.
+Settings carry only persisted configuration; the Obsidian app and the services are runtime dependencies passed explicitly (search now receives `app` through its batch context instead of stashing it on settings). `PluginLifecycleManager.onunload` owns the update coordinator and destroys and clears it synchronously, before awaiting `EventCoordinator.destroy`, so its repeating cleanup timer and pending recurrence timeouts stop with the plugin. Component teardowns are registered in a `DisposalRegistry` in the exact order they must run, and `onunload` drains it: each disposable runs in registration order, a throwing teardown is logged and skipped, and a second drain is a no-op. `UIManager` records the exact capture-phase options it installs, clears their removal options with the same object shape, and tracks delayed editor setup in owned timer handles guarded by a disposal flag, so cleanup cancels setup instead of letting it reattach handlers.
 
 ## Search grammar and validation
 

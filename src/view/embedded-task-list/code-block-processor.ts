@@ -29,6 +29,7 @@ export class TodoseqCodeBlockProcessor {
       plugin.propertySearchEngine,
       plugin.taskDependencyManager,
       () => plugin.vaultScanner?.getUrgencyCoefficients().blocking ?? 0,
+      plugin.app,
     );
     this.eventHandler = new EmbeddedTaskListEventHandler(
       plugin,
@@ -203,6 +204,7 @@ export class TodoseqCodeBlockProcessor {
       this.plugin.propertySearchEngine,
       this.plugin.taskDependencyManager,
       () => this.plugin.vaultScanner?.getUrgencyCoefficients().blocking ?? 0,
+      this.plugin.app,
     );
     // Update event handler's manager reference
     this.eventHandler.setManager(this.manager);

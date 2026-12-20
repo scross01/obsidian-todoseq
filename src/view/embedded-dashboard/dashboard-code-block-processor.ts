@@ -103,6 +103,7 @@ export class DashboardCodeBlockProcessor {
       keywordManager ?? this.plugin.keywordManager,
       this.plugin.propertySearchEngine,
       this.plugin.taskDependencyManager,
+      this.plugin.app,
     );
   }
 

@@ -212,7 +212,7 @@ describe('TodoTrackerSettingTab', () => {
       refreshReaderViewFormatter: jest.fn(),
       updateTaskListViewSettings: jest.fn(),
       updateTaskUpdateCoordinatorSettings: jest.fn(),
-      updateTaskWriterKeywordManager: jest.fn(),
+      replaceKeywordManager: jest.fn(),
       updateTaskFormatting: jest.fn(),
       getTasks: jest.fn().mockReturnValue([]),
       smartDateProcessor: {
