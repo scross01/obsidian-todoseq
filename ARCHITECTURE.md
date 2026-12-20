@@ -534,6 +534,12 @@ The unified `updateTask` entry is also the blocked-completion gate. Before it re
 - **Cache Key**: `getTaskKey(task)` — `${task.path}:${task.line}`, plus `:${cellIndex}` for table-cell tasks
 - **Used by**: TaskListView
 
+**Shared row primitives** (`src/view/shared/`)
+
+- **Responsibility**: Row-level rendering and interaction pieces consumed by both the Task List and embedded-list item renderers
+- **Modules**: `task-row-text.ts` (link/tag scanning with surface-supplied classes), `task-row-dates.ts` (warning days, arrow direction, warning-period tooltip), `task-row-checkbox.ts` (checkbox presentation/build and the shared toggle skeleton), `task-row-badges.ts` (keyword shell, priority badge, subtask indicator), `task-row-dependency.ts` (dependency marker glyph), `long-press.ts` (touch long-press gesture), `menu-position.ts` (menu-at-event fallback)
+- **Surface contract**: `src/view/shared/` owns the row primitives (checkbox, keyword/priority badges, date helpers, text-with-links) consumed by the Task List and embedded list renderers; every surface-specific CSS class, wrapper element and handler wiring stays in its renderer. Reader/editor surfaces are not yet unified: `reader-formatting.ts` still renders its own row decorations.
+
 **EmbeddedTaskItemRenderer** (`src/view/embedded-task-list/embedded-task-item-renderer.ts`)
 
 - **Responsibility**: Renders individual task items within embedded task lists (code blocks)

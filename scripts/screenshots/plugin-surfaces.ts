@@ -57,6 +57,12 @@ export const SHARED_PLUGIN_SOURCES: readonly string[] = [
 ];
 
 /**
+ * Row primitives shared by every surface that draws a task row. A scenario
+ * showing rows anywhere (list, embedded list, editor) depends on all of them.
+ */
+const TASK_ROW_SOURCES: readonly string[] = ['src/view/shared/**'];
+
+/**
  * Per-scenario sources, beyond the shared core.
  *
  * Patterns are repo-relative; a trailing `/**` matches a directory
@@ -66,6 +72,7 @@ export const SCENARIO_PLUGIN_SOURCES: Record<string, readonly string[]> = {
   // Live-preview task rendering: checkboxes, keyword menu, date autocomplete,
   // task styling, plus the embedded list and the context menus it opens.
   'docs-editor': [
+    ...TASK_ROW_SOURCES,
     'src/view/editor-extensions/**',
     'src/view/markdown-renderers/**',
     'src/view/embedded-task-list/**',
@@ -76,9 +83,14 @@ export const SCENARIO_PLUGIN_SOURCES: Record<string, readonly string[]> = {
     'src/services/editor-controller.ts',
   ],
   // The task list panel: its own view plus the menus the panel opens.
-  'docs-task-list': ['src/view/task-list/**', 'src/view/components/**'],
+  'docs-task-list': [
+    ...TASK_ROW_SOURCES,
+    'src/view/task-list/**',
+    'src/view/components/**',
+  ],
   // Reading mode: the reader formatter and the embedded task list.
   'docs-embedded-reader': [
+    ...TASK_ROW_SOURCES,
     'src/view/markdown-renderers/**',
     'src/view/embedded-task-list/**',
     'src/view/components/task-context-menu.ts',
@@ -107,13 +119,17 @@ export const SCENARIO_PLUGIN_SOURCES: Record<string, readonly string[]> = {
   ],
   // The collapse toggle: the embedded list renderer that draws the header,
   // the chevron and the collapsed footer.
-  'docs-embedded-collapse': ['src/view/embedded-task-list/**'],
+  'docs-embedded-collapse': [
+    ...TASK_ROW_SOURCES,
+    'src/view/embedded-task-list/**',
+  ],
   // The warning arrows: the task list rows and the date badges they hang off.
-  'docs-warning-periods': ['src/view/task-list/**'],
+  'docs-warning-periods': [...TASK_ROW_SOURCES, 'src/view/task-list/**'],
   // Blocked rows and the Issues panel: the row renderer, the marker decision
   // shared by every surface, the panel's own labels, and the graph that
   // resolves a reference to a reason.
   'docs-task-dependencies': [
+    ...TASK_ROW_SOURCES,
     'src/view/task-list/**',
     'src/view/components/dependency-marker.ts',
     'src/view/components/task-issues.ts',
@@ -123,6 +139,7 @@ export const SCENARIO_PLUGIN_SOURCES: Record<string, readonly string[]> = {
   // that generates the ID, the editor rendering the drawers, and the resolved
   // lock the dependent gains once the blocker lands.
   'docs-org-properties': [
+    ...TASK_ROW_SOURCES,
     'src/view/task-list/**',
     'src/view/components/task-context-menu.ts',
     'src/view/components/dependency-marker.ts',

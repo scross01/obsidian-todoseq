@@ -1107,5 +1107,25 @@ describe('EmbeddedTaskItemRenderer', () => {
         expect(descEl).toBeTruthy();
       });
     });
+
+    // The clone-count ratchet cannot see a collapsed CSS class, so the
+    // surface-specific names are pinned here: extracting shared row parts must
+    // never make the embedded list emit the Task List's classes (or vice
+    // versa). See the Visual/DOM contract in plan 165.
+    describe('surface contract', () => {
+      it('keeps the embedded classes on a rendered row', () => {
+        const task = createBaseTask({ text: 'Row with #tag', state: 'TODO' });
+        const li = renderer.createTaskListItem(task, 0, {});
+
+        expect(
+          li.querySelector('.todoseq-embedded-task-checkbox'),
+        ).toBeTruthy();
+        expect(li.querySelector('.todoseq-embedded-task-state')).toBeTruthy();
+        expect(li.querySelector('.todoseq-embedded-task-tag')).toBeTruthy();
+        expect(li.querySelector('.embedded-task-link-like')).toBeNull();
+        expect(li.querySelector('.todoseq-task-checkbox')).toBeNull();
+        expect(li.querySelector('.todo-task-keyword')).toBeNull();
+      });
+    });
   });
 });
