@@ -1504,28 +1504,149 @@ describe('TaskContextMenu', () => {
 });
 
 describe('blocker context-menu routing', () => {
-  it('routes Add copied link as blocker through the update coordinator', async () => {
-    activeDocument.body.innerHTML = '';
-    const app = new App();
-    const target = createBaseTask({
-      path: 'notes/source.md',
-      line: 1,
-      id: 'dep-1',
-      text: 'Dependency',
-    });
-    const task = createBaseTask({
-      path: 'notes/source.md',
-      line: 0,
-      text: 'Dependent',
-      state: 'TODO',
-    });
-    const updateTaskDependency = jest
-      .fn()
-      .mockResolvedValue({ status: 'applied' });
+  const originalClipboardDescriptor = Object.getOwnPropertyDescriptor(
+    navigator,
+    'clipboard',
+  );
+
+  afterEach(() => {
+    if (originalClipboardDescriptor) {
+      Object.defineProperty(
+        navigator,
+        'clipboard',
+        originalClipboardDescriptor,
+      );
+    } else {
+      delete (navigator as { clipboard?: unknown }).clipboard;
+    }
+  });
+
+  it.each([
+    {
+      name: 'a copied ID',
+      clipboard: 'dep-1',
+      target: createBaseTask({
+        path: 'notes/source.md',
+        line: 1,
+        id: 'dep-1',
+        text: 'Dependency',
+      }),
+      destination: null,
+    },
+    {
+      name: 'a copied block-anchor link',
+      clipboard: '[[notes/source#^block]]',
+      target: createBaseTask({
+        path: 'notes/source.md',
+        line: 1,
+        embedReference: '^block',
+        text: 'Dependency',
+      }),
+      destination: { path: 'notes/source.md' },
+    },
+  ])(
+    'routes $name through the update coordinator',
+    async ({ clipboard, target, destination }) => {
+      activeDocument.body.innerHTML = '';
+      const app: any = new App();
+      app.metadataCache = {
+        getFirstLinkpathDest: jest.fn().mockReturnValue(destination),
+      };
+      const task = createBaseTask({
+        path: 'notes/source.md',
+        line: 0,
+        text: 'Dependent',
+        state: 'TODO',
+      });
+      const updateTaskDependency = jest
+        .fn()
+        .mockResolvedValue({ status: 'applied' });
+      Object.defineProperty(navigator, 'clipboard', {
+        configurable: true,
+        value: { readText: jest.fn().mockResolvedValue(clipboard) },
+      });
+      const menu = new TaskContextMenu(
+        {
+          onGoToTask: jest.fn(),
+          onCopyTask: jest.fn(),
+          onCopyTaskToToday: jest.fn(),
+          onMoveTaskToToday: jest.fn(),
+          onMigrateTaskToToday: jest.fn(),
+          onPriorityChange: jest.fn(),
+          onScheduledDateChange: jest.fn(),
+          onDeadlineDateChange: jest.fn(),
+        },
+        {
+          weekStartsOn: 'Monday',
+          taskWriter: {} as never,
+          taskUpdateCoordinator: { updateTaskDependency } as never,
+        },
+        app,
+        { getTasks: () => [task, target] } as never,
+      );
+
+      try {
+        await menu.show(task, { x: 100, y: 100 });
+        const row = Array.from(
+          activeDocument.querySelectorAll<HTMLElement>(
+            '.todoseq-context-menu-row',
+          ),
+        ).find(
+          (candidate) =>
+            candidate.querySelector('.todoseq-context-menu-row-label')
+              ?.textContent === 'Add copied link as blocker',
+        );
+        expect(row).toBeDefined();
+        row?.click();
+        await Promise.resolve();
+
+        expect(updateTaskDependency).toHaveBeenCalledWith(task, 'add', [
+          clipboard,
+        ]);
+      } finally {
+        menu.cleanup();
+      }
+    },
+  );
+});
+
+describe('blocker context-menu visibility', () => {
+  const originalClipboardDescriptor = Object.getOwnPropertyDescriptor(
+    navigator,
+    'clipboard',
+  );
+  const openMenus: TaskContextMenu[] = [];
+
+  const setClipboard = (clipboard: { readText: jest.Mock } | undefined) => {
     Object.defineProperty(navigator, 'clipboard', {
       configurable: true,
-      value: { readText: jest.fn().mockResolvedValue('dep-1') },
+      value: clipboard,
     });
+  };
+
+  const findBlockerRow = (): HTMLElement | undefined =>
+    Array.from(
+      activeDocument.querySelectorAll<HTMLElement>('.todoseq-context-menu-row'),
+    ).find(
+      (row) =>
+        row.querySelector('.todoseq-context-menu-row-label')?.textContent ===
+        'Add copied link as blocker',
+    );
+
+  const openMenu = async (
+    options: {
+      extraTasks?: Task[];
+      destination?: { path: string } | null;
+    } = {},
+  ): Promise<void> => {
+    activeDocument.body.innerHTML = '';
+    const task = createBaseTask({ path: 'notes/source.md', line: 0 });
+    const app: any = new App();
+    app.metadataCache = {
+      getFirstLinkpathDest: jest
+        .fn()
+        .mockReturnValue(options.destination ?? null),
+    };
     const menu = new TaskContextMenu(
       {
         onGoToTask: jest.fn(),
@@ -1539,32 +1660,117 @@ describe('blocker context-menu routing', () => {
       },
       {
         weekStartsOn: 'Monday',
-        taskWriter: {} as never,
-        taskUpdateCoordinator: { updateTaskDependency } as never,
+        taskWriter: {} as TaskWriter,
+        taskUpdateCoordinator: {
+          updateTaskDependency: jest.fn(),
+        } as never,
       },
       app,
-      { getTasks: () => [task, target] } as never,
+      { getTasks: () => [task, ...(options.extraTasks ?? [])] } as never,
     );
+    openMenus.push(menu);
+    await menu.show(task, { x: 100, y: 100 });
+  };
 
-    try {
-      await menu.show(task, { x: 100, y: 100 });
-      const row = Array.from(
-        activeDocument.querySelectorAll<HTMLElement>(
-          '.todoseq-context-menu-row',
-        ),
-      ).find(
-        (candidate) =>
-          candidate.querySelector('.todoseq-context-menu-row-label')
-            ?.textContent === 'Add copied link as blocker',
+  afterEach(() => {
+    openMenus.splice(0).forEach((menu) => menu.cleanup());
+    if (originalClipboardDescriptor) {
+      Object.defineProperty(
+        navigator,
+        'clipboard',
+        originalClipboardDescriptor,
       );
-      expect(row).toBeDefined();
-      row?.click();
-      await Promise.resolve();
-      await Promise.resolve();
-
-      expect(updateTaskDependency).toHaveBeenCalledWith(task, 'add', ['dep-1']);
-    } finally {
-      menu.cleanup();
+    } else {
+      delete (navigator as { clipboard?: unknown }).clipboard;
     }
+  });
+
+  it.each([
+    {
+      name: 'a copied task ID',
+      text: 'dep-1',
+      extraTasks: [
+        createBaseTask({ path: 'notes/other.md', line: 1, id: 'dep-1' }),
+      ],
+      destination: null,
+    },
+    {
+      name: 'a copied block-anchor link',
+      text: '[[notes/source#^block]]',
+      extraTasks: [
+        createBaseTask({
+          path: 'notes/source.md',
+          line: 1,
+          embedReference: '^block',
+        }),
+      ],
+      destination: { path: 'notes/source.md' },
+    },
+  ])(
+    'shows the row when the clipboard holds $name',
+    async ({ text, extraTasks, destination }) => {
+      setClipboard({ readText: jest.fn().mockResolvedValue(text) });
+
+      await openMenu({ extraTasks, destination });
+
+      expect(findBlockerRow()).toBeDefined();
+    },
+  );
+
+  it.each([
+    ['an empty clipboard', ''],
+    ['only whitespace', '   '],
+    ['a bare block anchor', '^block'],
+    ['a link without an anchor', '[[notes/source]]'],
+    ['several references', 'dep-1 dep-2'],
+    ['the previous-sibling keyword', 'previous-sibling'],
+    ['an ID that matches no task', 'missing-id'],
+  ])('hides the row for %s', async (_name, text) => {
+    setClipboard({ readText: jest.fn().mockResolvedValue(text) });
+
+    await openMenu();
+
+    expect(findBlockerRow()).toBeUndefined();
+  });
+
+  it('hides an anchor that matches no task', async () => {
+    setClipboard({
+      readText: jest.fn().mockResolvedValue('[[notes/source#^missing]]'),
+    });
+
+    await openMenu({ destination: { path: 'notes/source.md' } });
+
+    expect(findBlockerRow()).toBeUndefined();
+  });
+
+  it('hides an ID that matches more than one task', async () => {
+    setClipboard({ readText: jest.fn().mockResolvedValue('dep-1') });
+
+    await openMenu({
+      extraTasks: [
+        createBaseTask({ path: 'notes/a.md', line: 1, id: 'dep-1' }),
+        createBaseTask({ path: 'notes/b.md', line: 1, id: 'dep-1' }),
+      ],
+    });
+
+    expect(findBlockerRow()).toBeUndefined();
+  });
+
+  it('hides the row when the clipboard cannot be read', async () => {
+    setClipboard({
+      readText: jest.fn().mockRejectedValue(new Error('denied')),
+    });
+
+    await openMenu();
+
+    expect(findBlockerRow()).toBeUndefined();
+  });
+
+  it('hides the row when the clipboard API is unavailable', async () => {
+    setClipboard(undefined);
+
+    await openMenu();
+
+    expect(findBlockerRow()).toBeUndefined();
   });
 });
