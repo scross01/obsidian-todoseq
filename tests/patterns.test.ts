@@ -7,6 +7,7 @@ import {
   LETTER_LIST_PATTERN,
   CUSTOM_LIST_PATTERN,
   CHECKBOX_PATTERN,
+  escapeRegExp,
   escapeKeywordsForRegex,
   buildTaskKeywordPattern,
   CHECKBOX_DETECTION_REGEX,
@@ -171,6 +172,34 @@ describe('patterns', () => {
       expect(CHECKBOX_PATTERN.test('[ ] ')).toBe(true);
       expect(CHECKBOX_PATTERN.test('[x] ')).toBe(true);
       expect(CHECKBOX_PATTERN.test('[*] ')).toBe(true);
+    });
+  });
+
+  describe('escapeRegExp', () => {
+    test('should escape every regex metacharacter', () => {
+      expect(escapeRegExp('.*+?^${}()|[]\\')).toBe(
+        '\\.\\*\\+\\?\\^\\$\\{\\}\\(\\)\\|\\[\\]\\\\',
+      );
+    });
+
+    test('should escape metacharacters embedded in text', () => {
+      expect(escapeRegExp('a.b*c?')).toBe('a\\.b\\*c\\?');
+    });
+
+    test('should leave letters, digits, spaces, CJK and plain punctuation unchanged', () => {
+      const input = 'TODO 123 中文 café, dash-and_underscore: #tag';
+      expect(escapeRegExp(input)).toBe(input);
+    });
+
+    test('should return an empty string unchanged', () => {
+      expect(escapeRegExp('')).toBe('');
+    });
+
+    test('should produce a RegExp that matches the literal input', () => {
+      const literal = 'a+b (c) [d] {e} | f\\g';
+      const regex = new RegExp(`^${escapeRegExp(literal)}$`);
+      expect(regex.test(literal)).toBe(true);
+      expect(regex.test('aab c d e f g')).toBe(false);
     });
   });
 

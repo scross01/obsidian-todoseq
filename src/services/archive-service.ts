@@ -1,5 +1,6 @@
 import { KeywordManager } from '../utils/keyword-manager';
 import { RegexCache } from '../utils/regex-cache';
+import { escapeRegExp } from '../utils/patterns';
 import {
   ArchiveStateMapping,
   TaskArchiveSettings,
@@ -535,17 +536,13 @@ export class ArchiveService {
     // The target keyword must appear as a standalone token on the line.
     // Cached: the same target pattern repeats for every record of a run.
     const pattern = this.linePatternCache.get(
-      `(^|\\s|\\[|\\*)${this.escapeRegExp(record.target)}(\\s|\\]|$)`,
+      `(^|\\s|\\[|\\*)${escapeRegExp(record.target)}(\\s|\\]|$)`,
     );
     if (!pattern.test(rawLine)) return false;
     // If the line still matches the ORIGINAL pre-archive shape, it was never
     // actually archived (or was reverted out-of-band) — treat as changed.
     if (rawLine === record.rawTextBefore) return false;
     return true;
-  }
-
-  private escapeRegExp(text: string): string {
-    return text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
   }
 
   /** source → first enabled mapping; targets invalid for this vault's keywords are dropped. */
