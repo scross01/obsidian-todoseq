@@ -136,7 +136,6 @@ describe('task identity actions', () => {
     });
     const deps = (): IdentityActionDeps =>
       ({
-        writer: {} as TaskWriter,
         app: {
           metadataCache: {
             getFirstLinkpathDest: jest.fn().mockReturnValue(null),
@@ -195,7 +194,6 @@ describe('task identity actions', () => {
     const makeDeps = (
       updateTaskDependency = jest.fn().mockResolvedValue({ status: 'applied' }),
     ): IdentityActionDeps => ({
-      writer: {} as TaskWriter,
       app: {
         metadataCache: {
           getFirstLinkpathDest: jest.fn().mockReturnValue(null),

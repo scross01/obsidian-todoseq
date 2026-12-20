@@ -2081,6 +2081,13 @@ li.todoseq-embedded-task-item,
   overflow: visible;
 }
 
+/* On mobile the submenu expands inline, so the root menu scrolls instead of
+   painting off-screen; desktop keeps the flyout unclipped. */
+.is-mobile .menu.todoseq-task-context-menu {
+  overflow-y: auto;
+  max-height: calc(100vh - 16px);
+}
+
 /* Nested transfer submenu. The component positions it, flips it at the
    viewport edges and caps its height; this only supplies the surface. */
 .menu.todoseq-context-menu-submenu {

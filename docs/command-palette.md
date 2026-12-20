@@ -98,7 +98,7 @@ Copies the ID of the task at the cursor, creating and saving one first when the 
 
 Copies a file-qualified block-anchor link for the task at the cursor, creating and saving the anchor first when needed. Available for Markdown task lines only. This is the command-palette form of **Copy anchor** in the task context menu.
 
-**Availability**: Only when the cursor is on a Markdown task.
+**Availability**: Only when the cursor is on a task. Non-Markdown tasks report that anchors are Markdown-only.
 
 ### Add copied link as blocker
 

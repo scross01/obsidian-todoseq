@@ -213,7 +213,7 @@ Both kinds of identity are optional; [Task IDs and Anchors](task-ids.md) covers 
 
 **Add copied link as blocker** appears in the menu only while the clipboard holds one ID or file-qualified block link that resolves to exactly one collected task. Choosing it appends that reference to the current task's `BLOCKER` list; ambiguous or invalid clipboard content is never written.
 
-Both actions sit together in the row's [task context menu](task-list.md#task-context-menu). The same three actions are in the command palette as **Copy task ID**, **Copy task anchor** and **Add copied link as blocker**.
+These actions sit together in the row's [task context menu](task-list.md#task-context-menu). The same three actions are in the command palette as **Copy task ID**, **Copy task anchor** and **Add copied link as blocker**.
 
 The workflow is stored in the note, not in a side database: **Copy ID** writes a generated UUID into the task's `:ID:` drawer, and **Add copied link as blocker** writes that same value into the dependent's `:BLOCKER:` drawer.
 
