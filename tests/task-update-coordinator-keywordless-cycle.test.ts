@@ -103,7 +103,6 @@ function createHarness(initialContent: string) {
     plugin as never,
     stateManager,
     keywordManager,
-    {} as never,
   );
   return {
     coordinator,

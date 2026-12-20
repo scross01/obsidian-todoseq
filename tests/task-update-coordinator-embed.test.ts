@@ -94,7 +94,6 @@ describe('TaskUpdateCoordinator - embed keyword update', () => {
       mockPlugin as any,
       taskStateManager,
       keywordManager,
-      {} as any,
     );
   });
 
@@ -485,7 +484,6 @@ describe('TaskUpdateCoordinator - editor checkbox update', () => {
       mockPlugin as any,
       taskStateManager,
       keywordManager,
-      {} as any,
     );
   });
 

@@ -149,8 +149,7 @@ function createRecoveryFixture(): RecoveryFixture {
     plugin as never,
     state,
     keywordManager,
-    { isExpectedChange: () => false } as never,
-    dependencyManager,
+        dependencyManager,
   );
 
   return { coordinator, state, writer, reconcile, blocker, blocked, sibling };
@@ -395,8 +394,7 @@ describe('queued recurrence target identity', () => {
       plugin as never,
       state,
       keywordManager,
-      { isExpectedChange: () => false } as never,
-      new TaskDependencyManager(state),
+            new TaskDependencyManager(state),
     );
     return { coordinator, state, writer, recurring, sibling };
   }

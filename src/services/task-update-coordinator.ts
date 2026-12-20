@@ -27,7 +27,6 @@ import { TaskStateManager } from './task-state-manager';
 import { TaskWriter } from './task-writer';
 import { TFile, MarkdownView, Notice } from 'obsidian';
 import { EditorView } from '@codemirror/view';
-import { ChangeTracker } from './change-tracker';
 import { RecurrenceCoordinator } from './recurrence-coordinator';
 import { TaskStateTransitionManager } from './task-state-transition-manager';
 import { TaskDependencyManager } from './task-dependency-manager';
@@ -275,7 +274,6 @@ export class TaskUpdateCoordinator {
     private plugin: TodoTracker,
     private taskStateManager: TaskStateManager,
     private keywordManager: KeywordManager,
-    private changeTracker: ChangeTracker,
     private taskDependencyManager: TaskDependencyManager | null = null,
   ) {
     this.recurrenceCoordinator = new RecurrenceCoordinator(
@@ -1883,8 +1881,6 @@ export class TaskUpdateCoordinator {
 
     // Clean up recurrence coordinator to clear pending timeouts
     this.recurrenceCoordinator.destroy();
-
-    // ChangeTracker is now owned by main.ts and destroyed there
   }
 }
 
