@@ -1,14 +1,7 @@
 import { Task } from '../../types/task';
-import { DateUtils, getEffectiveWarningDays } from '../../utils/date-utils';
+import { DateUtils } from '../../utils/date-utils';
 import { formatRepeatDescription } from '../../utils/date-repeater';
-import { getPriorityLevelName } from '../../utils/task-format';
 import { setIcon, Platform, Notice, setTooltip } from 'obsidian';
-import {
-  TAG_PATTERN,
-  WIKI_LINK_REGEX,
-  MD_LINK_REGEX,
-  URL_REGEX,
-} from '../../utils/patterns';
 import {
   getFilename,
   getTaskSource,
@@ -25,18 +18,28 @@ import { BaseDialog } from '../components/base-dialog';
 import type { TaskDependencyManager } from '../../services/task-dependency-manager';
 import type { TaskUpdateOutcome } from '../../services/task-update-coordinator';
 import { resolveDependencyMarker } from '../components/dependency-marker';
-
-interface LinkPattern {
-  type: 'wiki' | 'md' | 'url' | 'tag';
-  regex: RegExp;
-}
-
-const LINK_PATTERNS: LinkPattern[] = [
-  { type: 'wiki' as const, regex: new RegExp(WIKI_LINK_REGEX) },
-  { type: 'md' as const, regex: new RegExp(MD_LINK_REGEX) },
-  { type: 'url' as const, regex: new RegExp(URL_REGEX) },
-  { type: 'tag' as const, regex: new RegExp(TAG_PATTERN) },
-];
+import { renderTaskTextWithLinks as renderSharedTaskTextWithLinks } from '../shared/task-row-text';
+import {
+  getWarningArrow as getSharedWarningArrow,
+  buildWarningPeriodTooltip as buildSharedWarningPeriodTooltip,
+} from '../shared/task-row-dates';
+import {
+  buildTaskCheckbox,
+  runCheckboxToggle,
+  applyCheckboxPresentation,
+  getCheckboxPresentation as getSharedCheckboxPresentation,
+} from '../shared/task-row-checkbox';
+import {
+  buildKeywordButton,
+  buildPriorityBadge,
+  buildSubtaskIndicator as buildSharedSubtaskIndicator,
+} from '../shared/task-row-badges';
+import { attachLongPressGesture } from '../shared/long-press';
+import { showMenuAtMouseEvent } from '../shared/menu-position';
+import {
+  configureDependencyMarkerIcon,
+  dependencyMarkerClass,
+} from '../shared/task-row-dependency';
 
 export type TaskStateChangeCallback = (
   task: Task,
@@ -125,58 +128,39 @@ export class TaskItemRenderer {
    * Build checkbox element for a task
    */
   buildCheckbox(task: Task, container: HTMLElement): HTMLInputElement {
-    const checkbox = container.createEl('input', {
-      type: 'checkbox',
-      cls: 'todoseq-task-checkbox',
-    });
+    return buildTaskCheckbox(
+      container,
+      task,
+      this.getCheckboxPresentation(task),
+      (checkbox) => this.handleCheckboxToggle(checkbox, task),
+      'todoseq-task-checkbox',
+    );
+  }
 
-    checkbox.addClass('task-list-item-checkbox');
-
-    const presentation = this.getCheckboxPresentation(task);
-    checkbox.checked = presentation.checked;
-    checkbox.setAttribute('data-task', presentation.char);
-
-    checkbox.addEventListener('change', () => {
-      void (async () => {
-        // CRITICAL: Look up fresh task state BEFORE computing transition
-        // The task object in closure may be stale after recurrence updates
-        const freshTask = this.getTaskStateManager()?.findTaskByPathAndLine(
+  /** Surface-specific update flow behind the shared checkbox skeleton. */
+  private handleCheckboxToggle(checkbox: HTMLInputElement, task: Task): void {
+    runCheckboxToggle({
+      checkbox,
+      task,
+      // CRITICAL: Look up fresh task state BEFORE computing transition.
+      // The task object in closure may be stale after recurrence updates.
+      findFreshTask: () =>
+        this.getTaskStateManager()?.findTaskByPathAndLine(
           task.path,
           task.line,
           task.tableCell?.cellIndex,
+        ),
+      getStateManager: () => this.stateManager,
+      applyStateChange: (currentTask, targetState) =>
+        this.onStateChange(currentTask, targetState),
+      onRefused: (currentTask) => {
+        // The gate wrote nothing; the browser already toggled the control.
+        applyCheckboxPresentation(
+          checkbox,
+          this.getCheckboxPresentation(currentTask),
         );
-        const currentTask = freshTask || task;
-        const currentState = currentTask.state;
-
-        let targetState: string | null = null;
-
-        if (checkbox.checked) {
-          targetState =
-            this.stateManager.getNextCompletedOrArchivedState(currentState);
-        } else {
-          targetState = this.stateManager.getNextState(currentState);
-          if (targetState === currentState) {
-            checkbox.checked = true;
-            return;
-          }
-        }
-
-        // If no state change, don't proceed
-        if (targetState === currentState) {
-          return;
-        }
-
-        const outcome = await this.onStateChange(currentTask, targetState);
-        if (outcome?.status === 'refused') {
-          // The gate wrote nothing; the browser already toggled the control.
-          const presentation = this.getCheckboxPresentation(currentTask);
-          checkbox.checked = presentation.checked;
-          checkbox.setAttribute('data-task', presentation.char);
-        }
-      })();
+      },
     });
-
-    return checkbox;
   }
 
   /** Checkbox character and checked state for a task, used for render and rollback. */
@@ -184,28 +168,14 @@ export class TaskItemRenderer {
     char: string;
     checked: boolean;
   } {
-    const settings = this.keywordManager.getSettings();
-    if (settings.useExtendedCheckboxStyles) {
-      const char = this.keywordManager.getCheckboxState(task.state, settings);
-      return { char, checked: char !== ' ' };
-    }
-    const char = this.keywordManager.isActive(task.state)
-      ? '/'
-      : this.keywordManager.isCompleted(task.state)
-        ? 'x'
-        : ' ';
-    return { char, checked: task.completed };
+    return getSharedCheckboxPresentation(task, this.keywordManager);
   }
 
   /**
    * Build keyword span element for a task
    */
   buildKeyword(task: Task, parent: HTMLElement): HTMLSpanElement {
-    const todoSpan = parent.createSpan({ cls: 'todo-task-keyword' });
-    todoSpan.setText(task.state);
-    todoSpan.setAttr('role', 'button');
-    todoSpan.setAttr('tabindex', '0');
-    todoSpan.setAttr('aria-checked', String(task.completed));
+    const todoSpan = buildKeywordButton(parent, task, 'todo-task-keyword');
 
     this.attachKeywordHandlers(todoSpan, task);
 
@@ -350,14 +320,7 @@ export class TaskItemRenderer {
       },
     );
 
-    const maybeShowAtMouseEvent = (
-      menu as unknown as { showAtMouseEvent?: (e: MouseEvent) => void }
-    ).showAtMouseEvent;
-    if (typeof maybeShowAtMouseEvent === 'function') {
-      maybeShowAtMouseEvent.call(menu, evt);
-    } else {
-      menu.showAtPosition({ x: evt.clientX, y: evt.clientY });
-    }
+    showMenuAtMouseEvent(menu, evt);
   }
 
   /**
@@ -383,25 +346,33 @@ export class TaskItemRenderer {
    * Excludes clicks on the keyword span (which has its own state menu).
    */
   private attachTaskContextMenuHandlers(li: HTMLLIElement, task: Task): void {
-    let touchTimer: number | null = null;
-    let suppressNextContextMenu = false;
-    let initialTouchX = 0;
-    let initialTouchY = 0;
-    const LONG_PRESS_MS = 350;
-    const TOUCH_MOVE_THRESHOLD = 10;
+    const isOnKeyword = (target: EventTarget | null): boolean =>
+      target instanceof HTMLElement &&
+      (target.hasClass('todo-task-keyword') ||
+        target.closest('.todo-task-keyword') !== null);
+
+    // Long-press for mobile
+    const gesture = attachLongPressGesture(li, {
+      shouldIgnoreTarget: isOnKeyword,
+      onLongPress: ({ x, y }) => {
+        if (!this.onContextMenu) return;
+        // Create a synthetic MouseEvent for positioning
+        const syntheticEvt = new MouseEvent('contextmenu', {
+          clientX: x,
+          clientY: y,
+          bubbles: true,
+        });
+        void this.onContextMenu(task, syntheticEvt, li.ownerDocument);
+      },
+    });
 
     li.addEventListener('contextmenu', (evt: MouseEvent) => {
       // Don't intercept right-clicks on the keyword (it has its own state menu)
-      const target = evt.target;
-      if (
-        target instanceof HTMLElement &&
-        (target.hasClass('todo-task-keyword') ||
-          target.closest('.todo-task-keyword') !== null)
-      ) {
+      if (isOnKeyword(evt.target)) {
         return;
       }
 
-      if (suppressNextContextMenu) {
+      if (gesture.isSuppressed()) {
         evt.preventDefault();
         evt.stopPropagation();
         return;
@@ -413,69 +384,6 @@ export class TaskItemRenderer {
         void this.onContextMenu(task, evt, li.ownerDocument);
       }
     });
-
-    li.addEventListener(
-      'touchstart',
-      (evt: TouchEvent) => {
-        if (evt.touches.length !== 1) return;
-
-        // Don't intercept touches on the keyword
-        const target = evt.target;
-        if (
-          target instanceof HTMLElement &&
-          (target.hasClass('todo-task-keyword') ||
-            target.closest('.todo-task-keyword') !== null)
-        ) {
-          return;
-        }
-
-        const touch = evt.touches[0];
-        initialTouchX = touch.clientX;
-        initialTouchY = touch.clientY;
-        suppressNextContextMenu = true;
-        touchTimer = window.setTimeout(() => {
-          if (this.onContextMenu) {
-            // Create a synthetic MouseEvent for positioning
-            const syntheticEvt = new MouseEvent('contextmenu', {
-              clientX: touch.clientX,
-              clientY: touch.clientY,
-              bubbles: true,
-            });
-            void this.onContextMenu(task, syntheticEvt, li.ownerDocument);
-          }
-        }, LONG_PRESS_MS);
-      },
-      { passive: true },
-    );
-
-    const clearTouch = () => {
-      if (touchTimer) {
-        window.clearTimeout(touchTimer);
-        touchTimer = null;
-      }
-      window.setTimeout(() => {
-        suppressNextContextMenu = false;
-      }, 250);
-    };
-    li.addEventListener('touchend', clearTouch, { passive: true });
-    li.addEventListener('touchcancel', clearTouch, { passive: true });
-    // Only clear the long-press timer if touch moves beyond threshold (important for iPad)
-    li.addEventListener(
-      'touchmove',
-      (evt: TouchEvent) => {
-        if (!touchTimer) return;
-
-        const touch = evt.touches[0];
-        const deltaX = Math.abs(touch.clientX - initialTouchX);
-        const deltaY = Math.abs(touch.clientY - initialTouchY);
-
-        // Only cancel long-press if moved beyond threshold
-        if (deltaX > TOUCH_MOVE_THRESHOLD || deltaY > TOUCH_MOVE_THRESHOLD) {
-          clearTouch();
-        }
-      },
-      { passive: true },
-    );
   }
 
   /**
@@ -489,16 +397,7 @@ export class TaskItemRenderer {
 
     // Priority badge
     if (task.priority) {
-      const pri = task.priority;
-      const badge = taskText.createSpan({
-        cls: ['todoseq-priority-badge', `priority-${pri}`],
-      });
-      badge.setText(pri === 'high' ? 'A' : pri === 'med' ? 'B' : 'C');
-      badge.setAttribute('aria-label', `Priority ${pri}`);
-      setTooltip(
-        badge,
-        `Priority ${getPriorityLevelName(pri === 'high' ? 'A' : pri === 'med' ? 'B' : 'C')}`,
-      );
+      buildPriorityBadge(taskText, task.priority);
     }
 
     // Remaining text - use lazy-computed textDisplay for better performance
@@ -627,34 +526,12 @@ export class TaskItemRenderer {
       'input.todoseq-task-checkbox',
     ) as HTMLInputElement;
     if (checkbox) {
-      const settings = this.keywordManager.getSettings();
-
-      // Determine data-task character and checked state based on settings
-      let dataTaskChar: string;
-      if (settings.useExtendedCheckboxStyles) {
-        dataTaskChar = this.keywordManager.getCheckboxState(
-          task.state,
-          settings,
-        );
-        checkbox.checked = dataTaskChar !== ' ';
-      } else {
-        // Default behavior: use standard checkbox states
-        // For active keywords, use '/' so CSS can apply active styling
-        if (this.keywordManager.isActive(task.state)) {
-          dataTaskChar = '/';
-        } else if (this.keywordManager.isCompleted(task.state)) {
-          dataTaskChar = 'x';
-        } else {
-          dataTaskChar = ' ';
-        }
-        checkbox.checked = task.completed;
-      }
-
-      checkbox.setAttribute('data-task', dataTaskChar);
+      const presentation = this.getCheckboxPresentation(task);
+      applyCheckboxPresentation(checkbox, presentation);
       // Also set data-task on the <li> for theme compatibility.
       // Obsidian natively sets data-task on both <li> and <input>. Some themes
       // (Iridium, Velocity) target li[data-task] or [data-task] ancestor selectors.
-      element.setAttribute('data-task', dataTaskChar);
+      element.setAttribute('data-task', presentation.char);
     }
 
     // 2. Update keyword button
@@ -701,21 +578,7 @@ export class TaskItemRenderer {
 
         // Rebuild priority badge
         if (task.priority) {
-          const priorityText =
-            task.priority === 'high'
-              ? 'A'
-              : task.priority === 'med'
-                ? 'B'
-                : 'C';
-          const badge = todoText.createSpan({
-            cls: ['todoseq-priority-badge', `priority-${task.priority}`],
-          });
-          badge.setText(priorityText);
-          badge.setAttribute('aria-label', `Priority ${task.priority}`);
-          setTooltip(
-            badge,
-            `Priority ${getPriorityLevelName(task.priority === 'high' ? 'A' : task.priority === 'med' ? 'B' : 'C')}`,
-          );
+          buildPriorityBadge(todoText, task.priority);
           todoText.appendText(' ');
         }
 
@@ -885,10 +748,7 @@ export class TaskItemRenderer {
       return;
     }
 
-    const markerClass =
-      marker.kind === 'blocked'
-        ? 'todoseq-task-blocked-icon'
-        : 'todoseq-dependency-issue-icon';
+    const markerClass = dependencyMarkerClass(marker);
     // A diagnostic outranks the lock, so a kind change replaces the node
     // rather than leaving two glyphs or stale button handlers behind.
     let icon = existing?.classList.contains(markerClass) ? existing : null;
@@ -908,32 +768,7 @@ export class TaskItemRenderer {
       );
     }
 
-    icon.onclick = null;
-    icon.onkeydown = null;
-
-    if (marker.kind === 'issue') {
-      setIcon(icon, 'alert-triangle');
-      icon.removeAttribute('tabindex');
-      icon.setAttribute('role', 'img');
-      icon.setAttribute('aria-label', marker.label);
-      setTooltip(icon, marker.label);
-      return;
-    }
-
-    setIcon(icon, 'lock');
-    setTooltip(icon, marker.label);
-    icon.setAttribute('aria-label', marker.label);
-    icon.setAttribute('role', 'button');
-    icon.setAttribute('tabindex', '0');
-    const showDetails = (event: Event): void => {
-      event.preventDefault();
-      event.stopPropagation();
-      new Notice(marker.details || marker.label, 8000);
-    };
-    icon.onclick = showDetails;
-    icon.onkeydown = (event: KeyboardEvent) => {
-      if (event.key === 'Enter' || event.key === ' ') showDetails(event);
-    };
+    configureDependencyMarkerIcon(icon, marker);
   }
 
   /**
@@ -1031,15 +866,12 @@ export class TaskItemRenderer {
       dateValue.setText(this.formatDateForDisplay(task.scheduledDate, true));
 
       // Add tooltip with full date info
-      const renderSettings = this.keywordManager.getSettings() as Record<
-        string,
-        unknown
-      >;
-      const scheduledWarningDays = getEffectiveWarningDays(task, 'scheduled', {
-        defaultScheduledWarningPeriod:
-          (renderSettings.defaultScheduledWarningPeriod as number) ?? 0,
-        defaultDeadlineWarningPeriod: 0,
-      });
+      const renderSettings = this.keywordManager.getSettings();
+      const scheduledArrow = getSharedWarningArrow(
+        task,
+        'scheduled',
+        renderSettings,
+      );
       const scheduledTooltip = this.buildDateTooltip(
         'Scheduled',
         task.scheduledDate,
@@ -1047,21 +879,18 @@ export class TaskItemRenderer {
       setTooltip(dateValue, scheduledTooltip);
 
       // Add warning period arrow indicator if active
-      if (scheduledWarningDays > 0) {
+      if (scheduledArrow) {
         const arrow = dateRow.createSpan({
           cls: 'todoseq-task-date-warning-arrow',
-          text: '\u2192',
+          text: scheduledArrow,
         });
-        setTooltip(
-          arrow,
-          DateUtils.buildWarningPeriodTooltip(
-            task.scheduledDate,
-            task.scheduledWarningPeriod,
-            scheduledWarningDays,
-            true,
-            true,
-          ),
+        const warningTooltip = buildSharedWarningPeriodTooltip(
+          task,
+          'scheduled',
+          renderSettings,
+          true,
         );
+        if (warningTooltip) setTooltip(arrow, warningTooltip);
       }
 
       const repeatCell = dateRow.createSpan({
@@ -1106,13 +935,12 @@ export class TaskItemRenderer {
       dateValue.setText(this.formatDateForDisplay(task.deadlineDate, true));
 
       // Add tooltip with full date info
-      const deadlineRenderSettings =
-        this.keywordManager.getSettings() as Record<string, unknown>;
-      const deadlineWarningDays = getEffectiveWarningDays(task, 'deadline', {
-        defaultScheduledWarningPeriod: 0,
-        defaultDeadlineWarningPeriod:
-          (deadlineRenderSettings.defaultDeadlineWarningPeriod as number) ?? 0,
-      });
+      const deadlineRenderSettings = this.keywordManager.getSettings();
+      const deadlineArrow = getSharedWarningArrow(
+        task,
+        'deadline',
+        deadlineRenderSettings,
+      );
       const deadlineTooltip = this.buildDateTooltip(
         'Deadline',
         task.deadlineDate,
@@ -1120,21 +948,18 @@ export class TaskItemRenderer {
       setTooltip(dateValue, deadlineTooltip);
 
       // Add warning period arrow indicator if active
-      if (deadlineWarningDays > 0) {
+      if (deadlineArrow) {
         const arrow = dateRow.createSpan({
           cls: 'todoseq-task-date-warning-arrow',
-          text: '\u2190',
+          text: deadlineArrow,
         });
-        setTooltip(
-          arrow,
-          DateUtils.buildWarningPeriodTooltip(
-            task.deadlineDate,
-            task.deadlineWarningPeriod,
-            deadlineWarningDays,
-            false,
-            true,
-          ),
+        const warningTooltip = buildSharedWarningPeriodTooltip(
+          task,
+          'deadline',
+          deadlineRenderSettings,
+          true,
         );
+        if (warningTooltip) setTooltip(arrow, warningTooltip);
       }
 
       const repeatCell = dateRow.createSpan({
@@ -1203,14 +1028,7 @@ export class TaskItemRenderer {
    * Build subtask indicator element showing completed/total count
    */
   buildSubtaskIndicator(task: Task, parent: HTMLElement): void {
-    const indicator = parent.createSpan({
-      cls: 'todoseq-subtask-indicator',
-    });
-    indicator.setText(getSubtaskDisplayText(task));
-    setTooltip(
-      indicator,
-      `${task.subtaskCompletedCount} of ${task.subtaskCount} subtasks complete`,
-    );
+    buildSharedSubtaskIndicator(parent, task);
   }
 
   /**
@@ -1220,60 +1038,9 @@ export class TaskItemRenderer {
    * @param parent The parent element to append rendered content to
    */
   renderTaskTextWithLinks(task: Task, parent: HTMLElement): void {
-    const textToProcess = getTaskTextDisplay(task);
-
-    let i = 0;
-    while (i < textToProcess.length) {
-      let nextMatch: {
-        type: 'wiki' | 'md' | 'url' | 'tag';
-        match: RegExpExecArray;
-      } | null = null;
-
-      for (const p of LINK_PATTERNS) {
-        p.regex.lastIndex = i;
-        const m = p.regex.exec(textToProcess);
-        if (m) {
-          if (!nextMatch || m.index < nextMatch.match.index) {
-            nextMatch = { type: p.type, match: m };
-          }
-        }
-      }
-
-      if (!nextMatch) {
-        parent.appendText(textToProcess.slice(i));
-        break;
-      }
-
-      if (nextMatch.match.index > i) {
-        parent.appendText(textToProcess.slice(i, nextMatch.match.index));
-      }
-
-      if (nextMatch.type === 'tag') {
-        const span = parent.createSpan({ cls: 'todoseq-task-tag' });
-        const tagName = nextMatch.match[0];
-        span.setText(tagName);
-        setTooltip(span, tagName);
-      } else {
-        const span = parent.createSpan({ cls: 'todoseq-task-link' });
-
-        if (nextMatch.type === 'wiki') {
-          const target = nextMatch.match[1];
-          const alias = nextMatch.match[2];
-          span.setText(alias ?? target);
-          setTooltip(span, target);
-        } else if (nextMatch.type === 'md') {
-          const label = nextMatch.match[1];
-          const url = nextMatch.match[2];
-          span.setText(label);
-          setTooltip(span, url);
-        } else {
-          const url = nextMatch.match[0];
-          span.setText(url);
-          setTooltip(span, url);
-        }
-      }
-
-      i = nextMatch.match.index + nextMatch.match[0].length;
-    }
+    renderSharedTaskTextWithLinks(parent, getTaskTextDisplay(task), {
+      link: 'todoseq-task-link',
+      tag: 'todoseq-task-tag',
+    });
   }
 }

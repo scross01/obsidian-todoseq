@@ -1,5 +1,4 @@
 import { Task } from '../../types/task';
-import { getEffectiveWarningDays } from '../../utils/date-utils';
 import {
   getSubtaskDisplayText,
   hasSubtasks,
@@ -19,15 +18,8 @@ import {
   Notice,
   setTooltip,
 } from 'obsidian';
-import {
-  TAG_PATTERN,
-  WIKI_LINK_REGEX,
-  MD_LINK_REGEX,
-  URL_REGEX,
-} from '../../utils/patterns';
 import { DateUtils } from '../../utils/date-utils';
 import { formatRepeatDescription } from '../../utils/date-repeater';
-import { getPriorityLevelName } from '../../utils/task-format';
 import type { TaskUpdateOutcome } from '../../services/task-update-coordinator';
 import { StateMenuBuilder } from '../components/state-menu-builder';
 import { TaskContextMenu } from '../components/task-context-menu';
@@ -38,6 +30,28 @@ import {
   getEffectiveUrgency,
   type UrgencyScoreContext,
 } from '../../utils/task-urgency';
+import { renderTaskTextWithLinks as renderSharedTaskTextWithLinks } from '../shared/task-row-text';
+import {
+  getWarningArrow as getSharedWarningArrow,
+  buildWarningPeriodTooltip as buildSharedWarningPeriodTooltip,
+} from '../shared/task-row-dates';
+import {
+  buildTaskCheckbox,
+  runCheckboxToggle,
+  applyCheckboxPresentation,
+  getCheckboxPresentation as getSharedCheckboxPresentation,
+} from '../shared/task-row-checkbox';
+import {
+  buildKeywordButton,
+  buildPriorityBadge,
+  buildSubtaskIndicator as buildSharedSubtaskIndicator,
+} from '../shared/task-row-badges';
+import { buildDependencyMarkerIcon } from '../shared/task-row-dependency';
+import { showMenuAtMouseEvent } from '../shared/menu-position';
+import { attachLongPressGesture } from '../shared/long-press';
+
+/** Earliest-date bucket used for the li-level urgency class. */
+type DateCategory = 'overdue' | 'today' | 'soon' | 'later' | 'none';
 
 export class EmbeddedTaskItemRenderer {
   private urgencyContext?: UrgencyScoreContext;
@@ -71,40 +85,31 @@ export class EmbeddedTaskItemRenderer {
       li.addClass(`todoseq-embedded-task-item-date-${dateCategory}`);
     }
 
-    const checkbox = li.createEl('input', {
-      cls: 'todoseq-embedded-task-checkbox task-list-item-checkbox',
-      attr: { type: 'checkbox' },
-    });
-
-    const settings = this.plugin.keywordManager.getSettings();
-
-    let dataTaskChar: string;
-    if (settings.useExtendedCheckboxStyles) {
-      dataTaskChar = this.plugin.keywordManager.getCheckboxState(
-        task.state,
-        settings,
-      );
-      checkbox.checked = dataTaskChar !== ' ';
-    } else {
-      if (this.plugin.keywordManager.isActive(task.state)) {
-        dataTaskChar = '/';
-      } else if (this.plugin.keywordManager.isCompleted(task.state)) {
-        dataTaskChar = 'x';
-      } else {
-        dataTaskChar = ' ';
-      }
-      checkbox.checked = task.completed;
-    }
-
-    checkbox.setAttribute('data-task', dataTaskChar);
-    li.setAttribute('data-task', dataTaskChar);
-    if (dataTaskChar === 'x' || dataTaskChar === '-') {
+    const checkboxPresentation = getSharedCheckboxPresentation(
+      task,
+      this.plugin.keywordManager,
+    );
+    const checkbox = buildTaskCheckbox(
+      li,
+      task,
+      checkboxPresentation,
+      (cb) => this.handleCheckboxToggle(cb, task, li),
+      'todoseq-embedded-task-checkbox',
+    );
+    li.setAttribute('data-task', checkboxPresentation.char);
+    if (
+      checkboxPresentation.char === 'x' ||
+      checkboxPresentation.char === '-'
+    ) {
       li.classList.add('todoseq-embedded-task-completed');
     }
     checkbox.setAttribute(
       'aria-label',
       `Toggle task: ${task.text || task.state}`,
     );
+    // The embedded row stops the change event before it reaches Obsidian's
+    // document-level handlers; the Task List has never done this.
+    checkbox.addEventListener('change', (evt) => evt.stopPropagation());
 
     const dependencyManager = this.plugin.taskDependencyManager ?? null;
     const key = `${task.path}:${task.line}${
@@ -117,33 +122,7 @@ export class EmbeddedTaskItemRenderer {
       // Immediately after the checkbox, before the text container: the same
       // order the row already used for its lock, now extended to diagnostics.
       li.classList.add('todoseq-task-blocked');
-      const icon = li.createSpan({
-        cls:
-          marker.kind === 'blocked'
-            ? 'todoseq-task-blocked-icon'
-            : 'todoseq-dependency-issue-icon',
-      });
-      if (marker.kind === 'issue') {
-        setIcon(icon, 'alert-triangle');
-        setTooltip(icon, marker.label);
-        icon.setAttribute('aria-label', marker.label);
-        icon.setAttribute('role', 'img');
-      } else {
-        setIcon(icon, 'lock');
-        setTooltip(icon, marker.label);
-        icon.setAttribute('aria-label', marker.label);
-        icon.setAttribute('role', 'button');
-        icon.setAttribute('tabindex', '0');
-        const showDetails = (event: Event): void => {
-          event.preventDefault();
-          event.stopPropagation();
-          new Notice(marker.details || marker.label, 8000);
-        };
-        icon.onclick = showDetails;
-        icon.onkeydown = (event: KeyboardEvent) => {
-          if (event.key === 'Enter' || event.key === ' ') showDetails(event);
-        };
-      }
+      li.appendChild(buildDependencyMarkerIcon(marker));
     }
 
     const wrapMode: 'dynamic' | boolean = params.wrapContent ?? 'dynamic';
@@ -255,14 +234,7 @@ export class EmbeddedTaskItemRenderer {
           cls: 'todoseq-embedded-task-floating-indicators',
         });
         if (hasSubtask) {
-          const subtaskEl = floatingIndicators.createSpan({
-            cls: 'todoseq-subtask-indicator',
-            text: getSubtaskDisplayText(task),
-          });
-          setTooltip(
-            subtaskEl,
-            `${task.subtaskCompletedCount} of ${task.subtaskCount} subtasks complete`,
-          );
+          buildSharedSubtaskIndicator(floatingIndicators, task);
         }
         this.buildWarningIndicators(task, params, floatingIndicators);
         if (hasRepeat) {
@@ -378,14 +350,7 @@ export class EmbeddedTaskItemRenderer {
       }
 
       if (hasSubtask) {
-        const subtaskEl = textContainer.createSpan({
-          cls: 'todoseq-subtask-indicator',
-          text: getSubtaskDisplayText(task),
-        });
-        setTooltip(
-          subtaskEl,
-          `${task.subtaskCompletedCount} of ${task.subtaskCount} subtasks complete`,
-        );
+        buildSharedSubtaskIndicator(textContainer, task);
       }
 
       this.buildInlineDateBadge(task, params, textContainer);
@@ -417,15 +382,11 @@ export class EmbeddedTaskItemRenderer {
     li: HTMLLIElement,
     params?: TodoseqParameters,
   ): void {
-    const stateSpan = textContainer.createSpan({
-      cls: 'todoseq-embedded-task-state',
-      attr: {
-        role: 'button',
-        tabindex: '0',
-        'aria-checked': String(task.completed),
-      },
-    });
-    stateSpan.textContent = task.state;
+    const stateSpan = buildKeywordButton(
+      textContainer,
+      task,
+      'todoseq-embedded-task-state',
+    );
 
     const liWithFlag = li as HTMLLIElement & {
       _stateSpanTouchActive?: boolean;
@@ -529,14 +490,7 @@ export class EmbeddedTaskItemRenderer {
     });
 
     if (task.priority) {
-      const pri = task.priority;
-      const letter = pri === 'high' ? 'A' : pri === 'med' ? 'B' : 'C';
-      const badge = textContainer.createSpan({
-        cls: `todoseq-priority-badge priority-${pri}`,
-        text: letter,
-        attr: { 'aria-label': `Priority ${pri}` },
-      });
-      setTooltip(badge, `Priority ${getPriorityLevelName(letter)}`);
+      buildPriorityBadge(textContainer, task.priority);
     }
 
     if (task.text) {
@@ -586,97 +540,34 @@ export class EmbeddedTaskItemRenderer {
     checkbox: HTMLInputElement,
     task: Task,
   ): void {
-    checkbox.addEventListener('change', (e) => {
-      void (async () => {
-        e.stopPropagation();
-
-        try {
-          const freshTask = this.plugin.taskStateManager.findTaskByPathAndLine(
-            task.path,
-            task.line,
-            task.tableCell?.cellIndex,
-          );
-          const currentTask = freshTask || task;
-          const currentState = currentTask.state;
-
-          const stateManager = getStateTransitionManager(
-            this.plugin.taskUpdateCoordinator,
-            this.plugin.keywordManager,
-            this.plugin.settings?.stateTransitions,
-          );
-
-          let newState: string | null = null;
-          if (checkbox.checked) {
-            newState =
-              stateManager.getNextCompletedOrArchivedState(currentState);
-          } else {
-            newState = stateManager.getNextState(currentState);
-            if (newState === currentState) {
-              checkbox.checked = true;
-              return;
-            }
-          }
-
-          if (newState === currentState) {
-            return;
-          }
-
-          const outcome = await this.updateTaskState(currentTask, newState);
-          if (outcome?.status === 'refused') {
-            const revertedChar = this.plugin.keywordManager.getCheckboxState(
-              currentTask.state,
-              this.plugin.keywordManager.getSettings(),
-            );
-            checkbox.checked = currentTask.completed;
-            checkbox.setAttribute('data-task', revertedChar);
-            li.setAttribute('data-task', revertedChar);
-            li.classList.toggle(
-              'todoseq-embedded-task-completed',
-              revertedChar === 'x' || revertedChar === '-',
-            );
-            return;
-          }
-
-          const newCheckboxChar = this.plugin.keywordManager.getCheckboxState(
-            newState,
-            this.plugin.keywordManager.getSettings(),
-          );
-          checkbox.setAttribute('data-task', newCheckboxChar);
-          li.setAttribute('data-task', newCheckboxChar);
-          li.classList.toggle(
-            'todoseq-embedded-task-completed',
-            newCheckboxChar === 'x' || newCheckboxChar === '-',
-          );
-        } catch (error) {
-          console.error('Error updating task state:', error);
-          checkbox.checked = !checkbox.checked;
-          const revertedChar = this.plugin.keywordManager.getCheckboxState(
-            task.state,
-            this.plugin.keywordManager.getSettings(),
-          );
-          checkbox.setAttribute('data-task', revertedChar);
-          li.setAttribute('data-task', revertedChar);
-          li.classList.toggle(
-            'todoseq-embedded-task-completed',
-            revertedChar === 'x' || revertedChar === '-',
-          );
-        }
-      })();
-    });
-
     li.addEventListener('click', (e) => {
       if (e.target !== checkbox) {
         this.navigateToTask(task, e);
       }
     });
 
-    let touchTimer: number | null = null;
-    let suppressNextContextMenu = false;
-    let initialTouchX = 0;
-    let initialTouchY = 0;
-    let liHighlightTimer: number | null = null;
-    const LONG_PRESS_MS = 350;
-    const TOUCH_MOVE_THRESHOLD = 10;
+    // Long-press for mobile
+    const gesture = attachLongPressGesture(li, {
+      shouldIgnoreTarget: (target) =>
+        target === checkbox ||
+        (target instanceof HTMLElement &&
+          (target.hasClass('todoseq-embedded-task-state') ||
+            target.closest('.todoseq-embedded-task-state') !== null)),
+      onLongPress: ({ x, y }) => {
+        const syntheticEvt = new MouseEvent('contextmenu', {
+          clientX: x,
+          clientY: y,
+          bubbles: true,
+        });
+        this.taskContextMenu
+          .showAtMouseEvent(task, syntheticEvt, li.ownerDocument)
+          .catch((error) => {
+            new Notice('Failed to show context menu');
+            console.error('Error showing context menu:', error);
+          });
+      },
+      pressClass: { element: li, className: 'todoseq-pressed' },
+    });
 
     li.addEventListener('contextmenu', (evt: MouseEvent) => {
       if (
@@ -698,7 +589,7 @@ export class EmbeddedTaskItemRenderer {
         return;
       }
 
-      if (suppressNextContextMenu) {
+      if (gesture.isSuppressed()) {
         evt.preventDefault();
         evt.stopPropagation();
         return;
@@ -721,79 +612,71 @@ export class EmbeddedTaskItemRenderer {
           console.error('Error showing context menu:', error);
         });
     });
+  }
 
-    li.addEventListener(
-      'touchstart',
-      (evt: TouchEvent) => {
-        if (evt.touches.length !== 1) return;
-
-        const target = evt.target;
-        if (
-          target === checkbox ||
-          (target instanceof HTMLElement &&
-            (target.hasClass('todoseq-embedded-task-state') ||
-              target.closest('.todoseq-embedded-task-state') !== null))
-        ) {
-          return;
-        }
-
-        liHighlightTimer = window.setTimeout(() => {
-          li.classList.add('todoseq-pressed');
-          liHighlightTimer = null;
-        }, 150);
-        const touch = evt.touches[0];
-        initialTouchX = touch.clientX;
-        initialTouchY = touch.clientY;
-        suppressNextContextMenu = true;
-        touchTimer = window.setTimeout(() => {
-          const syntheticEvt = new MouseEvent('contextmenu', {
-            clientX: touch.clientX,
-            clientY: touch.clientY,
-            bubbles: true,
-          });
-          this.taskContextMenu
-            .showAtMouseEvent(task, syntheticEvt, li.ownerDocument)
-            .catch((error) => {
-              new Notice('Failed to show context menu');
-              console.error('Error showing context menu:', error);
-            });
-        }, LONG_PRESS_MS);
-      },
-      { passive: true },
-    );
-
-    const clearTouch = () => {
-      if (touchTimer) {
-        window.clearTimeout(touchTimer);
-        touchTimer = null;
-      }
-      if (liHighlightTimer) {
-        window.clearTimeout(liHighlightTimer);
-        liHighlightTimer = null;
-      }
-      li.classList.remove('todoseq-pressed');
-      window.setTimeout(() => {
-        suppressNextContextMenu = false;
-      }, 250);
+  /** Surface-specific update flow behind the shared checkbox skeleton. */
+  private handleCheckboxToggle(
+    checkbox: HTMLInputElement,
+    task: Task,
+    li: HTMLLIElement,
+  ): void {
+    const keywordManager = this.plugin.keywordManager;
+    const syncRow = (char: string, checked: boolean): void => {
+      applyCheckboxPresentation(checkbox, { char, checked });
+      li.setAttribute('data-task', char);
+      li.classList.toggle(
+        'todoseq-embedded-task-completed',
+        char === 'x' || char === '-',
+      );
     };
-    li.addEventListener('touchend', clearTouch, { passive: true });
-    li.addEventListener('touchcancel', clearTouch, { passive: true });
 
-    li.addEventListener(
-      'touchmove',
-      (evt: TouchEvent) => {
-        if (!touchTimer) return;
-
-        const touch = evt.touches[0];
-        const deltaX = Math.abs(touch.clientX - initialTouchX);
-        const deltaY = Math.abs(touch.clientY - initialTouchY);
-
-        if (deltaX > TOUCH_MOVE_THRESHOLD || deltaY > TOUCH_MOVE_THRESHOLD) {
-          clearTouch();
-        }
+    runCheckboxToggle({
+      checkbox,
+      task,
+      findFreshTask: () =>
+        this.plugin.taskStateManager.findTaskByPathAndLine(
+          task.path,
+          task.line,
+          task.tableCell?.cellIndex,
+        ),
+      getStateManager: () =>
+        getStateTransitionManager(
+          this.plugin.taskUpdateCoordinator,
+          this.plugin.keywordManager,
+          this.plugin.settings?.stateTransitions,
+        ),
+      applyStateChange: (currentTask, newState) =>
+        this.updateTaskState(currentTask, newState),
+      onRefused: (currentTask) => {
+        syncRow(
+          keywordManager.getCheckboxState(
+            currentTask.state,
+            keywordManager.getSettings(),
+          ),
+          currentTask.completed,
+        );
       },
-      { passive: true },
-    );
+      onApplied: (_currentTask, newState) => {
+        syncRow(
+          keywordManager.getCheckboxState(
+            newState,
+            keywordManager.getSettings(),
+          ),
+          checkbox.checked,
+        );
+      },
+      onError: (error) => {
+        console.error('Error updating task state:', error);
+        checkbox.checked = !checkbox.checked;
+        syncRow(
+          keywordManager.getCheckboxState(
+            task.state,
+            keywordManager.getSettings(),
+          ),
+          checkbox.checked,
+        );
+      },
+    });
   }
 
   private clearAllPressed(): void {
@@ -832,14 +715,7 @@ export class EmbeddedTaskItemRenderer {
     });
     if (onHide) menu.onHide(onHide);
 
-    const maybeShowAtMouseEvent = (
-      menu as unknown as { showAtMouseEvent?: (e: MouseEvent) => void }
-    ).showAtMouseEvent;
-    if (typeof maybeShowAtMouseEvent === 'function') {
-      maybeShowAtMouseEvent.call(menu, evt);
-    } else {
-      menu.showAtPosition({ x: evt.clientX, y: evt.clientY });
-    }
+    showMenuAtMouseEvent(menu, evt);
   }
 
   private async updateTaskState(
@@ -864,78 +740,13 @@ export class EmbeddedTaskItemRenderer {
   }
 
   private renderTaskTextWithLinks(task: Task, parent: HTMLElement) {
-    const textToProcess = getTaskTextDisplay(task);
-    const patterns: { type: 'wiki' | 'md' | 'url' | 'tag'; regex: RegExp }[] = [
-      { type: 'wiki', regex: new RegExp(WIKI_LINK_REGEX) },
-      { type: 'md', regex: new RegExp(MD_LINK_REGEX) },
-      { type: 'url', regex: new RegExp(URL_REGEX) },
-      // A private copy: this scan advances lastIndex, and the exported pattern
-      // is used by search filters, which must not depend on what was rendered.
-      { type: 'tag', regex: new RegExp(TAG_PATTERN) },
-    ];
-
-    let i = 0;
-    while (i < textToProcess.length) {
-      let nextMatch: {
-        type: 'wiki' | 'md' | 'url' | 'tag';
-        match: RegExpExecArray;
-      } | null = null;
-
-      for (const p of patterns) {
-        p.regex.lastIndex = i;
-        const m = p.regex.exec(textToProcess);
-        if (m) {
-          if (!nextMatch || m.index < nextMatch.match.index) {
-            nextMatch = { type: p.type, match: m };
-          }
-        }
-      }
-
-      if (!nextMatch) {
-        parent.appendText(textToProcess.slice(i));
-        break;
-      }
-
-      if (nextMatch.match.index > i) {
-        parent.appendText(textToProcess.slice(i, nextMatch.match.index));
-      }
-
-      if (nextMatch.type === 'tag') {
-        const span = parent.createSpan({
-          cls: 'todoseq-embedded-task-tag',
-        });
-        const tagName = nextMatch.match[0];
-        span.setText(tagName);
-        setTooltip(span, tagName);
-      } else {
-        const span = parent.createSpan({
-          cls: 'embedded-task-link-like',
-        });
-
-        if (nextMatch.type === 'wiki') {
-          const target = nextMatch.match[1];
-          const alias = nextMatch.match[2];
-          span.setText(alias ?? target);
-          setTooltip(span, target);
-        } else if (nextMatch.type === 'md') {
-          const label = nextMatch.match[1];
-          const url = nextMatch.match[2];
-          span.setText(label);
-          setTooltip(span, url);
-        } else {
-          const url = nextMatch.match[0];
-          span.setText(url);
-          setTooltip(span, url);
-        }
-      }
-
-      i = nextMatch.match.index + nextMatch.match[0].length;
-    }
+    renderSharedTaskTextWithLinks(parent, getTaskTextDisplay(task), {
+      link: 'embedded-task-link-like',
+      tag: 'todoseq-embedded-task-tag',
+    });
   }
 
-  private getDateCategory(
-    task: Task,
-  ): 'overdue' | 'today' | 'soon' | 'later' | 'none' {
+  private getDateCategory(task: Task): DateCategory {
     const now = new Date();
     const today = this.getDateOnly(now);
 
@@ -1048,16 +859,11 @@ export class EmbeddedTaskItemRenderer {
     task: Task,
     type: 'scheduled' | 'deadline',
   ): string | undefined {
-    const settings = this.plugin.keywordManager.getSettings();
-    const warningDays = getEffectiveWarningDays(task, type, {
-      defaultScheduledWarningPeriod:
-        settings.defaultScheduledWarningPeriod ?? 0,
-      defaultDeadlineWarningPeriod: settings.defaultDeadlineWarningPeriod ?? 0,
-    });
-    if (warningDays > 0) {
-      return type === 'scheduled' ? '\u2192' : '\u2190';
-    }
-    return undefined;
+    return getSharedWarningArrow(
+      task,
+      type,
+      this.plugin.keywordManager.getSettings(),
+    );
   }
 
   /**
@@ -1181,28 +987,12 @@ export class EmbeddedTaskItemRenderer {
     task: Task,
     type: 'scheduled' | 'deadline',
   ): string | undefined {
-    const settings = this.plugin.keywordManager.getSettings();
-    const warningDays = getEffectiveWarningDays(task, type, {
-      defaultScheduledWarningPeriod:
-        settings.defaultScheduledWarningPeriod ?? 0,
-      defaultDeadlineWarningPeriod: settings.defaultDeadlineWarningPeriod ?? 0,
-    });
-    if (warningDays <= 0) return undefined;
-
-    const wp =
-      type === 'scheduled'
-        ? task.scheduledWarningPeriod
-        : task.deadlineWarningPeriod;
-    const date = type === 'scheduled' ? task.scheduledDate : task.deadlineDate;
-    if (!date) return undefined;
-
-    const tooltip = DateUtils.buildWarningPeriodTooltip(
-      date,
-      wp,
-      warningDays,
-      type === 'scheduled',
+    return buildSharedWarningPeriodTooltip(
+      task,
+      type,
+      this.plugin.keywordManager.getSettings(),
+      false,
     );
-    return tooltip || undefined;
   }
 
   private buildInlineDateBadge(
