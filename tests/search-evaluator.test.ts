@@ -1624,7 +1624,7 @@ describe('SearchEvaluator - Comprehensive', () => {
     // Regression guard: previously SearchEvaluator.getApp had a
     // window.todoSeqPlugin fallback. After that path was removed,
     // the property-filter fallback must NOT consult the window global.
-    it('should not consult window.todoSeqPlugin when settings.app is missing', async () => {
+    it('should not consult window.todoSeqPlugin when no app is supplied', async () => {
       const poisonedApp = {
         vault: {
           getAbstractFileByPath: jest.fn(() => {
