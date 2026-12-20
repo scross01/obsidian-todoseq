@@ -3,7 +3,7 @@ import { DateUtils } from '../utils/date-utils';
 import { PropertyEvaluator } from '../utils/property-evaluator';
 import { TaskStateManager } from './task-state-manager';
 import type { PropertyQueryDescriptor } from '../search/search-types';
-import { foldSearchText } from '../search/search-text';
+import { foldSearchText } from '../utils/search-text';
 
 // Minimal interface for the vault scanner status this engine polls during init
 export interface IVaultScannerStatusProvider {

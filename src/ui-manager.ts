@@ -1,6 +1,6 @@
 import { MarkdownView, WorkspaceLeaf, TFile, Notice } from 'obsidian';
 import { EditorView } from '@codemirror/view';
-import TodoTracker from './main';
+import type TodoTracker from './main';
 import { taskKeywordPlugin } from './view/editor-extensions/task-formatting';
 import { dateAutocompleteExtension } from './view/editor-extensions/date-autocomplete';
 import { propertyDrawerFoldExtension } from './view/editor-extensions/property-drawer-fold';

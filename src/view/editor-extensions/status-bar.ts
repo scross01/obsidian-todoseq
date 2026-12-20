@@ -1,4 +1,4 @@
-import TodoTracker from '../../main';
+import type TodoTracker from '../../main';
 import { Task } from '../../types/task';
 import { TFile, Notice } from 'obsidian';
 

@@ -1,5 +1,5 @@
 import { MarkdownPostProcessorContext, MarkdownRenderChild } from 'obsidian';
-import TodoTracker from '../../main';
+import type TodoTracker from '../../main';
 import { VaultScanner } from '../../services/vault-scanner';
 import { EmbeddedTaskListRenderer } from './task-list-renderer';
 import { EmbeddedTaskListManager } from './task-list-manager';

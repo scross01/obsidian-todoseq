@@ -9,7 +9,7 @@
 
 import { EditorView, ViewUpdate } from '@codemirror/view';
 import { MarkdownView } from 'obsidian';
-import TodoTracker from '../main';
+import type TodoTracker from '../main';
 import {
   NaturalDateParser,
   ParsedDateInfo,

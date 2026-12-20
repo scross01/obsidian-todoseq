@@ -1,4 +1,4 @@
-import TodoTracker from '../../main';
+import type TodoTracker from '../../main';
 import { Task } from '../../types/task';
 import type { DependencyIssue } from '../../types/task-dependency';
 import { TaskParser } from '../../parser/task-parser';

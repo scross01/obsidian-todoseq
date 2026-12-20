@@ -7,7 +7,7 @@ import {
 } from './search-types';
 import { Task } from '../types/task';
 import { TodoTrackerSettings } from '../settings/settings-types';
-import { PropertySearchEngine } from '../services/property-search-engine';
+import type { PropertySearchEngine } from '../services/property-search-engine';
 
 /**
  * Thin facade over SearchParser and SearchEvaluator.

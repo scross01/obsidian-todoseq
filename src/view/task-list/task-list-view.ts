@@ -1,11 +1,11 @@
 import { ItemView, WorkspaceLeaf, Notice } from 'obsidian';
-import { TASK_VIEW_ICON } from '../../main';
+import { TASK_VIEW_ICON } from '../../utils/constants';
 import { Task, DateRepeatInfo, WarningPeriodInfo } from '../../types/task';
 import { TaskClassification } from '../../utils/task-sort';
 import { SavedSearch } from '../../settings/settings-types';
 import { StateMenuBuilder } from '../components/state-menu-builder';
 import type { TaskContextMenu } from '../components/task-context-menu';
-import TodoTracker from '../../main';
+import type TodoTracker from '../../main';
 import { KeywordManager } from '../../utils/keyword-manager';
 import { ownerDocumentOf } from '../../utils/element-context';
 import { VaultScanner } from '../../services/vault-scanner';

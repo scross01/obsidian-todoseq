@@ -1,6 +1,6 @@
 import { DateUtils } from './date-utils';
 import type { PropertyQueryDescriptor } from '../search/search-types';
-import { foldSearchText } from '../search/search-text';
+import { foldSearchText } from './search-text';
 
 /**
  * Utility class for evaluating property values in search queries.

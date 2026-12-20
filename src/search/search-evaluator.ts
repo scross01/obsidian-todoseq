@@ -6,12 +6,12 @@ import { TodoTrackerSettings } from '../settings/settings-types';
 import { getFilename, getTaskKey } from '../utils/task-utils';
 import { TAG_PATTERN } from '../utils/patterns';
 import { splitTrailingBlockAnchor } from '../utils/block-anchor';
-import { PropertySearchEngine } from '../services/property-search-engine';
+import type { PropertySearchEngine } from '../services/property-search-engine';
 import { KeywordManager } from '../utils/keyword-manager';
 import { KeywordGroup } from '../types/task';
 import { App, TFile } from 'obsidian';
 import type { PropertyQueryDescriptor } from './search-types';
-import { SearchTextCache } from './search-text';
+import { SearchTextCache } from '../utils/search-text';
 
 const STATE_GROUP_MAP: Record<string, KeywordGroup> = {
   active: 'activeKeywords',

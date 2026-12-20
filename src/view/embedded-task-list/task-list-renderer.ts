@@ -2,7 +2,7 @@ import { Task, DateRepeatInfo, WarningPeriodInfo } from '../../types/task';
 import { TaskTransferResult } from '../../services/task-writer';
 import { showReferenceRepairNotice } from '../components/reference-repair-notice';
 import { getStateTransitionManager } from '../../services/task-update-coordinator';
-import TodoTracker from '../../main';
+import type TodoTracker from '../../main';
 import { TodoseqParameters } from './code-block-parser';
 import { setIcon, Notice } from 'obsidian';
 import { StateMenuBuilder } from '../components/state-menu-builder';

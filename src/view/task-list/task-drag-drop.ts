@@ -9,7 +9,7 @@ import {
 } from 'obsidian';
 import { EditorView } from '@codemirror/view';
 import { Task } from '../../types/task';
-import TodoTracker from '../../main';
+import type TodoTracker from '../../main';
 import { TaskTransferStatus } from '../../services/task-writer';
 import { showReferenceRepairNotice } from '../components/reference-repair-notice';
 

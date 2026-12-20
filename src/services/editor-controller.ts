@@ -1,7 +1,7 @@
 import { Editor, EditorPosition, MarkdownView, Notice } from 'obsidian';
 import { EditorView } from '@codemirror/view';
 import { Task, WarningPeriodInfo } from '../types/task';
-import TodoTracker from '../main';
+import type TodoTracker from '../main';
 import { detectListMarker } from '../utils/patterns';
 import { KeywordManager } from '../utils/keyword-manager';
 import { readTaskBlockFromLines } from '../utils/task-sub-bullets';

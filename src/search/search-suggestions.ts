@@ -1,10 +1,10 @@
 import { Vault, App } from 'obsidian';
 import { Task } from '../types/task';
 import { TodoTrackerSettings } from '../settings/settings-types';
-import { TaskListViewMode } from '../view/task-list/task-list-view';
+import type { TaskListViewMode } from '../types/view-state';
 import { TAG_PATTERN } from '../utils/patterns';
 import { KeywordManager } from '../utils/keyword-manager';
-import { foldSearchText } from './search-text';
+import { foldSearchText } from '../utils/search-text';
 
 /**
  * Utility class for collecting and filtering search suggestions

@@ -1,4 +1,4 @@
-import TodoTracker from './main';
+import type TodoTracker from './main';
 import {
   ArchiveDialog,
   showArchiveRunNotice,
@@ -14,7 +14,7 @@ import { TaskParser } from './parser/task-parser';
 import { OrgModeTaskParser } from './parser/org-mode-task-parser';
 import { CodeCommentTaskParser } from './parser/code-comment-task-parser';
 import { ParserRegistry } from './parser/parser-registry';
-import { TASK_VIEW_ICON } from './main';
+import { TASK_VIEW_ICON } from './utils/constants';
 import { Editor, MarkdownView, Platform, Notice } from 'obsidian';
 import { getTaskKey } from './utils/task-utils';
 import { parseUrgencyCoefficients } from './utils/task-urgency';

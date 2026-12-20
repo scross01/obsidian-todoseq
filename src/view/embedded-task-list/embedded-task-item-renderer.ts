@@ -8,7 +8,7 @@ import {
   buildDescriptionDisplay,
   stripDescriptionMarkdown,
 } from '../../utils/task-utils';
-import TodoTracker from '../../main';
+import type TodoTracker from '../../main';
 import { TodoseqParameters } from './code-block-parser';
 import {
   MarkdownView,
