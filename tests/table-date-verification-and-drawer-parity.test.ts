@@ -143,7 +143,7 @@ function createEditorDateCoordinator(initial: string) {
     plugin as never,
     state,
     keywordManager,
-      );
+  );
   return {
     coordinator,
     writer,

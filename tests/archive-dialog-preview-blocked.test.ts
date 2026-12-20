@@ -69,7 +69,7 @@ function createArchiveCandidateFixture() {
     plugin as never,
     state,
     keywordManager,
-        dependencyManager,
+    dependencyManager,
   );
   return { candidate, coordinator, dependencyManager, writer };
 }

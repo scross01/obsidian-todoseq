@@ -69,7 +69,7 @@ function createCoordinatorFixture(tasks: Task[]) {
     plugin as never,
     state,
     keywordManager,
-        new TaskDependencyManager(state),
+    new TaskDependencyManager(state),
   );
   return { coordinator, state, writer };
 }
