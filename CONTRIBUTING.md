@@ -9,6 +9,7 @@
 - `npm run dev` — Run esbuild bundler in watch mode for development
 - `npm run build` — Type-check and build for production
 - `npm run test` — Run unit tests (Jest)
+- `npm run test:coverage:unit` — Run unit tests, then report coverage against the thresholds
 - `npm run test:integration` — Run integration tests (Playwright + real Obsidian instance)
 - `npm run test:integration:fast` — Run integration tests without rebuild
 - `npm run lint` — Run ESLint to check code style
@@ -17,6 +18,22 @@
 - `npm run docs:build` — Run VitePress to build production docs
 - `npm run docs:preview` — Preview static production docs
 - `npm run docs:screenshots` — Recapture the docs screenshots (see below)
+
+### Coverage
+
+`npm run test:coverage:unit` runs the full unit suite and then
+`scripts/coverage-floor.mjs`, which reports aggregate suite coverage and
+enforces the per-file floor (60% statements and lines, 50% branches) with a
+reason-documented exempt list and 75% goal tracking for files between 60% and
+75%. `npm run test:coverage` adds the integration coverage merge on top.
+
+Coverage thresholds are deliberately **not** part of CI: the CI workflow runs
+`npm test` only. They are informational, for local testing, so a subset run such
+as `npm test -- --testNamePattern="..."` is not expected to meet them. Keep the
+thresholds out of `jest.config.json` for the same reason: Jest applies a global
+`coverageThreshold` to every run, including single-file runs, and fails them on
+coverage they were never meant to collect. Enforcing the floor remains a local
+option (`node scripts/coverage-floor.mjs`) rather than a merge gate.
 
 ## Fixture Generation
 

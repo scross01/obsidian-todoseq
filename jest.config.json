@@ -8,14 +8,6 @@
   "collectCoverage": true,
   "coverageDirectory": "coverage",
   "collectCoverageFrom": ["src/**/*.ts", "!src/main.ts", "!tests/**"],
-  "coverageThreshold": {
-    "global": {
-      "statements": 75,
-      "branches": 65,
-      "functions": 70,
-      "lines": 75
-    }
-  },
   "setupFiles": ["<rootDir>/tests/test-setup.ts"],
   "moduleNameMapper": {
     "^obsidian$": "<rootDir>/__mocks__/obsidian.ts"
