@@ -10,7 +10,7 @@ This file provides guidance to agents when working with code in this repository.
 - **TEST DRIVEN DEVELOPMENT** write or update unit tests before making changes to the codebase where unit test are appropriate (without significant mocking).
 - **DO NOT** use `console.log` for debugging, use `console.debug` instead.
 - **ALWAYS** use obsidian editor and vault APIs for file operations, do not use node.js file APIs for direct file manipulation.
-- **ALWAYS** use the `TaskWriter` to write tasks to files, do not use the editor or vault APIs directly.
+- **ALWAYS** use the `TaskWriter` to write task content to files; do not use the editor or vault APIs directly. The only exceptions are inline editor-command edits in `EditorController`, block-anchor relocation (`task-block-anchor.ts`) and reference repair (`task-reference-service.ts`).
 
 ## Guidelines
 

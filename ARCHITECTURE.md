@@ -259,7 +259,7 @@ graph TB
 
 **TaskUpdateCoordinator** (`src/services/task-update-coordinator.ts`)
 
-The unified `updateTask` entry is also the blocked-completion gate. Before it reserves a file generation or performs an optimistic mutation, it consults the current `TaskDependencyManager` snapshot for incomplete→completed state transitions. The default-on `enforceBlockedTasks` setting controls the gate; `forceCompletion` is an explicit, narrowly scoped bypass used by the Complete anyway menu action and the `complete-blocked-task` command. The dependency manager is injected by `PluginLifecycleManager`, so the gate uses the same revisioned graph as search and rendering. Dependency-property mutations (`BLOCKER` add/remove, archive history and promotion) also route through `updateTask` as a typed `dependency-reference` update, so they serialize with state and date writes in the per-file queue; `TaskWriter` remains the only low-level content writer. Task identity writes (ID and Markdown block anchor) remain TaskWriter operations, and the context menu only copies after a successful persistence result.
+The unified `updateTask` entry is also the blocked-completion gate. Before it reserves a file generation or performs an optimistic mutation, it consults the current `TaskDependencyManager` snapshot for incomplete→completed state transitions. The default-on `enforceBlockedTasks` setting controls the gate; `forceCompletion` is an explicit, narrowly scoped bypass used by the Complete anyway menu action and the `complete-blocked-task` command. The dependency manager is injected by `PluginLifecycleManager`, so the gate uses the same revisioned graph as search and rendering. Dependency-property mutations (`BLOCKER` add/remove, archive history and promotion) also route through `updateTask` as a typed `dependency-reference` update, so they serialize with state and date writes in the per-file queue; `TaskWriter` remains the primary content writer for task lines and their metadata; the documented exceptions are inline editor-command edits in `EditorController`, block-anchor relocation in `task-block-anchor.ts`, and reference-link repair in `task-reference-service.ts`. Task identity writes (ID and Markdown block anchor) remain TaskWriter operations, and the context menu only copies after a successful persistence result.
 
 - **Responsibility**: Centralized, unified update pipeline with optimistic UI and race condition prevention
 - **Key Patterns**: Command pattern, optimistic updates, sync/async phase separation, per-task locking, file queue management
@@ -319,7 +319,8 @@ The unified `updateTask` entry is also the blocked-completion gate. Before it re
 **PropertySearchEngine** (`src/services/property-search-engine.ts`)
 
 - **Responsibility**: Property-based search with caching and optimization
-- **Key Patterns**: Singleton, caching, async initialization
+- **Key Patterns**: Lifecycle-owned instance (created and destroyed by
+  `PluginLifecycleManager`; no static singleton), caching, async initialization
 - **Interface**: `searchProperties()`, `isReady()`, `onFileChanged()`, property cache management
 
 **TransitionParser** (`src/services/transition-parser.ts`)
@@ -1092,6 +1093,20 @@ graph LR
 - **Immutable Updates**: State changes return new arrays, prevent mutation
 - **Optimistic Updates**: UI updates immediately, persists asynchronously
 
+#### Where the truth lives
+
+| Question                                | Authority                                                                               |
+| --------------------------------------- | --------------------------------------------------------------------------------------- |
+| What is the user seeing now?            | `TaskStateManager.getTasks()` (may be optimistic)                                       |
+| What is persisted?                      | `TaskStateManager.getCommittedTasks()`                                                  |
+| Is this file write ours?                | skip set + in-flight set in `VaultScanner`; write generation in `TaskUpdateCoordinator` |
+| Is a task blocked?                      | `TaskDependencyManager` snapshot, rebuilt from the committed task revision              |
+| Is a keyword active/completed/archived? | `KeywordManager` (recreated on settings change; holders receive the new instance)       |
+| Which parser owns a file?               | `ParserRegistry` by extension                                                           |
+
+The write-side invariants these authorities enforce are listed under
+[Write-pipeline invariants](#write-pipeline-invariants).
+
 ### 2. Event-Driven Architecture
 
 - **File Change Events**: `VaultScanner` monitors vault for changes
@@ -1452,7 +1467,7 @@ The indicator uses monospace font and appears in both the main task list and emb
 ### For Developers
 
 1. **State Management**: Always use `TaskStateManager` for task data access
-2. **File Operations**: Use `TaskWriter` for atomic file updates
+2. **File Operations**: Use `TaskWriter` for task content and metadata writes. Inline editor-command edits, anchor relocation and reference repair are the documented exceptions; do not add a new one without updating this list.
 3. **Event Handling**: Subscribe to state changes via EventCoordinator, don't poll
 4. **Error Handling**: Implement proper error boundaries and recovery
 5. **Performance**: Use `yieldToEventLoop()` for long-running operations
