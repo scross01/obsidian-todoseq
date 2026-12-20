@@ -1,4 +1,4 @@
-import { Notice } from 'obsidian';
+import { Notice, TFile } from 'obsidian';
 import type TodoTracker from '../../main';
 import type { Task, DateRepeatInfo, WarningPeriodInfo } from '../../types/task';
 import type { TaskTransferResult } from '../../services/task-writer';
@@ -271,19 +271,24 @@ export class TaskListTaskActions {
   private notifyTransfer(
     result: TaskTransferResult,
     successMessage: string,
+    overrides: { alreadyThere?: string; destinationFailed?: string } = {},
   ): void {
     switch (result.status) {
       case 'success':
         new Notice(successMessage);
         break;
       case 'already-there':
-        new Notice('Task is already on today daily note');
+        new Notice(
+          overrides.alreadyThere ?? 'Task is already on today daily note',
+        );
         break;
       case 'stale-source':
         new Notice('Task has changed since the panel was refreshed');
         break;
       case 'destination-failed':
-        new Notice('Failed to write to today daily note');
+        new Notice(
+          overrides.destinationFailed ?? 'Failed to write to today daily note',
+        );
         break;
       case 'partial':
         new Notice('Task copied, but the original could not be updated');
@@ -315,6 +320,21 @@ export class TaskListTaskActions {
 
   async migrateTaskToToday(task: Task): Promise<void> {
     await this.transferTaskToToday(task, 'migrate');
+  }
+
+  /** Move a task to any chosen note, with destination-aware notices. */
+  async moveTaskToPage(task: Task, target: TFile): Promise<void> {
+    const writer = this.deps.getPlugin().taskEditor;
+    if (!writer) {
+      new Notice('Failed to write task');
+      return;
+    }
+    const result = await writer.transferTask(task, target, 'move');
+    const name = target.basename || target.path;
+    this.notifyTransfer(result, `Task moved to ${name}`, {
+      alreadyThere: 'Task is already in this note',
+      destinationFailed: `Failed to write to ${name}`,
+    });
   }
 }
 
@@ -362,6 +382,12 @@ export function createTaskListContextMenu(
         const freshTask = findFresh(task);
         if (freshTask) {
           await actions.migrateTaskToToday(freshTask);
+        }
+      },
+      onMoveTaskToPage: async (task, file) => {
+        const freshTask = findFresh(task);
+        if (freshTask) {
+          await actions.moveTaskToPage(freshTask, file);
         }
       },
       ...actions.getContextMenuSharedCallbacks(),

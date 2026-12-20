@@ -84,6 +84,7 @@ interface ScheduledDateOption {
 interface TransferAvailability {
   copyToday: boolean;
   moveToday: boolean;
+  movePage: boolean;
   migrateToday: boolean;
   some: boolean;
 }
@@ -462,19 +463,26 @@ export class TaskContextMenu extends BaseDialog {
     const migrateEnabled = !!this.config.migrateToTodayState;
     const copyToday = dailyNotesEnabled;
     const moveToday = dailyNotesEnabled;
+    const movePage = !!this.callbacks.onMoveTaskToPage;
     const migrateToday = dailyNotesEnabled && migrateEnabled;
     return {
       copyToday,
       moveToday,
+      movePage,
       migrateToday,
-      some: copyToday || moveToday || migrateToday,
+      some: copyToday || moveToday || movePage || migrateToday,
     };
   }
 
   private buildTransferSubmenu(availability: TransferAvailability): void {
+    const moveGroup: Array<() => void> = [];
+    if (availability.moveToday)
+      moveGroup.push(() => this.buildMoveToTodayRow());
+    if (availability.movePage) moveGroup.push(() => this.buildMoveToPageRow());
+
     const groups: Array<Array<() => void>> = [
       availability.copyToday ? [() => this.buildCopyToTodayRow()] : [],
-      availability.moveToday ? [() => this.buildMoveToTodayRow()] : [],
+      moveGroup,
       availability.migrateToday ? [() => this.buildMigrateToTodayRow()] : [],
     ];
     const nonEmpty = groups.filter((group) => group.length > 0);
@@ -505,6 +513,30 @@ export class TaskContextMenu extends BaseDialog {
         void this.callbacks.onMoveTaskToToday(this.task);
       }
       this.hide();
+    });
+    row.setAttribute('role', 'menuitem');
+    this.focusableItems.push(row);
+  }
+
+  private buildMoveToPageRow(): void {
+    if (!this.containerEl || !this.task) return;
+    if (!this.callbacks.onMoveTaskToPage) return;
+
+    const row = this.createMenuRow('Move to...', 'arrow-right', () => {
+      const task = this.task; // hide() sets this.task = null
+      const callbacks = this.callbacks;
+      const app = this.app;
+      if (!task || !callbacks.onMoveTaskToPage) return;
+
+      this.hide();
+      void import('./move-task-page-modal').then(({ MoveTaskPageModal }) => {
+        const modal = new MoveTaskPageModal(app, {
+          onChoose: (file) => {
+            void callbacks.onMoveTaskToPage?.(task, file);
+          },
+        });
+        modal.open();
+      });
     });
     row.setAttribute('role', 'menuitem');
     this.focusableItems.push(row);
