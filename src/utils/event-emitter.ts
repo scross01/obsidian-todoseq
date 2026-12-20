@@ -17,11 +17,13 @@
  * call for a given key, instead of pre-seeding empty arrays in the constructor.
  */
 export class EventEmitter<
-  T extends Record<keyof T, (...args: unknown[]) => void>,
+  // `never[]` is the contravariance-safe parameter constraint: any concrete
+  // listener signature is assignable to it, unlike `unknown[]`.
+  T extends Record<keyof T, (...args: never[]) => void>,
 > {
   private eventListeners = new Map<
     keyof T,
-    Array<(...args: unknown[]) => void>
+    Array<(...args: never[]) => void>
   >();
 
   constructor(private readonly emitterName: string) {}
@@ -57,7 +59,10 @@ export class EventEmitter<
     const listeners = this.eventListeners.get(event) ?? [];
     listeners.forEach((listener) => {
       try {
-        listener(...args);
+        // `never[]` is the safe parameter constraint; this listener was
+        // registered against `Parameters<T[K]>`, so the call is checked here.
+        const typed = listener as (...args: Parameters<T[K]>) => void;
+        typed(...args);
       } catch (error) {
         console.error(
           `Error in ${this.emitterName} event listener for ${String(event)}:`,

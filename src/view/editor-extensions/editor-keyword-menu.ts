@@ -11,7 +11,7 @@ export class EditorKeywordMenu {
   private menuBuilder: StateMenuBuilder;
 
   constructor(private plugin: TodoTracker) {
-    this.refreshMenuBuilder();
+    this.menuBuilder = new StateMenuBuilder(this.plugin);
   }
 
   /**

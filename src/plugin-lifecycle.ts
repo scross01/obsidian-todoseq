@@ -15,7 +15,13 @@ import { OrgModeTaskParser } from './parser/org-mode-task-parser';
 import { CodeCommentTaskParser } from './parser/code-comment-task-parser';
 import { ParserRegistry } from './parser/parser-registry';
 import { TASK_VIEW_ICON } from './utils/constants';
-import { Editor, MarkdownView, Platform, Notice } from 'obsidian';
+import {
+  Editor,
+  MarkdownFileInfo,
+  MarkdownView,
+  Platform,
+  Notice,
+} from 'obsidian';
 import { getTaskKey } from './utils/task-utils';
 import { parseUrgencyCoefficients } from './utils/task-urgency';
 import { ReaderViewFormatter } from './view/markdown-renderers/reader-formatting';
@@ -326,12 +332,13 @@ export class PluginLifecycleManager {
       editorCheckCallback: (
         checking: boolean,
         editor: Editor,
-        view: MarkdownView,
+        ctx: MarkdownView | MarkdownFileInfo,
       ) => {
+        if (!(ctx instanceof MarkdownView)) return false;
         return this.plugin.editorController.handleToggleTaskStateAtCursor(
           checking,
           editor,
-          view,
+          ctx,
         );
       },
     });
@@ -345,10 +352,11 @@ export class PluginLifecycleManager {
       editorCheckCallback: (
         checking: boolean,
         editor: Editor,
-        view: MarkdownView,
+        ctx: MarkdownView | MarkdownFileInfo,
       ) => {
+        if (!(ctx instanceof MarkdownView)) return false;
         const task = this.plugin.taskStateManager.findTaskByPathAndLine(
-          view.file?.path ?? '',
+          ctx.file?.path ?? '',
           editor.getCursor().line,
         );
         const manager = this.plugin.taskDependencyManager;
@@ -381,12 +389,13 @@ export class PluginLifecycleManager {
       editorCheckCallback: (
         checking: boolean,
         editor: Editor,
-        view: MarkdownView,
+        ctx: MarkdownView | MarkdownFileInfo,
       ) => {
+        if (!(ctx instanceof MarkdownView)) return false;
         return this.plugin.editorController.handleCycleTaskStateAtCursor(
           checking,
           editor,
-          view,
+          ctx,
         );
       },
     });
@@ -399,12 +408,13 @@ export class PluginLifecycleManager {
       editorCheckCallback: (
         checking: boolean,
         editor: Editor,
-        view: MarkdownView,
+        ctx: MarkdownView | MarkdownFileInfo,
       ) => {
+        if (!(ctx instanceof MarkdownView)) return false;
         return this.plugin.editorController.handleAddScheduledDateAtCursor(
           checking,
           editor,
-          view,
+          ctx,
         );
       },
     });
@@ -417,12 +427,13 @@ export class PluginLifecycleManager {
       editorCheckCallback: (
         checking: boolean,
         editor: Editor,
-        view: MarkdownView,
+        ctx: MarkdownView | MarkdownFileInfo,
       ) => {
+        if (!(ctx instanceof MarkdownView)) return false;
         return this.plugin.editorController.handleAddDeadlineDateAtCursor(
           checking,
           editor,
-          view,
+          ctx,
         );
       },
     });
@@ -435,12 +446,13 @@ export class PluginLifecycleManager {
       editorCheckCallback: (
         checking: boolean,
         editor: Editor,
-        view: MarkdownView,
+        ctx: MarkdownView | MarkdownFileInfo,
       ) => {
+        if (!(ctx instanceof MarkdownView)) return false;
         return this.plugin.editorController.handleAddDescriptionAtCursor(
           checking,
           editor,
-          view,
+          ctx,
         );
       },
     });
@@ -450,20 +462,23 @@ export class PluginLifecycleManager {
       id: 'set-priority-high',
       name: 'Set priority high',
       icon: 'chevrons-up',
+      // The handler is async while editorCheckCallback is sync; the cast
+      // preserves the existing fire-and-forget contract (see plan 169 scope).
       editorCheckCallback: ((
         checking: boolean,
         editor: Editor,
-        view: MarkdownView,
+        ctx: MarkdownView | MarkdownFileInfo,
       ) => {
+        if (!(ctx instanceof MarkdownView)) return false;
         return this.plugin.editorController.handleSetPriorityHighAtCursor(
           checking,
           editor,
-          view,
+          ctx,
         );
       }) as unknown as (
         checking: boolean,
         editor: Editor,
-        ctx: unknown,
+        ctx: MarkdownView | MarkdownFileInfo,
       ) => boolean | void,
     });
 
@@ -472,20 +487,23 @@ export class PluginLifecycleManager {
       id: 'set-priority-medium',
       name: 'Set priority medium',
       icon: 'chevron-up',
+      // The handler is async while editorCheckCallback is sync; the cast
+      // preserves the existing fire-and-forget contract (see plan 169 scope).
       editorCheckCallback: ((
         checking: boolean,
         editor: Editor,
-        view: MarkdownView,
+        ctx: MarkdownView | MarkdownFileInfo,
       ) => {
+        if (!(ctx instanceof MarkdownView)) return false;
         return this.plugin.editorController.handleSetPriorityMediumAtCursor(
           checking,
           editor,
-          view,
+          ctx,
         );
       }) as unknown as (
         checking: boolean,
         editor: Editor,
-        ctx: unknown,
+        ctx: MarkdownView | MarkdownFileInfo,
       ) => boolean | void,
     });
 
@@ -494,20 +512,23 @@ export class PluginLifecycleManager {
       id: 'set-priority-low',
       name: 'Set priority low',
       icon: 'chevrons-down',
+      // The handler is async while editorCheckCallback is sync; the cast
+      // preserves the existing fire-and-forget contract (see plan 169 scope).
       editorCheckCallback: ((
         checking: boolean,
         editor: Editor,
-        view: MarkdownView,
+        ctx: MarkdownView | MarkdownFileInfo,
       ) => {
+        if (!(ctx instanceof MarkdownView)) return false;
         return this.plugin.editorController.handleSetPriorityLowAtCursor(
           checking,
           editor,
-          view,
+          ctx,
         );
       }) as unknown as (
         checking: boolean,
         editor: Editor,
-        ctx: unknown,
+        ctx: MarkdownView | MarkdownFileInfo,
       ) => boolean | void,
     });
 
@@ -519,12 +540,13 @@ export class PluginLifecycleManager {
       editorCheckCallback: (
         checking: boolean,
         editor: Editor,
-        view: MarkdownView,
+        ctx: MarkdownView | MarkdownFileInfo,
       ) => {
+        if (!(ctx instanceof MarkdownView)) return false;
         return this.plugin.editorController.handleCopyTaskToTodayAtCursor(
           checking,
           editor,
-          view,
+          ctx,
         );
       },
     });
@@ -537,12 +559,13 @@ export class PluginLifecycleManager {
       editorCheckCallback: (
         checking: boolean,
         editor: Editor,
-        view: MarkdownView,
+        ctx: MarkdownView | MarkdownFileInfo,
       ) => {
+        if (!(ctx instanceof MarkdownView)) return false;
         return this.plugin.editorController.handleMoveTaskToTodayAtCursor(
           checking,
           editor,
-          view,
+          ctx,
         );
       },
     });
@@ -555,12 +578,13 @@ export class PluginLifecycleManager {
       editorCheckCallback: (
         checking: boolean,
         editor: Editor,
-        view: MarkdownView,
+        ctx: MarkdownView | MarkdownFileInfo,
       ) => {
+        if (!(ctx instanceof MarkdownView)) return false;
         return this.plugin.editorController.handleMigrateTaskToTodayAtCursor(
           checking,
           editor,
-          view,
+          ctx,
         );
       },
     });
@@ -573,12 +597,13 @@ export class PluginLifecycleManager {
       editorCheckCallback: (
         checking: boolean,
         editor: Editor,
-        view: MarkdownView,
+        ctx: MarkdownView | MarkdownFileInfo,
       ) => {
+        if (!(ctx instanceof MarkdownView)) return false;
         return this.plugin.editorController.handleOpenContextMenuAtCursor(
           checking,
           editor,
-          view,
+          ctx,
         );
       },
     });
@@ -591,12 +616,13 @@ export class PluginLifecycleManager {
       editorCheckCallback: (
         checking: boolean,
         editor: Editor,
-        view: MarkdownView,
+        ctx: MarkdownView | MarkdownFileInfo,
       ) => {
+        if (!(ctx instanceof MarkdownView)) return false;
         return this.plugin.editorController.handleOpenScheduledDatePickerAtCursor(
           checking,
           editor,
-          view,
+          ctx,
         );
       },
     });
@@ -609,12 +635,13 @@ export class PluginLifecycleManager {
       editorCheckCallback: (
         checking: boolean,
         editor: Editor,
-        view: MarkdownView,
+        ctx: MarkdownView | MarkdownFileInfo,
       ) => {
+        if (!(ctx instanceof MarkdownView)) return false;
         return this.plugin.editorController.handleOpenDeadlineDatePickerAtCursor(
           checking,
           editor,
-          view,
+          ctx,
         );
       },
     });

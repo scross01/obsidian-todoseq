@@ -30,10 +30,10 @@ export default class TodoTracker extends Plugin {
   declare settings: TodoTrackerSettings;
 
   // Centralized state manager - single source of truth for tasks
-  public taskStateManager: TaskStateManager;
+  declare public taskStateManager: TaskStateManager;
 
   // Centralized keyword manager - single source of truth for keywords
-  public keywordManager: KeywordManager;
+  declare public keywordManager: KeywordManager;
 
   // Centralized task update coordinator (created by PluginLifecycleManager)
   public taskUpdateCoordinator: TaskUpdateCoordinator | null = null;
@@ -41,9 +41,9 @@ export default class TodoTracker extends Plugin {
   public taskDependencyManager: TaskDependencyManager | null = null;
 
   // Managers for different functional areas
-  public editorController: EditorController;
-  public uiManager: UIManager;
-  public lifecycleManager: PluginLifecycleManager;
+  declare public editorController: EditorController;
+  declare public uiManager: UIManager;
+  declare public lifecycleManager: PluginLifecycleManager;
 
   // Services and components (made public for manager access)
   public vaultScanner: VaultScanner | null = null;

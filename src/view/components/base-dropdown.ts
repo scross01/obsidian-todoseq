@@ -12,10 +12,10 @@ export abstract class BaseDropdown {
   protected readonly doc: Document;
   protected readonly win: Window;
 
-  protected documentClickHandler: (e: MouseEvent) => void;
-  protected blurHandler: () => void;
-  protected resizeHandler: () => void;
-  protected scrollHandler: () => void;
+  protected documentClickHandler?: (e: MouseEvent) => void;
+  protected blurHandler?: () => void;
+  protected resizeHandler?: () => void;
+  protected scrollHandler?: () => void;
 
   private onVisibilityChange: ((isVisible: boolean) => void) | null = null;
 
@@ -131,10 +131,18 @@ export abstract class BaseDropdown {
   }
 
   public cleanup(): void {
-    this.doc.removeEventListener('click', this.documentClickHandler);
-    this.inputEl.removeEventListener('blur', this.blurHandler);
-    this.win.removeEventListener('resize', this.resizeHandler);
-    this.win.removeEventListener('scroll', this.scrollHandler);
+    if (this.documentClickHandler) {
+      this.doc.removeEventListener('click', this.documentClickHandler);
+    }
+    if (this.blurHandler) {
+      this.inputEl.removeEventListener('blur', this.blurHandler);
+    }
+    if (this.resizeHandler) {
+      this.win.removeEventListener('resize', this.resizeHandler);
+    }
+    if (this.scrollHandler) {
+      this.win.removeEventListener('scroll', this.scrollHandler);
+    }
 
     if (this.containerEl && this.containerEl.parentNode) {
       this.containerEl.remove();
