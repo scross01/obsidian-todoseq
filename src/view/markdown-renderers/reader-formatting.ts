@@ -9,8 +9,7 @@ import {
   createSettingsChangeDetector,
   SettingsChangeDetector,
 } from '../../utils/settings-utils';
-import { PRIORITY_TOKEN_REGEX, escapeRegExp } from '../../utils/patterns';
-import { getPriorityLevelName } from '../../utils/task-format';
+import { escapeRegExp } from '../../utils/patterns';
 import {
   MarkdownPostProcessorContext,
   Notice,
@@ -26,23 +25,9 @@ import {
 import { getTableCellIndex } from '../../utils/task-line-utils';
 import { resolveDependencyMarker } from '../components/dependency-marker';
 import { getIssueKindLabel } from '../components/task-issues';
-
-/** One text-node piece of a rendered source line inside a block. */
-interface RenderedPropertyLinePart {
-  node: Text;
-  /** Offset of this piece within the text node. */
-  nodeStart: number;
-  /** Offset of this piece within the rendered line. */
-  offset: number;
-  text: string;
-}
-
-interface RenderedPropertyLine {
-  text: string;
-  parts: RenderedPropertyLinePart[];
-  /** The <br> that introduced this line, or null for the first/newline split. */
-  breakBefore: HTMLBRElement | null;
-}
+import { ReaderPriorityPills } from './reader-priority-pills';
+import { ReaderMetadataDisclosure } from './reader-metadata';
+import { ReaderTaskLocator } from './reader-task-locator';
 
 type PropertyLineRole = 'start' | 'entry' | 'end';
 
@@ -55,35 +40,21 @@ interface PendingPropertyDrawer {
 }
 
 /**
- * Cached regex for priority tokens with global flag.
- * Created once at module load time to avoid repeated compilation.
- */
-const PRIORITY_TOKEN_REGEX_GLOBAL = new RegExp(
-  PRIORITY_TOKEN_REGEX.source,
-  'g',
-);
-
-/**
  * Handles task keyword formatting in the reader view
  * Applies styling to task keywords, SCHEDULED, and DEADLINE lines
  */
 export class ReaderViewFormatter {
   private settingsDetector: SettingsChangeDetector;
   private menuBuilder: StateMenuBuilder;
+  private priorityPills: ReaderPriorityPills;
+  private metadataDisclosure: ReaderMetadataDisclosure;
+  private taskLocator: ReaderTaskLocator;
 
   // Per-callback cache of source-file lines keyed by `context.sourcePath`.
   // Cleared at the top of every markdown post-processor invocation so that
   // file reads are amortized across all metadata paragraphs and date
   // paragraphs in the same render pass.
   private readonly sourceLinesCache: Map<string, string[]> = new Map();
-
-  // Per-source-path first-word index, rebuilt when the task revision changes.
-  // Avoids scanning every vault task for every rendered row.
-  private readerTaskIndex: {
-    path: string;
-    revision: number;
-    byFirstWord: Map<string, Task[]>;
-  } | null = null;
 
   // Double-click detection state
   private lastClickTime = 0;
@@ -100,6 +71,30 @@ export class ReaderViewFormatter {
 
     // Initialize menu builder for state selection dropdown
     this.menuBuilder = new StateMenuBuilder(this.plugin);
+
+    this.priorityPills = new ReaderPriorityPills({
+      getSettings: () => this.plugin.settings,
+      isInQuoteOrCalloutBlock: (element) =>
+        this.isInQuoteOrCalloutBlock(element),
+      getTaskParser: () => this.getTaskParser(),
+      getTextNodes: (element) => this.getTextNodes(element),
+    });
+
+    this.metadataDisclosure = new ReaderMetadataDisclosure();
+
+    this.taskLocator = new ReaderTaskLocator({
+      getTasks: () => this.plugin.taskStateManager.getTasks(),
+      getRevision: () =>
+        typeof this.plugin.taskStateManager.getRevision === 'function'
+          ? this.plugin.taskStateManager.getRevision()
+          : this.plugin.taskStateManager.getTasks().length,
+      containsTaskKeyword: (text) => this.containsTaskKeyword(text),
+      findFirstKeywordIndex: (text) => this.findFirstKeywordIndex(text),
+      findDateKeywordNode: (paragraph, keyword) =>
+        this.findDateKeywordNode(paragraph, keyword),
+      wrapDateKeyword: (node, index, keyword, type) =>
+        this.wrapDateKeyword(node, index, keyword, type),
+    });
   }
 
   /**
@@ -417,91 +412,16 @@ export class ReaderViewFormatter {
 
   /** Match a rendered row to the parsed task snapshot, longest text first. */
   private findTaskLineForElement(
-    item: HTMLElement,
-    sourcePath: string,
-    context: MarkdownPostProcessorContext,
-  ): number {
-    const renderedText = (item.textContent ?? '').replace(/\s+/g, ' ').trim();
-    if (!renderedText) return -1;
-
-    const section = context.getSectionInfo?.(item);
-    const revision =
-      typeof this.plugin.taskStateManager.getRevision === 'function'
-        ? this.plugin.taskStateManager.getRevision()
-        : this.plugin.taskStateManager.getTasks().length;
-    if (
-      !this.readerTaskIndex ||
-      this.readerTaskIndex.path !== sourcePath ||
-      this.readerTaskIndex.revision !== revision
-    ) {
-      const byFirstWord = new Map<string, Task[]>();
-      for (const task of this.plugin.taskStateManager.getTasks()) {
-        if (task.path !== sourcePath) continue;
-        const first = (task.text ?? '')
-          .replace(/\s+/g, ' ')
-          .trim()
-          .split(' ')[0]
-          ?.toLowerCase();
-        if (!first) continue;
-        const list = byFirstWord.get(first) ?? [];
-        list.push(task);
-        byFirstWord.set(first, list);
-      }
-      this.readerTaskIndex = { path: sourcePath, revision, byFirstWord };
-    }
-
-    const candidates = new Set<Task>();
-    for (const word of renderedText.toLowerCase().split(/\s+/)) {
-      for (const task of this.readerTaskIndex.byFirstWord.get(word) ?? []) {
-        candidates.add(task);
-      }
-    }
-
-    let best: Task | null = null;
-    let bestInSection: Task | null = null;
-    for (const task of candidates) {
-      const text = (task.text ?? '').replace(/\s+/g, ' ').trim();
-      if (!text || !renderedText.includes(text)) continue;
-      if (!best || text.length > (best.text ?? '').length) best = task;
-      if (
-        section &&
-        task.line >= section.lineStart &&
-        task.line <= section.lineEnd &&
-        (!bestInSection || text.length > (bestInSection.text ?? '').length)
-      ) {
-        bestInSection = task;
-      }
-    }
-    return (bestInSection ?? best)?.line ?? -1;
+    ...args: Parameters<ReaderTaskLocator['findTaskLineForElement']>
+  ): ReturnType<ReaderTaskLocator['findTaskLineForElement']> {
+    return this.taskLocator.findTaskLineForElement(...args);
   }
 
   /** Match a rendered task row to its source line when `data-line` is absent. */
   private findSourceLineForTaskElement(
-    item: HTMLElement,
-    lines: string[],
-    parser: TaskParser | null,
-  ): number {
-    if (!parser) return -1;
-    const renderedText = (item.textContent ?? '')
-      .trim()
-      .replace(/\s+/g, ' ')
-      .replace(/\s*CLOSED:.*$/im, '')
-      .replace(/\s*SCHEDULED:.*$/im, '')
-      .replace(/\s*DEADLINE:.*$/im, '')
-      .replace(/\s*STARTED:.*$/im, '')
-      .trim();
-    if (!renderedText) return -1;
-
-    for (let i = 0; i < lines.length; i++) {
-      const line = lines[i];
-      if (!parser.testRegex.test(line)) continue;
-      const normalized = line
-        .trim()
-        .replace(/\s+/g, ' ')
-        .replace(/\s*\^[a-zA-Z0-9-]+$/, '');
-      if (normalized.endsWith(renderedText)) return i;
-    }
-    return -1;
+    ...args: Parameters<ReaderTaskLocator['findSourceLineForTaskElement']>
+  ): ReturnType<ReaderTaskLocator['findSourceLineForTaskElement']> {
+    return this.taskLocator.findSourceLineForTaskElement(...args);
   }
 
   /**
@@ -737,137 +657,27 @@ export class ReaderViewFormatter {
   }
 
   /** Add an accessible, native-style disclosure control before the drawer header. */
-  private addPropertiesDisclosure(root: HTMLElement, drawerId: string): void {
-    const header = root.querySelector<HTMLElement>(
-      `[data-properties-drawer="${drawerId}"][data-properties-role="start"]`,
-    );
-    if (!header) return;
-
-    const button = createEl('button', {
-      cls: 'todoseq-properties-toggle collapse-icon',
-      attr: {
-        type: 'button',
-        'aria-expanded': 'true',
-        'aria-label': 'Collapse task properties',
-        'data-properties-drawer': drawerId,
-      },
-    });
-    setIcon(button, 'right-triangle');
-
-    const body = Array.from(
-      root.querySelectorAll<HTMLElement>(
-        `[data-properties-body="${drawerId}"]`,
-      ),
-    );
-
-    button.addEventListener('click', (event: MouseEvent) => {
-      event.preventDefault();
-      event.stopPropagation();
-      const expanded = button.getAttribute('aria-expanded') !== 'false';
-      const next = !expanded;
-
-      body.forEach((element) => {
-        element.hidden = !next;
-      });
-      button.setAttribute('aria-expanded', String(next));
-      button.setAttribute(
-        'aria-label',
-        next ? 'Collapse task properties' : 'Expand task properties',
-      );
-      button.toggleClass('is-collapsed', !next);
-    });
-
-    const host = header.parentElement;
-    if (host?.matches('p, li, td')) {
-      host.classList.add('todoseq-properties-host');
-    }
-
-    header.before(button);
+  private addPropertiesDisclosure(
+    ...args: Parameters<ReaderMetadataDisclosure['addPropertiesDisclosure']>
+  ): ReturnType<ReaderMetadataDisclosure['addPropertiesDisclosure']> {
+    return this.metadataDisclosure.addPropertiesDisclosure(...args);
   }
 
   /**
    * Split a block into rendered lines, treating `<br>` and newlines as line
    * breaks, and keep each line's text-node spans so it can be styled.
    */
-  private collectRenderedLines(block: HTMLElement): RenderedPropertyLine[] {
-    const lines: RenderedPropertyLine[] = [];
-    let current: RenderedPropertyLine = {
-      text: '',
-      parts: [],
-      breakBefore: null,
-    };
-    const flush = (breakBefore: HTMLBRElement | null = null): void => {
-      lines.push(current);
-      current = { text: '', parts: [], breakBefore };
-    };
-
-    const walk = (parent: Node): void => {
-      parent.childNodes.forEach((child) => {
-        if (child.nodeType === Node.TEXT_NODE) {
-          const nodeText = child.textContent ?? '';
-          const pieces = nodeText.split('\n');
-          let nodeStart = 0;
-          pieces.forEach((piece, index) => {
-            if (index > 0) flush(null);
-            if (piece) {
-              current.parts.push({
-                node: child as Text,
-                nodeStart,
-                offset: current.text.length,
-                text: piece,
-              });
-              current.text += piece;
-            }
-            nodeStart += piece.length + (index < pieces.length - 1 ? 1 : 0);
-          });
-        } else if (child.nodeName === 'BR') {
-          flush(child as HTMLBRElement);
-        } else if (child.nodeType === Node.ELEMENT_NODE) {
-          walk(child);
-        }
-      });
-    };
-
-    walk(block);
-    flush();
-    return lines;
+  private collectRenderedLines(
+    ...args: Parameters<ReaderMetadataDisclosure['collectRenderedLines']>
+  ): ReturnType<ReaderMetadataDisclosure['collectRenderedLines']> {
+    return this.metadataDisclosure.collectRenderedLines(...args);
   }
 
   /** Wrap a character range of one text node in a classed span. */
   private wrapTextRange(
-    node: Text,
-    from: number,
-    to: number,
-    cls: string,
-    attrs: Record<string, string>,
-  ): void {
-    const text = node.textContent ?? '';
-    const parent = node.parentNode;
-    if (!parent) return;
-
-    if (from <= 0 && to >= text.length) {
-      const span = createSpan({ cls, attr: attrs });
-      span.textContent = text;
-      parent.replaceChild(span, node);
-      return;
-    }
-
-    const before = text.slice(0, from);
-    const middle = text.slice(from, to);
-    const after = text.slice(to);
-    if (!middle) return;
-
-    const span = createSpan({ cls, attr: attrs });
-    span.textContent = middle;
-    if (after) {
-      parent.insertBefore(
-        node.ownerDocument.createTextNode(after),
-        node.nextSibling,
-      );
-    }
-    parent.insertBefore(span, node.nextSibling);
-    if (before) node.textContent = before;
-    else parent.removeChild(node);
+    ...args: Parameters<ReaderMetadataDisclosure['wrapTextRange']>
+  ): ReturnType<ReaderMetadataDisclosure['wrapTextRange']> {
+    return this.metadataDisclosure.wrapTextRange(...args);
   }
 
   /**
@@ -1444,350 +1254,38 @@ export class ReaderViewFormatter {
    * Process priority tokens [#A], [#B], [#C] in task lines and replace with styled pills
    * Called after task keyword processing to avoid interference
    */
-  private processPriorityPills(element: HTMLElement): void {
-    // Skip if formatting is disabled
-    if (!this.plugin.settings.formatTaskKeywords) {
-      return;
-    }
-
-    // Check if we should skip quote/callout blocks
-    const includeCalloutBlocks =
-      this.plugin.settings?.includeCalloutBlocks ?? true;
-
-    // Find all task list items
-    const taskItems = element.querySelectorAll('.task-list-item');
-
-    taskItems.forEach((taskItem) => {
-      // Skip if element is inside an embedded task list container
-      if (taskItem.closest('.todoseq-embedded-task-list-container')) {
-        return;
-      }
-
-      // Skip if quote/callout blocks are disabled and this element is inside one
-      if (
-        !includeCalloutBlocks &&
-        taskItem instanceof HTMLElement &&
-        this.isInQuoteOrCalloutBlock(taskItem)
-      ) {
-        return;
-      }
-
-      if (!(taskItem instanceof HTMLElement)) {
-        return;
-      }
-
-      // Process priority tokens in this task item
-      this.processPriorityPillsInElement(taskItem);
-    });
-
-    // Also process regular list items that might have tasks
-    const listItems = element.querySelectorAll('li:not(.task-list-item)');
-
-    listItems.forEach((listItem) => {
-      // Skip if element is inside an embedded task list container
-      if (listItem.closest('.todoseq-embedded-task-list-container')) {
-        return;
-      }
-
-      // Skip if quote/callout blocks are disabled and this element is inside one
-      if (
-        !includeCalloutBlocks &&
-        listItem instanceof HTMLElement &&
-        this.isInQuoteOrCalloutBlock(listItem)
-      ) {
-        return;
-      }
-
-      if (!(listItem instanceof HTMLElement)) {
-        return;
-      }
-
-      // Process priority tokens in this list item
-      this.processPriorityPillsInElement(listItem);
-    });
-
-    // Process paragraphs that might contain tasks
-    const paragraphs = element.querySelectorAll('p');
-
-    paragraphs.forEach((paragraph) => {
-      // Skip if element is inside an embedded task list container
-      if (paragraph.closest('.todoseq-embedded-task-list-container')) {
-        return;
-      }
-
-      // Skip if quote/callout blocks are disabled and this paragraph is inside one
-      if (
-        !includeCalloutBlocks &&
-        paragraph instanceof HTMLElement &&
-        this.isInQuoteOrCalloutBlock(paragraph)
-      ) {
-        return;
-      }
-
-      if (!(paragraph instanceof HTMLElement)) {
-        return;
-      }
-
-      // Only process priority pills in lines that contain task keywords
-      // This matches the editor behavior which checks isTaskLine() before processing
-      const taskParser = this.getTaskParser();
-      if (
-        taskParser &&
-        !taskParser.testRegex.test(paragraph.textContent || '') &&
-        !(
-          taskParser.isHeadingTaskLine &&
-          taskParser.isHeadingTaskLine(paragraph.textContent || '')
-        )
-      ) {
-        return;
-      }
-
-      // Process priority tokens in this paragraph
-      this.processPriorityPillsInElement(paragraph);
-    });
-
-    // Process heading elements that might contain tasks
-    const headings = element.querySelectorAll('h1, h2, h3, h4, h5, h6');
-
-    headings.forEach((heading) => {
-      // Skip if element is inside an embedded task list container
-      if (heading.closest('.todoseq-embedded-task-list-container')) {
-        return;
-      }
-
-      // Skip if quote/callout blocks are disabled and this heading is inside one
-      if (
-        !includeCalloutBlocks &&
-        heading instanceof HTMLElement &&
-        this.isInQuoteOrCalloutBlock(heading)
-      ) {
-        return;
-      }
-
-      if (!(heading instanceof HTMLElement)) {
-        return;
-      }
-
-      // Only process priority pills in lines that contain task keywords
-      const taskParser = this.getTaskParser();
-      if (
-        taskParser &&
-        !taskParser.testRegex.test(heading.textContent || '') &&
-        !(
-          taskParser.isHeadingTaskLine &&
-          taskParser.isHeadingTaskLine(heading.textContent || '')
-        )
-      ) {
-        return;
-      }
-
-      // Process priority tokens in this heading
-      this.processPriorityPillsInElement(heading);
-    });
-
-    // Process table cells with task keywords
-    const tableCells = element.querySelectorAll('td');
-    tableCells.forEach((cell) => {
-      if (!(cell instanceof HTMLElement)) return;
-      this.processPriorityPillsInElement(cell);
-    });
+  private processPriorityPills(
+    ...args: Parameters<ReaderPriorityPills['processPriorityPills']>
+  ): ReturnType<ReaderPriorityPills['processPriorityPills']> {
+    return this.priorityPills.processPriorityPills(...args);
   }
 
   /**
    * Process priority tokens in a single element
    */
-  private processPriorityPillsInElement(element: HTMLElement): void {
-    // First, handle tag links that Obsidian has already rendered (e.g., [<a class="tag">#A</a>])
-    this.processPriorityTagLinks(element);
-
-    // Get all text nodes in the element
-    const textNodes = this.getTextNodes(element);
-
-    // Process each text node for priority tokens
-    // We need to process in reverse order to avoid offset issues when replacing
-    for (let i = textNodes.length - 1; i >= 0; i--) {
-      const textNode = textNodes[i];
-      if (!textNode || textNode.nodeType !== Node.TEXT_NODE) {
-        continue;
-      }
-
-      this.processPriorityPillsInTextNode(textNode);
-    }
+  private processPriorityPillsInElement(
+    ...args: Parameters<ReaderPriorityPills['processPriorityPillsInElement']>
+  ): ReturnType<ReaderPriorityPills['processPriorityPillsInElement']> {
+    return this.priorityPills.processPriorityPillsInElement(...args);
   }
 
   /**
    * Process priority tokens that Obsidian has rendered as tag links
    * Handles the case where [#A] becomes [<a href="#A" class="tag">#A</a>]
    */
-  private processPriorityTagLinks(element: HTMLElement): void {
-    // Find all anchor tags with class "tag" that might be priority tokens
-    const tagLinks = element.querySelectorAll('a.tag');
-
-    tagLinks.forEach((tagLink) => {
-      if (!(tagLink instanceof HTMLElement)) {
-        return;
-      }
-
-      // Get the href and text content
-      const href = tagLink.getAttribute('href') || '';
-      const text = tagLink.textContent || '';
-
-      // Check if this is a priority tag (#A, #B, or #C)
-      const priorityMatch = href.match(/^#([ABC])$/);
-      if (!priorityMatch) {
-        return;
-      }
-
-      const letter = priorityMatch[1];
-
-      // Verify the text content matches
-      if (text !== `#${letter}`) {
-        return;
-      }
-
-      // Check if this tag link is wrapped in brackets [ ]
-      const parentNode = tagLink.parentNode;
-      if (!parentNode) {
-        return;
-      }
-
-      // Get the previous and next siblings
-      const prevSibling = tagLink.previousSibling;
-      const nextSibling = tagLink.nextSibling;
-
-      // Check if previous sibling is a text node ending with '['
-      let hasOpeningBracket = false;
-      let bracketTextNode: Text | null = null;
-
-      if (prevSibling && prevSibling.nodeType === Node.TEXT_NODE) {
-        const prevText = prevSibling.textContent || '';
-        if (prevText.endsWith('[')) {
-          hasOpeningBracket = true;
-          bracketTextNode = prevSibling as Text;
-        }
-      }
-
-      // Check if next sibling is a text node starting with ']'
-      let hasClosingBracket = false;
-      let closingBracketTextNode: Text | null = null;
-
-      if (nextSibling && nextSibling.nodeType === Node.TEXT_NODE) {
-        const nextText = nextSibling.textContent || '';
-        if (nextText.startsWith(']')) {
-          hasClosingBracket = true;
-          closingBracketTextNode = nextSibling as Text;
-        }
-      }
-
-      // Only process if both brackets are present
-      if (!hasOpeningBracket || !hasClosingBracket) {
-        return;
-      }
-
-      // Create the priority pill
-      const pill = this.createPriorityPill(letter);
-
-      // Handle the opening bracket text node - remove the '['
-      if (bracketTextNode) {
-        const prevText = bracketTextNode.textContent || '';
-        const newText = prevText.slice(0, -1);
-        if (newText.length === 0) {
-          // Remove the entire text node if it only contained '['
-          parentNode.removeChild(bracketTextNode);
-        } else {
-          bracketTextNode.textContent = newText;
-        }
-      }
-
-      // Handle the closing bracket text node - remove the ']'
-      if (closingBracketTextNode) {
-        const nextText = closingBracketTextNode.textContent || '';
-        const newText = nextText.slice(1);
-        if (newText.length === 0) {
-          // Remove the entire text node if it only contained ']'
-          parentNode.removeChild(closingBracketTextNode);
-        } else {
-          closingBracketTextNode.textContent = newText;
-        }
-      }
-
-      // Replace the tag link with the priority pill
-      parentNode.replaceChild(pill, tagLink);
-    });
+  private processPriorityTagLinks(
+    ...args: Parameters<ReaderPriorityPills['processPriorityTagLinks']>
+  ): ReturnType<ReaderPriorityPills['processPriorityTagLinks']> {
+    return this.priorityPills.processPriorityTagLinks(...args);
   }
 
   /**
    * Process priority tokens in a single text node
    */
-  private processPriorityPillsInTextNode(textNode: Node): void {
-    const text = textNode.textContent || '';
-
-    // Use cached regex with global flag to find all matches
-    const regex = PRIORITY_TOKEN_REGEX_GLOBAL;
-    let match: RegExpExecArray | null;
-
-    // Collect all matches first (since we'll be modifying the DOM)
-    const matches: Array<{
-      index: number;
-      leadingSpace: string;
-      letter: string;
-      trailingSpace: string;
-      fullMatch: string;
-    }> = [];
-
-    while ((match = regex.exec(text)) !== null) {
-      matches.push({
-        index: match.index,
-        leadingSpace: match[1] || '',
-        letter: match[2],
-        trailingSpace: match[3] || '',
-        fullMatch: match[0],
-      });
-    }
-
-    // If no matches, nothing to do
-    if (matches.length === 0) {
-      return;
-    }
-
-    // Process matches in reverse order to maintain correct offsets
-    let currentNode = textNode;
-
-    for (let i = matches.length - 1; i >= 0; i--) {
-      const m = matches[i];
-      const tokenStart = m.index;
-      const tokenEnd = tokenStart + m.fullMatch.length;
-
-      // The actual [#A] part (without surrounding whitespace)
-      const pillStart = tokenStart + m.leadingSpace.length;
-      const pillEnd = tokenEnd - m.trailingSpace.length;
-
-      // Create the priority pill
-      const pill = this.createPriorityPill(m.letter);
-
-      // Get the current text content
-      const currentText = currentNode.textContent || '';
-
-      // Split the text node
-      const beforeText = currentText.substring(0, pillStart);
-      const afterText = currentText.substring(pillEnd);
-
-      // Create new text nodes
-      const beforeNode = window.activeDocument.createTextNode(beforeText);
-      const afterNode = window.activeDocument.createTextNode(afterText);
-
-      // Replace the current node with before + pill + after
-      const parentNode = currentNode.parentNode;
-      if (parentNode) {
-        parentNode.insertBefore(afterNode, currentNode);
-        parentNode.insertBefore(pill, afterNode);
-        parentNode.insertBefore(beforeNode, pill);
-        parentNode.removeChild(currentNode);
-
-        // Update current node reference for next iteration
-        currentNode = afterNode;
-      }
-    }
+  private processPriorityPillsInTextNode(
+    ...args: Parameters<ReaderPriorityPills['processPriorityPillsInTextNode']>
+  ): ReturnType<ReaderPriorityPills['processPriorityPillsInTextNode']> {
+    return this.priorityPills.processPriorityPillsInTextNode(...args);
   }
 
   /**
@@ -1795,29 +1293,10 @@ export class ReaderViewFormatter {
    * @param letter - The priority letter: A, B, or C
    * @returns HTMLSpanElement with appropriate classes
    */
-  private createPriorityPill(letter: string): HTMLSpanElement {
-    // Map priority letter to CSS class
-    const priorityClass =
-      letter === 'A'
-        ? 'priority-high'
-        : letter === 'B'
-          ? 'priority-med'
-          : 'priority-low';
-    const priorityName = getPriorityLevelName(letter);
-
-    const span = createSpan({
-      cls: `todoseq-priority-badge ${priorityClass}`,
-      attr: {
-        'data-priority': letter,
-        'aria-label': `Priority ${letter}`,
-        role: 'badge',
-      },
-    });
-    setTooltip(span, `Priority ${priorityName}`);
-
-    span.textContent = letter;
-
-    return span;
+  private createPriorityPill(
+    ...args: Parameters<ReaderPriorityPills['createPriorityPill']>
+  ): ReturnType<ReaderPriorityPills['createPriorityPill']> {
+    return this.priorityPills.createPriorityPill(...args);
   }
 
   /**
@@ -2819,55 +2298,9 @@ export class ReaderViewFormatter {
    * This handles markdown formatting (bold, italic, etc.) that may be in separate DOM nodes.
    */
   private wrapDescriptionLine(
-    paragraph: HTMLParagraphElement,
-    keywordNode: Text,
-    keywordIndex: number,
-  ): void {
-    const nodeText = keywordNode.textContent || '';
-    const beforeText = nodeText.substring(0, keywordIndex);
-
-    const descContainer = createSpan({
-      cls: 'todoseq-task-description',
-      attr: {
-        'data-description-line': 'true',
-        role: 'note',
-      },
-    });
-
-    // Add text before DESCRIPTION:
-    if (beforeText) {
-      keywordNode.parentNode?.insertBefore(
-        window.activeDocument.createTextNode(beforeText),
-        keywordNode,
-      );
-    }
-
-    // Add the keyword
-    descContainer.createSpan({
-      cls: 'todoseq-description-keyword',
-      text: 'DESCRIPTION:',
-    });
-
-    // Add text after DESCRIPTION: on the same node
-    const afterKeywordText = nodeText.substring(
-      keywordIndex + 'DESCRIPTION:'.length,
-    );
-    if (afterKeywordText) {
-      descContainer.appendChild(
-        window.activeDocument.createTextNode(afterKeywordText),
-      );
-    }
-
-    // Collect and move all subsequent sibling nodes into the container
-    let nextSibling = keywordNode.nextSibling;
-    while (nextSibling) {
-      const sibling = nextSibling;
-      nextSibling = sibling.nextSibling;
-      descContainer.appendChild(sibling);
-    }
-
-    // Replace the original keyword node with our container
-    keywordNode.parentNode?.replaceChild(descContainer, keywordNode);
+    ...args: Parameters<ReaderMetadataDisclosure['wrapDescriptionLine']>
+  ): ReturnType<ReaderMetadataDisclosure['wrapDescriptionLine']> {
+    return this.metadataDisclosure.wrapDescriptionLine(...args);
   }
 
   /**
@@ -2995,63 +2428,9 @@ export class ReaderViewFormatter {
    * or appears multiple times in identical form).
    */
   private computeMetadataLineScope(
-    paragraph: HTMLElement,
-    lines: string[],
-    context: MarkdownPostProcessorContext,
-  ): { metadataLineIdx: number; scopeStart: number } | null {
-    let scopeStart = 0;
-    let sectionLocalText: string | null = null;
-
-    if (typeof context.getSectionInfo === 'function') {
-      try {
-        const section = context.getSectionInfo(paragraph);
-        if (
-          section &&
-          typeof section.lineStart === 'number' &&
-          typeof section.lineEnd === 'number'
-        ) {
-          scopeStart = Math.max(0, section.lineStart);
-          sectionLocalText = lines
-            .slice(scopeStart, section.lineEnd + 1)
-            .join('\n');
-        }
-      } catch {
-        // Drop through to a full-file search below.
-        sectionLocalText = null;
-      }
-    }
-
-    const firstLine = (paragraph.textContent || '')
-      .trim()
-      .split('\n')[0]
-      ?.trim();
-    if (!firstLine || firstLine.length < 3) {
-      return null;
-    }
-
-    // Phase 1: section-bounded search. Only runs when getSectionInfo
-    // returned a section with valid bounds (`sectionLocalText !== null`).
-    // On close+reopen Obsidian often hands us a section whose bounds do
-    // NOT contain the metadata paragraph because the heading task and
-    // its metadata paragraph were chunked into separate post-processor
-    // invocations — Phase 1 misses in that case and we fall through.
-    // Phase 2 (below) is the unified full-file search that handles both
-    // "no section available" and "section missed the metadata" cases.
-    if (sectionLocalText !== null) {
-      const sectionAttempt = this.tryLocateMetadataLine(
-        firstLine,
-        sectionLocalText,
-        lines,
-        scopeStart,
-      );
-      if (sectionAttempt) {
-        return sectionAttempt;
-      }
-    }
-    // Phase 2: full-file search (no section available, or section-bounded
-    // search in Phase 1 returned null because the metadata text was
-    // outside the section's bounds).
-    return this.tryLocateMetadataLine(firstLine, null, lines, 0);
+    ...args: Parameters<ReaderTaskLocator['computeMetadataLineScope']>
+  ): ReturnType<ReaderTaskLocator['computeMetadataLineScope']> {
+    return this.taskLocator.computeMetadataLineScope(...args);
   }
 
   /**
@@ -3065,46 +2444,19 @@ export class ReaderViewFormatter {
    * `lines` array.
    */
   private tryLocateMetadataLine(
-    firstLine: string,
-    sectionLocalText: string | null,
-    lines: string[],
-    scopeStart: number,
-  ): { metadataLineIdx: number; scopeStart: number } | null {
-    const searchHaystack = sectionLocalText ?? lines.join('\n');
-    const localIdx = searchHaystack.lastIndexOf(firstLine);
-    if (localIdx < 0) {
-      return null;
-    }
-    const metadataLineIdx = sectionLocalText
-      ? scopeStart +
-        (sectionLocalText.substring(0, localIdx).match(/\n/g)?.length ?? 0)
-      : (searchHaystack.substring(0, localIdx).match(/\n/g)?.length ?? 0);
-    if (metadataLineIdx <= scopeStart) {
-      return null;
-    }
-    return { metadataLineIdx, scopeStart };
+    ...args: Parameters<ReaderTaskLocator['tryLocateMetadataLine']>
+  ): ReturnType<ReaderTaskLocator['tryLocateMetadataLine']> {
+    return this.taskLocator.tryLocateMetadataLine(...args);
   }
 
   /**
    * Whether a single source line counts as a preceding task line.
    * Checks both the regular task regex and the heading task regex/method.
    */
-  private isTaskSourceLine(line: string, parser: TaskParser): boolean {
-    if (!line) {
-      return false;
-    }
-    // TaskParser constructs testRegex and headingRegex without the `g`
-    // flag, so .test() is stateless and we don't need to reset lastIndex.
-    if (parser.testRegex && parser.testRegex.test(line)) {
-      return true;
-    }
-    if (parser.headingRegex && parser.headingRegex.test(line)) {
-      return true;
-    }
-    if (typeof parser.isHeadingTaskLine === 'function') {
-      return parser.isHeadingTaskLine(line);
-    }
-    return false;
+  private isTaskSourceLine(
+    ...args: Parameters<ReaderTaskLocator['isTaskSourceLine']>
+  ): ReturnType<ReaderTaskLocator['isTaskSourceLine']> {
+    return this.taskLocator.isTaskSourceLine(...args);
   }
 
   /**
@@ -3113,12 +2465,10 @@ export class ReaderViewFormatter {
    * span anywhere in its subtree, carries the `.task-list-item` class,
    * or whose text content starts with a known task keyword.
    */
-  private siblingHasTask(sibling: Element): boolean {
-    return Boolean(
-      sibling.querySelector('.todoseq-keyword-formatted') ||
-      sibling.classList.contains('task-list-item') ||
-      this.containsTaskKeyword(sibling.textContent || ''),
-    );
+  private siblingHasTask(
+    ...args: Parameters<ReaderTaskLocator['siblingHasTask']>
+  ): ReturnType<ReaderTaskLocator['siblingHasTask']> {
+    return this.taskLocator.siblingHasTask(...args);
   }
 
   /**
@@ -3136,120 +2486,28 @@ export class ReaderViewFormatter {
    * invocation places the metadata paragraph in a DOM tree whose sibling
    * relationship to the preceding task may not be directly visible.
    */
-  private hasTaskInPreviousSiblings(paragraph: HTMLParagraphElement): boolean {
-    // Phase 1: walk the paragraph's own previous-element-sibling chain.
-    let sibling: Element | null = paragraph.previousElementSibling;
-    while (sibling) {
-      if (this.siblingHasTask(sibling)) {
-        return true;
-      }
-      sibling = sibling.previousElementSibling;
-    }
-
-    // Phase 2: walk up the parent chain. At every level, walk back through
-    // that ancestor's previous element siblings looking for a task
-    // indicator. Catches the typical layout (`<el-h6>` and `<el-p>`
-    // siblings inside the markdown section) as well as more deeply
-    // nested wrappers like multiple section outline divs.
-    let ancestor: HTMLElement | null = paragraph.parentElement;
-    while (ancestor) {
-      let prev: Element | null = ancestor.previousElementSibling;
-      while (prev) {
-        if (this.siblingHasTask(prev)) {
-          return true;
-        }
-        prev = prev.previousElementSibling;
-      }
-      ancestor = ancestor.parentElement;
-    }
-    return false;
+  private hasTaskInPreviousSiblings(
+    ...args: Parameters<ReaderTaskLocator['hasTaskInPreviousSiblings']>
+  ): ReturnType<ReaderTaskLocator['hasTaskInPreviousSiblings']> {
+    return this.taskLocator.hasTaskInPreviousSiblings(...args);
   }
 
   /**
    * Check if there's a task before the date line within the paragraph
    */
   private hasTaskBeforeDateInParagraph(
-    paragraph: HTMLParagraphElement,
-  ): boolean {
-    const childNodes = Array.from(paragraph.childNodes);
-    let dateLineFound = false;
-    let textBeforeDate = '';
-
-    for (const node of childNodes) {
-      if (dateLineFound) break;
-
-      if (node.nodeType === Node.TEXT_NODE) {
-        const nodeText = node.textContent || '';
-        const dateIndex = this.findFirstKeywordIndex(nodeText);
-
-        if (dateIndex >= 0) {
-          textBeforeDate += nodeText.substring(0, dateIndex);
-          dateLineFound = true;
-        } else {
-          textBeforeDate += nodeText;
-        }
-      } else if (node.nodeName === 'BR') {
-        if (this.containsTaskKeyword(textBeforeDate.trim())) {
-          return true;
-        }
-        textBeforeDate = '';
-      } else if (node.nodeType === Node.ELEMENT_NODE) {
-        const element = node as HTMLElement;
-        const elementText = element.textContent || '';
-        const dateIndex = this.findFirstKeywordIndex(elementText);
-
-        if (dateIndex >= 0) {
-          textBeforeDate += elementText.substring(0, dateIndex);
-          dateLineFound = true;
-        } else {
-          textBeforeDate += elementText;
-        }
-      }
-    }
-
-    // Check any remaining text before the date line
-    if (this.containsTaskKeyword(textBeforeDate.trim())) {
-      return true;
-    }
-
-    // If the paragraph only contains a date line (no task text before it),
-    // check if the previous sibling is a task
-    if (dateLineFound && textBeforeDate.trim() === '') {
-      const prevSibling = paragraph.previousElementSibling;
-      if (prevSibling) {
-        const prevText = prevSibling.textContent || '';
-        return this.containsTaskKeyword(prevText);
-      }
-    }
-
-    return false;
+    ...args: Parameters<ReaderTaskLocator['hasTaskBeforeDateInParagraph']>
+  ): ReturnType<ReaderTaskLocator['hasTaskBeforeDateInParagraph']> {
+    return this.taskLocator.hasTaskBeforeDateInParagraph(...args);
   }
 
   /**
    * Process SCHEDULED:, DEADLINE:, and CLOSED: keywords in a paragraph
    */
   private processDateKeywordsInParagraph(
-    paragraph: HTMLParagraphElement,
-  ): void {
-    const dateKeywords = [
-      { keyword: 'SCHEDULED:', type: 'scheduled' as const },
-      { keyword: 'DEADLINE:', type: 'deadline' as const },
-      { keyword: 'CLOSED:', type: 'closed' as const },
-      { keyword: 'STARTED:', type: 'started' as const },
-    ];
-
-    const text = paragraph.textContent || '';
-
-    for (const { keyword, type } of dateKeywords) {
-      if (!text.includes(keyword)) continue;
-
-      // Find the text node containing this keyword
-      const result = this.findDateKeywordNode(paragraph, keyword);
-      if (!result) continue;
-
-      const { node, index } = result;
-      this.wrapDateKeyword(node, index, keyword, type);
-    }
+    ...args: Parameters<ReaderTaskLocator['processDateKeywordsInParagraph']>
+  ): ReturnType<ReaderTaskLocator['processDateKeywordsInParagraph']> {
+    return this.taskLocator.processDateKeywordsInParagraph(...args);
   }
 
   /**

@@ -399,6 +399,7 @@ The unified `updateTask` entry is also the blocked-completion gate. Before it re
 - **Key Patterns**: Double-click detection, settings change detection
 - **Interface**: `registerPostProcessor()`, `updateSettings()`, `cleanup()`, keyword styling, state menus
 - **Task Updates**: Uses `updateTaskByPath()` through `TaskUpdateCoordinator`
+- **Extracted Renderers**: priority-pill rendering lives in `reader-priority-pills.ts`, the properties disclosure and line/range helpers in `reader-metadata.ts`, and source-line location in `reader-task-locator.ts`; the formatter owns the post-processor pipeline and delegates to all three
 
 **StatusBarManager** (`src/view/editor-extensions/status-bar.ts`)
 
