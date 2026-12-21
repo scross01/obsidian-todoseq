@@ -14,6 +14,7 @@
 - Fixed **Copy/Move/Migrate to today** launched from the editor, command palette or editor context menu: the source line is now removed or updated reliably, links and block references follow the task to the daily note, and concurrent edits to the daily note are no longer silently overwritten, matching the task list.
 - Fixed the Task List's bottom rows being hidden behind the Android keyboard in the phone sidebar.
 - On mobile, pressing the keyboard's Search key now confirms the search and dismisses the keyboard.
+- The search options menu now shows a short description for the `description:`, `heading:` and `started:` prefixes, like the other prefixes.
 
 ## 0.24.0
 

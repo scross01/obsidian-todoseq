@@ -487,12 +487,18 @@ export class SearchOptionsDropdown extends BaseDropdown {
         return 'match blocked or unblocked tasks';
       case 'content:':
         return 'match task content';
+      case 'description:':
+        return 'match task description';
+      case 'heading:':
+        return 'match enclosing heading';
       case 'scheduled:':
         return 'filter by scheduled date';
       case 'deadline:':
         return 'filter by deadline date';
       case 'closed:':
         return 'filter by closed date';
+      case 'started:':
+        return 'filter by started date';
       case '[]':
         return 'match page property';
       default:
