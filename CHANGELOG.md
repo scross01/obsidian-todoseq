@@ -2,6 +2,7 @@
 
 ## 0.25.0
 
+- Fixed changing a task from one archived state to another (for example `ARCHIVED` → `ABANDONED`) being ignored.
 - The **Copy/Move to...** submenu now closes when the pointer moves to another menu item on desktop, and opens with a single tap on mobile.
 - The context menu in embedded task lists now includes **Copy to...**, **Move to...**, **Copy ID** and **Copy anchor**, matching the Task List.
 - The **Copy/Move to...** submenu can now copy or migrate a task to any note, not just today's daily note.
