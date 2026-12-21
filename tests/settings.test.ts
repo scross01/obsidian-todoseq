@@ -8,7 +8,7 @@ import { createBaseSettings } from './helpers/test-helper';
 import { DefaultSettings } from '../src/settings/settings-types';
 import { SUPPORTED_EXTENSIONS } from '../src/parser/code-comment-task-parser';
 import type { SettingDefinitionItem } from 'obsidian';
-import { Setting } from 'obsidian';
+import { requireApiVersion, Setting } from 'obsidian';
 
 // Mock obsidian
 jest.mock('obsidian', () => ({
@@ -29,6 +29,7 @@ jest.mock('obsidian', () => ({
     update() {}
     refreshDomState() {}
   },
+  requireApiVersion: jest.fn(() => false),
   Setting: class MockSetting {
     private nameText = '';
     private descText = '';
@@ -83,6 +84,27 @@ jest.mock('obsidian', () => ({
         inputEl: activeDocument.createElement('textarea'),
       };
       callback(textAreaComponent);
+      return this;
+    }
+
+    lastStepper: {
+      setLimits: jest.Mock;
+      setValue: jest.Mock;
+      onChange: jest.Mock;
+    } | null = null;
+
+    addStepper(callback: (component: unknown) => void): this {
+      this.controlCallback = callback;
+      const stepperEl = activeDocument.createElement('div');
+      stepperEl.className = 'stepper';
+      const stepper = {
+        setLimits: jest.fn().mockReturnThis(),
+        setValue: jest.fn().mockReturnThis(),
+        onChange: jest.fn().mockReturnThis(),
+      };
+      this.lastStepper = stepper;
+      callback(stepper);
+      this.settingEl.appendChild(stepperEl);
       return this;
     }
 
@@ -236,6 +258,7 @@ describe('TodoTrackerSettingTab', () => {
   });
 
   afterEach(() => {
+    (requireApiVersion as jest.Mock).mockReturnValue(false);
     jest.clearAllMocks();
   });
 
@@ -853,6 +876,25 @@ describe('TodoTrackerSettingTab', () => {
       });
     });
 
+    it('uses stepper controls on Obsidian 1.16.2+', () => {
+      (requireApiVersion as jest.Mock).mockReturnValue(true);
+      const defs = settingTab.getSettingDefinitions();
+
+      for (const [name, key] of [
+        ['Upcoming period (days)', 'upcomingPeriod'],
+        ['Deadline advance notice (days)', 'defaultDeadlineWarningPeriod'],
+        ['Scheduled delay (days)', 'defaultScheduledWarningPeriod'],
+      ] as const) {
+        expect(controlOf(findSetting(defs, name))).toMatchObject({
+          type: 'stepper',
+          key,
+          min: 0,
+          max: 30,
+          step: 1,
+        });
+      }
+    });
+
     it('setControlValue writes the value, persists, and refreshes task list views', async () => {
       const settings = pluginMock.settings as unknown as {
         upcomingPeriod: number;
@@ -1224,6 +1266,36 @@ describe('TodoTrackerSettingTab', () => {
         thresholdDef!.render!(setting);
         const input = setting.settingEl.querySelector('input');
         expect(input?.value).toBe('90');
+      });
+
+      it('renders a stepper for the threshold on Obsidian 1.16.2+', () => {
+        (requireApiVersion as jest.Mock).mockReturnValue(true);
+        const defs = settingTab.getSettingDefinitions();
+        const group = defs.find(
+          (d): d is GroupDef =>
+            'type' in d &&
+            d.type === 'group' &&
+            d.heading === 'Auto-archive completed tasks',
+        );
+        const thresholdDef = group!.items.find(
+          (item) => 'name' in item && item.name === 'Archive threshold (days)',
+        ) as { render?: (s: Setting) => void } | undefined;
+
+        const setting = new Setting();
+        thresholdDef!.render!(setting);
+
+        const stepper = (
+          setting as unknown as {
+            lastStepper: {
+              setLimits: jest.Mock;
+              setValue: jest.Mock;
+            } | null;
+          }
+        ).lastStepper;
+
+        expect(setting.settingEl.querySelector('.stepper')).not.toBeNull();
+        expect(stepper?.setLimits).toHaveBeenCalledWith(1, 3650, 1);
+        expect(stepper?.setValue).toHaveBeenCalledWith(90);
       });
     });
   });

@@ -18,6 +18,10 @@ Access TODOseq settings through Obsidian's settings interface:
 
 When you install TODOseq for the first time, it starts with the defaults below, including in a shared or template vault. Review the options on this page and adjust them for the vault. Updating an existing install keeps your current settings.
 
+> [!note]
+> On Obsidian 1.16.2 and later, numeric settings show − / + stepper buttons.
+> On earlier versions they are plain numeric fields.
+
 ## General Settings
 
 ## Editor Integration Settings

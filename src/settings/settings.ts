@@ -4,6 +4,8 @@ import {
   Setting,
   Notice,
   DropdownComponent,
+  requireApiVersion,
+  type SettingControl,
   SettingDefinitionItem,
   SettingDefinitionGroup,
   SettingGroupItem,
@@ -40,6 +42,53 @@ interface KeywordFieldBinding {
   settingKey: KeywordSettingKey;
   inputEl: HTMLInputElement;
   settingEl: HTMLElement;
+}
+
+/**
+ * The `stepper` control type, `Setting.addStepper`, and `StepperComponent`
+ * ship in Obsidian 1.16.2 but are missing from the pinned 1.16.0 typings.
+ * Keep these shapes local and minimal; delete them when the typings
+ * declare the real API.
+ */
+type StepperControl = {
+  type: 'stepper';
+  key: string;
+  min: number;
+  max: number;
+  step: number;
+  defaultValue?: number;
+};
+
+type StepperComponentLike = {
+  setLimits(min: number, max: number, step: number): StepperComponentLike;
+  setValue(value: number): StepperComponentLike;
+  onChange(callback: (value: number) => unknown): StepperComponentLike;
+};
+
+type SettingWithStepper = Setting & {
+  addStepper?(callback: (stepper: StepperComponentLike) => unknown): Setting;
+};
+
+/**
+ * Numeric setting control: the 1.16.2 stepper when the running app supports
+ * it, otherwise the numeric input with the range-warning `validate` hook.
+ * The cast is only for the control type the 1.16.0 typings do not know.
+ */
+function numericControl(options: {
+  key: string;
+  min: number;
+  max: number;
+  defaultValue: number;
+}): SettingControl {
+  if (requireApiVersion('1.16.2')) {
+    const stepper: StepperControl = { type: 'stepper', step: 1, ...options };
+    return stepper as unknown as SettingControl;
+  }
+  return {
+    type: 'number',
+    ...options,
+    validate: () => undefined,
+  };
 }
 
 export class TodoTrackerSettingTab extends PluginSettingTab {
@@ -399,17 +448,12 @@ export class TodoTrackerSettingTab extends PluginSettingTab {
           {
             name: 'Upcoming period (days)',
             desc: 'Tasks within this many days are shown as "upcoming" when using the show upcoming option.',
-            control: {
-              type: 'number',
+            control: numericControl({
               key: 'upcomingPeriod',
               min: 0,
               max: 30,
               defaultValue: 7,
-              // Accept every committed value: Obsidian's runtime shows the
-              // range warning for out-of-range commits and calls `validate` on
-              // valid ones to deterministically clear that warning.
-              validate: () => undefined,
-            },
+            }),
           },
           {
             name: 'Default sort method',
@@ -737,26 +781,22 @@ export class TodoTrackerSettingTab extends PluginSettingTab {
           {
             name: 'Deadline advance notice (days)',
             desc: 'Tasks appear this many days before their deadline. Set to 0 to disable.',
-            control: {
-              type: 'number',
+            control: numericControl({
               key: 'defaultDeadlineWarningPeriod',
               min: 0,
               max: 30,
               defaultValue: 0,
-              validate: () => undefined,
-            },
+            }),
           },
           {
             name: 'Scheduled delay (days)',
             desc: 'Tasks appear this many days after their scheduled date. Set to 0 to disable.',
-            control: {
-              type: 'number',
+            control: numericControl({
               key: 'defaultScheduledWarningPeriod',
               min: 0,
               max: 30,
               defaultValue: 0,
-              validate: () => undefined,
-            },
+            }),
           },
           {
             name: 'Ignore scheduled delay when deadline is set',
@@ -847,6 +887,23 @@ export class TodoTrackerSettingTab extends PluginSettingTab {
           name: 'Archive threshold (days)',
           desc: 'Tasks closed at least this many days ago match. Drives automatic runs and the dialog default.',
           render: (setting) => {
+            const stepperSetting = setting as SettingWithStepper;
+            if (requireApiVersion('1.16.2') && stepperSetting.addStepper) {
+              stepperSetting.addStepper((stepper) => {
+                stepper
+                  .setLimits(1, 3650, 1)
+                  .setValue(archive().criterionDays)
+                  .onChange((value) => {
+                    const parsed = Math.trunc(value);
+                    if (parsed >= 1 && parsed <= 3650) {
+                      void persist(() => {
+                        archive().criterionDays = parsed;
+                      });
+                    }
+                  });
+              });
+              return;
+            }
             setting.addText((text) => {
               text.inputEl.type = 'number';
               text.inputEl.min = '1';
