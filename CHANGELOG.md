@@ -2,6 +2,7 @@
 
 ## 0.25.0
 
+- TODOseq commands can now be found in the Command palette and Hotkeys search by extra terms, such as "tasks" for Show task list or "reindex" for Rescan vault (Obsidian 1.16.2 and later).
 - Fixed changing a task from one archived state to another (for example `ARCHIVED` → `ABANDONED`) being ignored.
 - The **Copy/Move to...** submenu now closes when the pointer moves to another menu item on desktop, and opens with a single tap on mobile.
 - The context menu in embedded task lists now includes **Copy to...**, **Move to...**, **Copy ID** and **Copy anchor**, matching the Task List.

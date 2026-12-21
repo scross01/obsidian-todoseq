@@ -21,6 +21,7 @@ import {
   MarkdownView,
   Platform,
   Notice,
+  type Command,
 } from 'obsidian';
 import { getTaskKey } from './utils/task-utils';
 import { parseUrgencyCoefficients } from './utils/task-urgency';
@@ -52,6 +53,12 @@ import {
 /** Window flag key to detect hot reload vs fresh Obsidian startup */
 const TODOSEQ_HOT_RELOAD_FLAG = '__todoseq_wasUnloaded';
 
+/**
+ * `Command.aliases` ships in Obsidian 1.16.2 but is missing from the
+ * pinned 1.16.0 typings. Older app versions simply ignore the property.
+ */
+type CommandWithAliases = Command & { aliases?: string[] };
+
 export class PluginLifecycleManager {
   private eventCoordinator: EventCoordinator | null = null;
   /** Debounced promotion pass after a dependency revision. */
@@ -67,6 +74,14 @@ export class PluginLifecycleManager {
   constructor(private plugin: TodoTracker) {}
 
   /**
+   * Register a command, allowing the 1.16.2 `aliases` search terms that the
+   * pinned typings do not declare yet.
+   */
+  private addCommand(command: CommandWithAliases): void {
+    this.plugin.addCommand(command);
+  }
+
+  /**
    * Register an editor command that runs an identity action on the task under
    * the cursor. The menu and the command palette share the action functions.
    */
@@ -75,12 +90,14 @@ export class PluginLifecycleManager {
     name: string,
     icon: string,
     run: (task: Task, writer: TaskWriter) => Promise<IdentityActionResult>,
+    aliases: string[] = [],
     needsCoordinator = false,
   ): void {
-    this.plugin.addCommand({
+    this.addCommand({
       id,
       name,
       icon,
+      aliases,
       editorCheckCallback: (
         checking: boolean,
         editor: Editor,
@@ -300,16 +317,18 @@ export class PluginLifecycleManager {
     );
 
     // Add command to show tasks
-    this.plugin.addCommand({
+    this.addCommand({
       id: 'show-task-list',
+      aliases: ['tasks', 'todo'],
       name: 'Show task list',
       icon: 'list-todo',
       callback: () => this.plugin.uiManager.showTasks(),
     });
 
     // Add command to open the Task List and reveal its issue panel.
-    this.plugin.addCommand({
+    this.addCommand({
       id: 'show-task-issues',
+      aliases: ['issues', 'problems'],
       name: 'Show task issues',
       icon: 'alert-triangle',
       callback: () => {
@@ -329,16 +348,18 @@ export class PluginLifecycleManager {
     });
 
     // Add command to show tasks in a new tab
-    this.plugin.addCommand({
+    this.addCommand({
       id: 'show-task-list-in-new-tab',
+      aliases: ['tasks', 'todo'],
       name: 'Open task list in new tab',
       icon: 'list-todo',
       callback: () => this.plugin.uiManager.showTasksInNewTab(),
     });
 
     // Add command to rescan vault
-    this.plugin.addCommand({
+    this.addCommand({
       id: 'rescan-vault',
+      aliases: ['reindex', 'refresh'],
       name: 'Rescan vault',
       icon: 'refresh-cw',
       callback: async () => {
@@ -347,8 +368,9 @@ export class PluginLifecycleManager {
     });
 
     // Retry exactly the reference links a transfer could not rewrite.
-    this.plugin.addCommand({
+    this.addCommand({
       id: 'retry-task-reference-repair',
+      aliases: ['links', 'repair'],
       name: 'Retry failed task reference repairs',
       icon: 'link',
       checkCallback: (checking: boolean) => {
@@ -372,8 +394,9 @@ export class PluginLifecycleManager {
     });
 
     // Add editor command to toggle task state
-    this.plugin.addCommand({
+    this.addCommand({
       id: 'toggle-task-state',
+      aliases: ['done', 'checkbox'],
       name: 'Toggle task state',
       icon: 'square-check',
       editorCheckCallback: (
@@ -392,8 +415,9 @@ export class PluginLifecycleManager {
 
     // Explicit escape hatch for maintenance overrides. Complete anyway from
     // the task menu and this command are the only bypasses.
-    this.plugin.addCommand({
+    this.addCommand({
       id: 'complete-blocked-task',
+      aliases: ['force', 'done'],
       name: 'Complete anyway (blocked task)',
       icon: 'unlock',
       editorCheckCallback: (
@@ -434,12 +458,14 @@ export class PluginLifecycleManager {
       'Copy task ID',
       'fingerprint',
       (task, writer) => copyTaskId(writer, task),
+      ['copy id'],
     );
     this.registerIdentityCommand(
       'copy-task-anchor',
       'Copy task anchor',
       'link',
       (task, writer) => copyTaskAnchor(writer, task),
+      ['copy link'],
     );
     this.registerIdentityCommand(
       'add-copied-link-as-blocker',
@@ -454,12 +480,14 @@ export class PluginLifecycleManager {
           },
           task,
         ),
+      ['blocker', 'paste link'],
       true,
     );
 
     // Add editor command to cycle task state
-    this.plugin.addCommand({
+    this.addCommand({
       id: 'cycle-task-state',
+      aliases: ['next', 'state'],
       name: 'Cycle task state',
       icon: 'circle-check',
       editorCheckCallback: (
@@ -477,8 +505,9 @@ export class PluginLifecycleManager {
     });
 
     // Add editor command to add scheduled date
-    this.plugin.addCommand({
+    this.addCommand({
       id: 'add-scheduled-date',
+      aliases: ['schedule'],
       name: 'Add scheduled date',
       icon: 'calendar-clock',
       editorCheckCallback: (
@@ -496,8 +525,9 @@ export class PluginLifecycleManager {
     });
 
     // Add editor command to add deadline date
-    this.plugin.addCommand({
+    this.addCommand({
       id: 'add-deadline-date',
+      aliases: ['due'],
       name: 'Add deadline date',
       icon: 'calendar-range',
       editorCheckCallback: (
@@ -515,8 +545,9 @@ export class PluginLifecycleManager {
     });
 
     // Add editor command to add description
-    this.plugin.addCommand({
+    this.addCommand({
       id: 'add-description',
+      aliases: ['details'],
       name: 'Add description',
       icon: 'text',
       editorCheckCallback: (
@@ -534,8 +565,9 @@ export class PluginLifecycleManager {
     });
 
     // Add editor command to set high priority
-    this.plugin.addCommand({
+    this.addCommand({
       id: 'set-priority-high',
+      aliases: ['priority', 'high'],
       name: 'Set priority high',
       icon: 'chevrons-up',
       // The handler is async while editorCheckCallback is sync; the cast
@@ -559,8 +591,9 @@ export class PluginLifecycleManager {
     });
 
     // Add editor command to set medium priority
-    this.plugin.addCommand({
+    this.addCommand({
       id: 'set-priority-medium',
+      aliases: ['priority', 'medium'],
       name: 'Set priority medium',
       icon: 'chevron-up',
       // The handler is async while editorCheckCallback is sync; the cast
@@ -584,8 +617,9 @@ export class PluginLifecycleManager {
     });
 
     // Add editor command to set low priority
-    this.plugin.addCommand({
+    this.addCommand({
       id: 'set-priority-low',
+      aliases: ['priority', 'low'],
       name: 'Set priority low',
       icon: 'chevrons-down',
       // The handler is async while editorCheckCallback is sync; the cast
@@ -609,8 +643,9 @@ export class PluginLifecycleManager {
     });
 
     // Add editor command to copy task to today's daily note
-    this.plugin.addCommand({
+    this.addCommand({
       id: 'copy-task-to-today',
+      aliases: ['duplicate', 'today'],
       name: 'Copy task to today',
       icon: 'copy',
       editorCheckCallback: (
@@ -628,8 +663,9 @@ export class PluginLifecycleManager {
     });
 
     // Add editor command to move task to today's daily note
-    this.plugin.addCommand({
+    this.addCommand({
       id: 'move-task-to-today',
+      aliases: ['today'],
       name: 'Move task to today',
       icon: 'arrow-right',
       editorCheckCallback: (
@@ -647,8 +683,9 @@ export class PluginLifecycleManager {
     });
 
     // Add editor command to migrate task to today's daily note
-    this.plugin.addCommand({
+    this.addCommand({
       id: 'migrate-task-to-today',
+      aliases: ['migrate', 'today'],
       name: 'Migrate task to today',
       icon: 'arrow-up-right',
       editorCheckCallback: (
@@ -666,8 +703,9 @@ export class PluginLifecycleManager {
     });
 
     // Add editor command to open context menu
-    this.plugin.addCommand({
+    this.addCommand({
       id: 'open-context-menu',
+      aliases: ['menu', 'actions'],
       name: 'Open context menu',
       icon: 'square-menu',
       editorCheckCallback: (
@@ -685,8 +723,9 @@ export class PluginLifecycleManager {
     });
 
     // Add editor command to open scheduled date picker
-    this.plugin.addCommand({
+    this.addCommand({
       id: 'open-scheduled-date-picker',
+      aliases: ['schedule', 'calendar'],
       name: 'Open scheduled date picker',
       icon: 'calendar-clock',
       editorCheckCallback: (
@@ -704,8 +743,9 @@ export class PluginLifecycleManager {
     });
 
     // Add editor command to open deadline date picker
-    this.plugin.addCommand({
+    this.addCommand({
       id: 'open-deadline-date-picker',
+      aliases: ['due', 'calendar'],
       name: 'Open deadline date picker',
       icon: 'calendar-range',
       editorCheckCallback: (
@@ -723,8 +763,9 @@ export class PluginLifecycleManager {
     });
 
     // Add command to open the archive preview dialog
-    this.plugin.addCommand({
+    this.addCommand({
       id: 'archive-completed-tasks',
+      aliases: ['cleanup', 'archive'],
       name: 'Archive completed tasks',
       icon: 'archive',
       callback: () => {
@@ -733,8 +774,9 @@ export class PluginLifecycleManager {
     });
 
     // Add command to undo the most recent archive run (session-scoped)
-    this.plugin.addCommand({
+    this.addCommand({
       id: 'archive-undo-last-run',
+      aliases: ['restore', 'unarchive'],
       name: 'Undo last archive run',
       icon: 'undo-2',
       checkCallback: (checking: boolean) => {

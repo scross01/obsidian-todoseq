@@ -30,6 +30,15 @@ TODOseq adds the commands below to Obsidian's Command Palette. Each can also be 
 - TODOseq: Open scheduled date picker _(editor only)_
 - TODOseq: Open deadline date picker _(editor only)_
 
+## Search Aliases
+
+Commands also match extra search terms in the Command Palette and in
+Hotkeys search; the aliases are never displayed. For example, "tasks" or
+"todo" finds Show task list, "reindex" finds Rescan vault, "due" finds
+Add deadline date, and "cleanup" finds Archive completed tasks. Aliases
+require Obsidian 1.16.2 or later; on earlier versions commands match their
+names only.
+
 ### Show task list
 
 Opens the TODOseq Task List view. By default, Task List view is opened in the right sidebar.
