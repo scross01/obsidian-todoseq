@@ -1,4 +1,4 @@
-import { Notice, setIcon, setTooltip } from 'obsidian';
+import { Notice, Platform, setIcon, setTooltip } from 'obsidian';
 import type TodoTracker from '../../main';
 import type { SortMethod, TaskListViewMode } from './task-list-filter';
 
@@ -126,12 +126,14 @@ export class TaskListToolbar {
 
     // Capture search on Enter key (immediate) - only when both dropdowns are closed
     inputEl.addEventListener('keydown', (e: KeyboardEvent) => {
-      if (e.key === 'Enter') {
-        // Only capture to history if both dropdowns are not visible
-        // This prevents capturing when Enter is used to select from a dropdown
-        if (!this.deps.isAnyDropdownVisible()) {
-          this.deps.captureSearchToHistory(inputEl.value);
-        }
+      if (e.key !== 'Enter' || e.isComposing) return;
+      // Only capture to history if both dropdowns are not visible
+      // This prevents capturing when Enter is used to select from a dropdown
+      if (!this.deps.isAnyDropdownVisible()) {
+        this.deps.captureSearchToHistory(inputEl.value);
+        // Android's "Search" key is an Enter variant: dismiss the keyboard
+        // so the search is confirmed and the results are visible.
+        if (Platform.isMobile) inputEl.blur();
       }
     });
 
@@ -143,6 +145,7 @@ export class TaskListToolbar {
       if (query) {
         if (!this.deps.isAnyDropdownVisible()) {
           this.deps.captureSearchToHistory(query);
+          if (Platform.isMobile) inputEl.blur();
         }
       }
     });

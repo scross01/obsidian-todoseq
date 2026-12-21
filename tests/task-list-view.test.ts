@@ -17,7 +17,7 @@ import { Task } from '../src/types/task';
 import { createSavedSearch } from '../src/services/saved-search-manager';
 import { Search } from '../src/search/search';
 import type { DependencyIssue } from '../src/types/task-dependency';
-import { Notice } from 'obsidian';
+import { Notice, Platform } from 'obsidian';
 
 // Mock obsidian
 jest.mock('obsidian', () => ({
@@ -1086,6 +1086,63 @@ describe('TaskListView', () => {
       expect(view.contentEl.getAttribute('data-view-mode')).toBe(
         'hideCompleted',
       );
+    });
+
+    describe('mobile search key', () => {
+      let originalIsMobile: boolean;
+
+      const searchInput = (): HTMLInputElement =>
+        view.contentEl.querySelector<HTMLInputElement>(
+          'input[aria-label="Search tasks"]',
+        )!;
+
+      beforeEach(() => {
+        originalIsMobile = Platform.isMobile;
+        (Platform as { isMobile: boolean }).isMobile = true;
+        jest
+          .spyOn(view['searchSuggestions'], 'captureSearchToHistory')
+          .mockImplementation(() => {});
+      });
+
+      afterEach(() => {
+        (Platform as { isMobile: boolean }).isMobile = originalIsMobile;
+      });
+
+      it('dismisses the keyboard on Enter to confirm the search', () => {
+        const input = searchInput();
+        input.focus();
+
+        input.dispatchEvent(
+          new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }),
+        );
+
+        expect(activeDocument.activeElement).not.toBe(input);
+      });
+
+      it('keeps focus when Enter is selecting from a dropdown', () => {
+        view['searchSuggestions']['suggestionDropdown'] = {
+          isVisible: () => true,
+        } as any;
+        const input = searchInput();
+        input.focus();
+
+        input.dispatchEvent(
+          new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }),
+        );
+
+        expect(activeDocument.activeElement).toBe(input);
+        view['searchSuggestions']['suggestionDropdown'] = null;
+      });
+
+      it('dismisses the keyboard on the Android search event', () => {
+        const input = searchInput();
+        input.value = 'groceries';
+        input.focus();
+
+        input.dispatchEvent(new Event('search'));
+
+        expect(activeDocument.activeElement).not.toBe(input);
+      });
     });
   });
 
