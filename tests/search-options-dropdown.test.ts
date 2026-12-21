@@ -275,6 +275,18 @@ describe('SearchOptionsDropdown - Comprehensive Tests', () => {
         'filter by deadline date',
       );
       // @ts-ignore - accessing private method for testing
+      expect(dropdown.getPrefixDescription('description:')).toBe(
+        'match task description',
+      );
+      // @ts-ignore - accessing private method for testing
+      expect(dropdown.getPrefixDescription('heading:')).toBe(
+        'match enclosing heading',
+      );
+      // @ts-ignore - accessing private method for testing
+      expect(dropdown.getPrefixDescription('started:')).toBe(
+        'filter by started date',
+      );
+      // @ts-ignore - accessing private method for testing
       expect(dropdown.getPrefixDescription('[]')).toBe('match page property');
     });
 
