@@ -1,5 +1,4 @@
 import obsidianmd from 'eslint-plugin-obsidianmd';
-import tsparser from '@typescript-eslint/parser';
 import tseslint from 'typescript-eslint';
 import prettier from 'eslint-plugin-prettier';
 import eslintConfigPrettier from 'eslint-config-prettier';
@@ -46,7 +45,7 @@ export default [
   {
     files: ['src/**/*.ts'],
     languageOptions: {
-      parser: tsparser,
+      parser: tseslint.parser,
       parserOptions: {
         sourceType: 'module',
         project: ['./tsconfig.json'],
@@ -65,7 +64,6 @@ export default [
       '@typescript-eslint/no-explicit-any': 'warn',
       '@typescript-eslint/no-unsafe-assignment': 'warn',
       'no-useless-assignment': 'off',
-      'preserve-caught-error': 'off',
       'obsidianmd/no-plugin-as-component': 'error',
       'obsidianmd/no-view-references-in-plugin': 'error',
       'obsidianmd/no-unsupported-api': 'error',
@@ -103,7 +101,7 @@ export default [
     ...tseslint.configs.disableTypeChecked,
     languageOptions: {
       ...tseslint.configs.disableTypeChecked.languageOptions,
-      parser: tsparser,
+      parser: tseslint.parser,
       globals: {
         describe: 'readonly',
         it: 'readonly',
@@ -133,6 +131,7 @@ export default [
       'obsidianmd/prefer-active-doc': 'off',
       'obsidianmd/prefer-window-timers': 'off',
       'obsidianmd/no-misused-promises': 'off',
+      'obsidianmd/no-await-chainable': 'off',
       'obsidianmd/ui/sentence-case': 'off',
     },
   },

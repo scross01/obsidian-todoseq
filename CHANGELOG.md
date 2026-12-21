@@ -1,6 +1,6 @@
 # Change Log
 
-## Unreleased
+## 0.25.0
 
 - The **Copy/Move to...** submenu can now copy or migrate a task to any note, not just today's daily note.
 - The task context menu’s **Copy/Move to...** submenu now has **Move to...**, which opens a searchable list of your notes - open pages first - so a task can be moved to any note, not just today’s daily note.

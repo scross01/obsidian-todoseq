@@ -1,7 +1,7 @@
 {
 	"id": "todoseq",
 	"name": "TODOseq",
-	"version": "0.24.0",
+	"version": "0.25.0",
 	"minAppVersion": "1.16.0",
 	"description": "Track tasks as plain TODO, DOING and DONE lines in your notes. No checkboxes, no second app, one searchable task list.",
 	"author": "Stephen Cross",
