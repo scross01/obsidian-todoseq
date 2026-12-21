@@ -439,6 +439,49 @@ describe('PluginLifecycleManager', () => {
       expect(calls.length).toBeGreaterThan(5);
     });
 
+    it('registers 1.16.2 search aliases for every command', async () => {
+      await lifecycleManager.onload();
+      const calls = (pluginMock.addCommand as jest.Mock).mock.calls;
+      const aliasesById = new Map<string, string[] | undefined>(
+        calls.map((call) => {
+          const command = call[0] as { id: string; aliases?: string[] };
+          return [command.id, command.aliases];
+        }),
+      );
+
+      const expected: Record<string, string[]> = {
+        'show-task-list': ['tasks', 'todo'],
+        'show-task-issues': ['issues', 'problems'],
+        'show-task-list-in-new-tab': ['tasks', 'todo'],
+        'rescan-vault': ['reindex', 'refresh'],
+        'retry-task-reference-repair': ['links', 'repair'],
+        'toggle-task-state': ['done', 'checkbox'],
+        'complete-blocked-task': ['force', 'done'],
+        'cycle-task-state': ['next', 'state'],
+        'add-scheduled-date': ['schedule'],
+        'add-deadline-date': ['due'],
+        'add-description': ['details'],
+        'set-priority-high': ['priority', 'high'],
+        'set-priority-medium': ['priority', 'medium'],
+        'set-priority-low': ['priority', 'low'],
+        'copy-task-to-today': ['duplicate', 'today'],
+        'move-task-to-today': ['today'],
+        'migrate-task-to-today': ['migrate', 'today'],
+        'open-context-menu': ['menu', 'actions'],
+        'open-scheduled-date-picker': ['schedule', 'calendar'],
+        'open-deadline-date-picker': ['due', 'calendar'],
+        'archive-completed-tasks': ['cleanup', 'archive'],
+        'archive-undo-last-run': ['restore', 'unarchive'],
+        'copy-task-id': ['copy id'],
+        'copy-task-anchor': ['copy link'],
+        'add-copied-link-as-blocker': ['blocker', 'paste link'],
+      };
+
+      for (const [id, aliases] of Object.entries(expected)) {
+        expect(aliasesById.get(id)).toEqual(aliases);
+      }
+    });
+
     it('names the blocked-completion override Complete anyway (plan 138)', async () => {
       await lifecycleManager.onload();
       const calls = (pluginMock.addCommand as jest.Mock).mock.calls;
