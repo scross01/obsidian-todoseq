@@ -2,6 +2,8 @@
 
 ## 0.25.0
 
+- The **Copy/Move to...** submenu now closes when the pointer moves to another menu item on desktop, and opens with a single tap on mobile.
+- The context menu in embedded task lists now includes **Copy to...**, **Move to...**, **Copy ID** and **Copy anchor**, matching the Task List.
 - The **Copy/Move to...** submenu can now copy or migrate a task to any note, not just today's daily note.
 - The task context menu’s **Copy/Move to...** submenu now has **Move to...**, which opens a searchable list of your notes - open pages first - so a task can be moved to any note, not just today’s daily note.
 - The task menu now groups transfer actions under **Copy/Move to...**, and task IDs, anchors and blockers can be copied from the command palette.

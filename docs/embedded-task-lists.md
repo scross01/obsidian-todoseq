@@ -431,7 +431,7 @@ Right-click on the task keyword to select the desired state. The task will be up
 
 ### Task Context Menu
 
-Right-click anywhere on a task row to access additional actions through the context menu. The embedded task list supports the same [task context menu](task-list.md#task-context-menu) actions as the main Task List, including Copy to Today, Move to Today, and Migrate to Today. These options require the Daily Notes core plugin to be enabled, and Migrate to Today additionally requires a migrated state keyword to be configured in settings.
+Right-click anywhere on a task row to access additional actions through the context menu. The embedded task list uses the same [task context menu](task-list.md#task-context-menu) as the main Task List, including the scheduled-date and deadline shortcuts, priority selection, **Copy/Move to...** (today's daily note or any other note), **Copy ID**, **Copy anchor**, **Add copied link as blocker** and **Complete anyway**. The today rows require the Daily Notes core plugin to be enabled, and the migrate rows additionally require a migrated state keyword to be configured in settings.
 
 ### Navigate to Task
 

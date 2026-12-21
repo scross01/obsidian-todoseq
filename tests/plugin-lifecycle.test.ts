@@ -1,5 +1,7 @@
 import { PluginLifecycleManager } from '../src/plugin-lifecycle';
 import { PropertySearchEngine } from '../src/services/property-search-engine';
+import { TaskWriter } from '../src/services/task-writer';
+import { TodoseqCodeBlockProcessor } from '../src/view/embedded-task-list/code-block-processor';
 import { createBaseSettings } from './helpers/test-helper';
 import { MarkdownView } from 'obsidian';
 
@@ -308,6 +310,19 @@ describe('PluginLifecycleManager', () => {
     it('should initialize task update coordinator', async () => {
       await lifecycleManager.onload();
       expect(pluginMock.taskUpdateCoordinator).not.toBeNull();
+    });
+
+    it('creates the task writer before the embedded task list processor', async () => {
+      await lifecycleManager.onload();
+
+      // The embedded task list's context menu captures the writer when it is
+      // constructed, so the writer must exist first or Copy ID / Copy anchor
+      // are missing until the next settings change.
+      const writerOrder = (TaskWriter as unknown as jest.Mock).mock
+        .invocationCallOrder[0];
+      const processorOrder = (TodoseqCodeBlockProcessor as unknown as jest.Mock)
+        .mock.invocationCallOrder[0];
+      expect(writerOrder).toBeLessThan(processorOrder);
     });
 
     it('schedules a dependency refresh when the task state publishes', async () => {

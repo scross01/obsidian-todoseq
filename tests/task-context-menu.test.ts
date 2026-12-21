@@ -9,7 +9,7 @@ import {
 } from '../src/view/components/task-context-menu';
 import { createBaseTask } from './helpers/test-helper';
 import { Task } from '../src/types/task';
-import { App, Notice } from 'obsidian';
+import { App, Notice, Platform } from 'obsidian';
 import type { TaskWriter } from '../src/services/task-writer';
 import { DateUtils } from '../src/utils/date-utils';
 import { isDailyNotesPluginEnabled } from '../src/utils/daily-note-utils';
@@ -1084,6 +1084,64 @@ describe('TaskContextMenu', () => {
       parent.click();
       expect(parent.getAttribute('aria-expanded')).toBe('false');
       expect(submenu()).toBeNull();
+    });
+
+    it('closes the submenu when the pointer moves to another menu item', async () => {
+      mockDailyNotesEnabled = true;
+      await menu.show(task, { x: 100, y: 100 });
+      const parent = activeDocument.querySelector(
+        '.todoseq-context-menu-submenu-parent',
+      ) as HTMLElement;
+      parent.dispatchEvent(new MouseEvent('mouseenter'));
+      expect(submenu()).not.toBeNull();
+
+      const otherRow = Array.from(
+        activeDocument.querySelectorAll<HTMLElement>(
+          '.todoseq-task-context-menu > .todoseq-context-menu-row',
+        ),
+      ).find((row) => row !== parent);
+      expect(otherRow).toBeDefined();
+      otherRow!.dispatchEvent(new MouseEvent('mouseover', { bubbles: true }));
+
+      expect(submenu()).toBeNull();
+      expect(parent.getAttribute('aria-expanded')).toBe('false');
+    });
+
+    it('keeps the submenu open while the pointer is over it', async () => {
+      mockDailyNotesEnabled = true;
+      await menu.show(task, { x: 100, y: 100 });
+      const parent = activeDocument.querySelector(
+        '.todoseq-context-menu-submenu-parent',
+      ) as HTMLElement;
+      parent.dispatchEvent(new MouseEvent('mouseenter'));
+      const child = submenu()!.querySelector(
+        '.todoseq-context-menu-row',
+      ) as HTMLElement;
+
+      child.dispatchEvent(new MouseEvent('mouseover', { bubbles: true }));
+
+      expect(submenu()).not.toBeNull();
+    });
+
+    it('opens the submenu on the first tap on mobile', async () => {
+      mockDailyNotesEnabled = true;
+      (Platform as unknown as { isMobile: boolean }).isMobile = true;
+      try {
+        await menu.show(task, { x: 100, y: 100 });
+        const parent = activeDocument.querySelector(
+          '.todoseq-context-menu-submenu-parent',
+        ) as HTMLElement;
+
+        // A touch tap arrives as a synthesized mouseenter followed by click.
+        parent.dispatchEvent(new MouseEvent('mouseenter'));
+        parent.click();
+
+        expect(submenu()).not.toBeNull();
+        expect((menu as any).focusedIndex).toBe(0);
+        expect(parent.getAttribute('aria-expanded')).toBe('true');
+      } finally {
+        (Platform as unknown as { isMobile: boolean }).isMobile = false;
+      }
     });
 
     it('groups Copy, Move and Migrate with separators between non-empty groups', async () => {

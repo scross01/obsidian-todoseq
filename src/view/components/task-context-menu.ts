@@ -1,4 +1,4 @@
-import { setIcon, App, Notice, setTooltip, TFile } from 'obsidian';
+import { setIcon, App, Notice, Platform, setTooltip, TFile } from 'obsidian';
 import { Task, WarningPeriodInfo } from '../../types/task';
 import { DateRepeatInfo } from '../../types/task';
 import { DateUtils } from '../../utils/date-utils';
@@ -326,6 +326,11 @@ export class TaskContextMenu extends BaseDialog {
     this.menuStack = [this.containerEl];
     this.levelFocusables = [this.focusableItems];
     this.levelFocusedIndex = [-1];
+
+    // Close an open submenu once the pointer moves to another menu item.
+    this.containerEl.addEventListener('mouseover', (evt: MouseEvent) => {
+      this.handleMenuMouseOver(evt);
+    });
 
     // One async check per build feeds every daily-note row.
     const dailyNotesEnabled = await isDailyNotesPluginEnabled(this.app);
@@ -857,11 +862,39 @@ export class TaskContextMenu extends BaseDialog {
     });
     setIcon(chevron, 'chevron-right');
     created.addEventListener('mouseenter', () => {
+      // Touch devices synthesize mouseenter before a tap's click; opening on
+      // hover would make the click toggle it straight back closed. Let the
+      // tap's click open the submenu with focus instead.
+      if (Platform.isMobile) return;
       if (!this.submenuEl || this.submenuParentRow !== created) {
         this.openSubmenu(created, build, false);
       }
     });
     return created;
+  }
+
+  /**
+   * Close an open submenu once the pointer moves to another menu item.
+   * Hovering the parent row or anywhere inside the submenu keeps it open.
+   */
+  private handleMenuMouseOver(evt: MouseEvent): void {
+    if (!this.containerEl || !this.submenuEl || !this.submenuParentRow) {
+      return;
+    }
+    const target = evt.target;
+    if (!(target instanceof Node)) return;
+    // nodeType instead of `instanceof Element`: only Node checks are safe
+    // across Obsidian's pop-out windows.
+    const element =
+      target.nodeType === Node.ELEMENT_NODE
+        ? (target as Element)
+        : target.parentElement;
+    const item = element?.closest('.menu-item, .todoseq-context-menu-icon-btn');
+    if (!item) return;
+    if (this.submenuParentRow.contains(item) || this.submenuEl.contains(item)) {
+      return;
+    }
+    this.closeSubmenu(false);
   }
 
   private toggleSubmenu(parent: HTMLElement, build: () => void): void {
