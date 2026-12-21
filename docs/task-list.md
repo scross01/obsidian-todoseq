@@ -153,7 +153,7 @@ Inside **Copy/Move to...**:
 
 - **Migrate to...** - Copy the task to any note chosen from a searchable list and replace the original's keyword with the configured migrated state keyword. Requires a configured keyword.
 
-The context menu supports keyboard navigation with arrow keys and Enter to select options, and can be dismissed with Escape. On mobile devices, long-press on a task row opens the context menu. When opened from the phone sidebar (or a pop-out window) the menu and its date picker stay in that document, so they stay centered, keep working from the keyboard, and dismiss when the sidebar scrolls. On phones, the menu for changing a task's state uses the device's native menu.
+The context menu supports keyboard navigation with arrow keys and Enter to select options, and can be dismissed with Escape. The **Copy/Move to...** submenu opens on hover and closes when the pointer moves to another menu item; on touch devices a single tap opens it. On mobile devices, long-press on a task row opens the context menu. When opened from the phone sidebar (or a pop-out window) the menu and its date picker stay in that document, so they stay centered, keep working from the keyboard, and dismiss when the sidebar scrolls. On phones, the menu for changing a task's state uses the device's native menu.
 
 ### Date Picker
 

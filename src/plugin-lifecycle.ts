@@ -237,12 +237,6 @@ export class PluginLifecycleManager {
       this.plugin.settings.taskArchive,
     );
 
-    // Initialize embedded task list processor
-    this.plugin.embeddedTaskListProcessor = new TodoseqCodeBlockProcessor(
-      this.plugin,
-    );
-    this.plugin.embeddedTaskListProcessor.registerProcessor();
-
     // Initialize the todoseq-dashboard code block processor (plan 020)
     this.plugin.dashboardProcessor = new DashboardCodeBlockProcessor(
       this.plugin,
@@ -253,6 +247,15 @@ export class PluginLifecycleManager {
       this.plugin,
       this.plugin.vaultScanner.getKeywordManager(),
     );
+
+    // Initialize embedded task list processor after the task writer: its
+    // context menu captures the writer when constructed and hides Copy ID /
+    // Copy anchor without one.
+    this.plugin.embeddedTaskListProcessor = new TodoseqCodeBlockProcessor(
+      this.plugin,
+    );
+    this.plugin.embeddedTaskListProcessor.registerProcessor();
+
     this.plugin.editorKeywordMenu = new EditorKeywordMenu(this.plugin);
     this.plugin.statusBarManager = new StatusBarManager(this.plugin);
     this.plugin.statusBarManager.setupStatusBarItem();

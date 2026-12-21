@@ -4,7 +4,7 @@ import { showReferenceRepairNotice } from '../components/reference-repair-notice
 import { getStateTransitionManager } from '../../services/task-update-coordinator';
 import type TodoTracker from '../../main';
 import { TodoseqParameters } from './code-block-parser';
-import { setIcon, Notice } from 'obsidian';
+import { setIcon, Notice, TFile } from 'obsidian';
 import { StateMenuBuilder } from '../components/state-menu-builder';
 import { TaskContextMenu } from '../components/task-context-menu';
 import {
@@ -40,6 +40,12 @@ export class EmbeddedTaskListRenderer {
         onMoveTaskToToday: async (task) => await this.moveTaskToToday(task),
         onMigrateTaskToToday: async (task) =>
           await this.migrateTaskToToday(task),
+        onCopyTaskToPage: async (task, file) =>
+          await this.copyTaskToPage(task, file),
+        onMoveTaskToPage: async (task, file) =>
+          await this.moveTaskToPage(task, file),
+        onMigrateTaskToPage: async (task, file) =>
+          await this.migrateTaskToPage(task, file),
         onPriorityChange: (task, priority) =>
           this.handlePriorityChange(task, priority),
         onScheduledDateChange: (task, date, repeat, warningPeriod) =>
@@ -129,19 +135,24 @@ export class EmbeddedTaskListRenderer {
   private notifyTransfer(
     result: TaskTransferResult,
     successMessage: string,
+    overrides: { alreadyThere?: string; destinationFailed?: string } = {},
   ): void {
     switch (result.status) {
       case 'success':
         new Notice(successMessage);
         break;
       case 'already-there':
-        new Notice('Task is already on today daily note');
+        new Notice(
+          overrides.alreadyThere ?? 'Task is already on today daily note',
+        );
         break;
       case 'stale-source':
         new Notice('Task has changed since the list was refreshed');
         break;
       case 'destination-failed':
-        new Notice('Failed to write to today daily note');
+        new Notice(
+          overrides.destinationFailed ?? 'Failed to write to today daily note',
+        );
         break;
       case 'partial':
         new Notice('Task copied, but the original could not be updated');
@@ -173,6 +184,45 @@ export class EmbeddedTaskListRenderer {
 
   private async migrateTaskToToday(task: Task): Promise<void> {
     await this.transferTaskToToday(task, 'migrate');
+  }
+
+  /**
+   * Copy, move or migrate a task to any chosen note through TaskWriter.
+   */
+  private async transferTaskToPage(
+    task: Task,
+    target: TFile,
+    action: 'copy' | 'move' | 'migrate',
+  ): Promise<void> {
+    const writer = this.plugin.taskEditor;
+    if (!writer) {
+      new Notice('Failed to write task');
+      return;
+    }
+    const result = await writer.transferTask(task, target, action);
+    const name = target.basename || target.path;
+    const verb =
+      action === 'copy'
+        ? 'copied'
+        : action === 'migrate'
+          ? 'migrated'
+          : 'moved';
+    this.notifyTransfer(result, `Task ${verb} to ${name}`, {
+      alreadyThere: 'Task is already in this note',
+      destinationFailed: `Failed to write to ${name}`,
+    });
+  }
+
+  private async copyTaskToPage(task: Task, target: TFile): Promise<void> {
+    await this.transferTaskToPage(task, target, 'copy');
+  }
+
+  private async moveTaskToPage(task: Task, target: TFile): Promise<void> {
+    await this.transferTaskToPage(task, target, 'move');
+  }
+
+  private async migrateTaskToPage(task: Task, target: TFile): Promise<void> {
+    await this.transferTaskToPage(task, target, 'migrate');
   }
 
   /**

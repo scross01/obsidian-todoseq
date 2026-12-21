@@ -7,6 +7,7 @@ import { installObsidianDomMocks } from './helpers/obsidian-dom-mock';
 import { createBaseSettings, createBaseTask } from './helpers/test-helper';
 import { TodoseqParameters } from '../src/view/embedded-task-list/code-block-parser';
 import { DateRepeatInfo, WarningPeriodInfo } from '../src/types/task';
+import { Notice, TFile } from 'obsidian';
 
 describe('EmbeddedTaskListRenderer', () => {
   let renderer: any;
@@ -948,6 +949,71 @@ describe('EmbeddedTaskListRenderer', () => {
       ).todoSeqPlugin.taskUpdateCoordinator;
       expect(windowCoord.updateTaskPriority).not.toHaveBeenCalled();
       errSpy.mockRestore();
+    });
+  });
+
+  describe('page transfer context menu actions', () => {
+    const makeTargetFile = (): TFile => {
+      const file = new TFile();
+      file.path = 'Projects/Target.md';
+      file.basename = 'Target';
+      return file;
+    };
+
+    it('wires copy, move and migrate to page callbacks', () => {
+      const callbacks = (renderer as any).taskContextMenu.callbacks;
+      expect(callbacks.onCopyTaskToPage).toEqual(expect.any(Function));
+      expect(callbacks.onMoveTaskToPage).toEqual(expect.any(Function));
+      expect(callbacks.onMigrateTaskToPage).toEqual(expect.any(Function));
+    });
+
+    it.each([
+      ['onCopyTaskToPage', 'copy'],
+      ['onMoveTaskToPage', 'move'],
+      ['onMigrateTaskToPage', 'migrate'],
+    ] as const)('%s transfers the task as %s', async (callbackName, action) => {
+      const transferTask = jest.fn().mockResolvedValue({ status: 'success' });
+      renderer.plugin.taskEditor = { transferTask };
+      const task = createBaseTask();
+      const file = makeTargetFile();
+
+      const callbacks = (renderer as any).taskContextMenu.callbacks;
+      await callbacks[callbackName](task, file);
+
+      expect(transferTask).toHaveBeenCalledWith(task, file, action);
+    });
+
+    it('reports the destination note when the task is already there', async () => {
+      const transferTask = jest
+        .fn()
+        .mockResolvedValue({ status: 'already-there' });
+      renderer.plugin.taskEditor = { transferTask };
+      const notices: Array<{ message: string }> = [];
+      (Notice as any).instances = notices;
+      try {
+        const callbacks = (renderer as any).taskContextMenu.callbacks;
+        await callbacks.onMoveTaskToPage(createBaseTask(), makeTargetFile());
+        expect(notices.map((notice) => notice.message)).toContain(
+          'Task is already in this note',
+        );
+      } finally {
+        (Notice as any).instances = undefined;
+      }
+    });
+
+    it('reports a failed write when no task writer is available', async () => {
+      renderer.plugin.taskEditor = null;
+      const notices: Array<{ message: string }> = [];
+      (Notice as any).instances = notices;
+      try {
+        const callbacks = (renderer as any).taskContextMenu.callbacks;
+        await callbacks.onCopyTaskToPage(createBaseTask(), makeTargetFile());
+        expect(notices.map((notice) => notice.message)).toContain(
+          'Failed to write task',
+        );
+      } finally {
+        (Notice as any).instances = undefined;
+      }
     });
   });
 
