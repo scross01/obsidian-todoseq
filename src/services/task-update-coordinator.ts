@@ -856,8 +856,8 @@ export class TaskUpdateCoordinator {
 
   /**
    * Convenience method: Update task state by path and line.
-   * If the task is not found (e.g., was archived), re-parse it from the file
-   * if the new state is non-archived.
+   * If the task is not found (e.g., it is archived and therefore not
+   * collected), re-parse it from the file so the change can still be written.
    */
   async updateTaskByPath(
     taskPath: string,
@@ -872,7 +872,11 @@ export class TaskUpdateCoordinator {
       cellIndex,
     );
 
-    if (!task && !this.keywordManager.isArchived(newState)) {
+    // Archived tasks are not collected, so a task already in an archived
+    // state is absent here even though it exists in the file. Re-add it for
+    // every target state: an archived → archived change (e.g. ARCHIVED → OLD)
+    // still has to be written.
+    if (!task) {
       task = await this.reAddTaskFromFile(taskPath, taskLine, cellIndex);
     }
 
@@ -893,7 +897,8 @@ export class TaskUpdateCoordinator {
 
   /**
    * Re-parse a task from a file and add it to the state manager.
-   * Used when a task transitions from archived back to a non-archived state.
+   * Used when the task is absent from the manager (e.g. it was archived) so a
+   * state change can still be applied.
    */
   private async reAddTaskFromFile(
     taskPath: string,

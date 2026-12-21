@@ -352,31 +352,40 @@ describe('TaskUpdateCoordinator - Re-adding Tasks from Archived', () => {
     expect(reactivatedTask?.state).toBe('TODO');
   });
 
-  it('should NOT re-add task when transitioning to archived state', async () => {
+  // Regression: a task already in an archived state is absent from the
+  // manager (archived tasks are not collected), and the archived → archived
+  // transition must still reach the file. The old guard skipped the re-add
+  // whenever the *target* was archived, so ARCHIVED → OLD was silently
+  // dropped as not-found.
+  it('applies an archived → archived state change when the task is absent from the manager', async () => {
+    const archivedTask = createBaseTask({
+      path: 'test.md',
+      line: 0,
+      state: 'ARCHIVED',
+      rawText: '- [ ] ARCHIVED Task',
+    });
     const mockParser = {
-      parseLine: jest.fn().mockReturnValue(
-        createBaseTask({
-          path: 'test.md',
-          line: 0,
-          state: 'ARCHIVED',
-          rawText: 'ARCHIVED Task',
-        }),
-      ),
+      parseLine: jest.fn().mockReturnValue(archivedTask),
     };
 
     mockPlugin.vaultScanner.getParser.mockReturnValue(mockParser);
 
     expect(taskStateManager.getTaskCount()).toBe(0);
 
-    await taskUpdateCoordinator.updateTaskByPath(
+    const outcome = await taskUpdateCoordinator.updateTaskByPath(
       'test.md',
       0,
-      'ARCHIVED',
-      'editor',
+      'OLD',
+      'reader',
     );
 
+    expect(outcome).toEqual({ status: 'applied' });
+    expect(mockPlugin.taskEditor.updateTaskState).toHaveBeenCalledWith(
+      expect.objectContaining({ state: 'ARCHIVED' }),
+      'OLD',
+    );
+    // The archived row is hidden again once the write succeeds.
     expect(taskStateManager.getTaskCount()).toBe(0);
-    expect(mockParser.parseLine).not.toHaveBeenCalled();
   });
 
   // Regression: undo after an archive run routes through updateTaskState
