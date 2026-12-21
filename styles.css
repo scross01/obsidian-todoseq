@@ -12,10 +12,20 @@
   height: 100%;
 }
 
+/* The phone sidebar is not resized by the soft keyboard. TaskListView measures
+   the covered part and publishes it here, so the panel's content area ends
+   above the keyboard. Zero everywhere else. Never in the main tab: Obsidian
+   already resizes that leaf. */
+.todoseq-panel:not(.todoseq-is-main-tab) {
+  box-sizing: border-box;
+  padding-bottom: var(--todoseq-keyboard-inset, 0px);
+}
+
 /* Toolbar and mode icons */
 .todoseq-panel .todoseq-toolbar {
   display: flex;
   flex-direction: column;
+  flex-shrink: 0;
 }
 
 .todoseq-panel .todoseq-issues-indicator {

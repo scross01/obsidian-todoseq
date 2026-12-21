@@ -33,6 +33,7 @@ import {
 import { TaskListNavigation } from './task-list-navigation';
 import { TaskListMainTab } from './task-list-main-tab';
 import { TaskListRenderer } from './task-list-renderer';
+import { TaskListKeyboardInset } from './task-list-keyboard-inset';
 import { SavedSearchesController } from './saved-searches';
 
 export type { TaskListViewMode, SortMethod } from './task-list-filter';
@@ -54,6 +55,7 @@ export class TaskListView extends ItemView {
   private unsubscribeFromStateManager: (() => void) | null = null;
   private wasPanelVisible = false;
   private resizeObserver: ResizeObserver | null = null;
+  private keyboardInset: TaskListKeyboardInset | null = null;
   private readonly renderer: TaskListRenderer;
 
   // Scroll position tracking for preserving scroll across refreshes
@@ -715,6 +717,12 @@ export class TaskListView extends ItemView {
     // Set up ResizeObserver to detect when panel becomes visible from collapsed
     this.setupVisibilityObserver();
 
+    // Keep the Task List's content area above the mobile soft keyboard.
+    // The phone sidebar is not resized by the keyboard, so the panel measures
+    // the covered part itself (no-op on desktop and when already accounted for).
+    this.keyboardInset = new TaskListKeyboardInset(container);
+    this.keyboardInset.attach();
+
     // Initialize drag-and-drop handler for task items
     this.taskDragDropHandler = new TaskDragDropHandler(
       this.app,
@@ -905,6 +913,10 @@ export class TaskListView extends ItemView {
       this.resizeObserver.disconnect();
       this.resizeObserver = null;
     }
+
+    // Cleanup keyboard inset tracking
+    this.keyboardInset?.dispose();
+    this.keyboardInset = null;
 
     // Cleanup lazy-load listeners, caches and scroll position tracking
     this.renderer.clear();

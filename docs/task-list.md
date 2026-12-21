@@ -15,7 +15,7 @@ The list follows the vault. Edits, renames and deletions made in Obsidian — or
 
 ### Ribbon
 
-On mobile, TODOseq adds an `Open TODOseq` ribbon icon for opening the Task List. If the ribbon is hidden, turn on **Settings → Interface → Show ribbon**. The [Command Palette](#command-palette) command works whether or not the ribbon is visible. Phone chrome follows Obsidian's device mode, so a phone in landscape or with the keyboard open keeps the phone layout instead of switching to tablet/desktop popups.
+On mobile, TODOseq adds an `Open TODOseq` ribbon icon for opening the Task List. If the ribbon is hidden, turn on **Settings → Interface → Show ribbon**. The [Command Palette](#command-palette) command works whether or not the ribbon is visible. Phone chrome follows Obsidian's device mode, so a phone in landscape or with the keyboard open keeps the phone layout instead of switching to tablet/desktop popups. With the soft keyboard open, the last results stay scrollable above it, including when the Task List is open in the phone sidebar.
 
 ### Command Palette
 
@@ -203,7 +203,7 @@ Choose how tasks are ordered with the dropdown in the toolbar. See [Sort Methods
 
 ## Search Functionality
 
-The search field filters tasks as you type.
+The search field filters tasks as you type. On mobile, pressing the keyboard's **Search** key (or Enter) confirms the search and dismisses the keyboard.
 
 See [Search Functionality](search.md) for details.
 
