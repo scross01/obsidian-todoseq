@@ -655,7 +655,7 @@ When a recurring task is completed, only the repeating date advances. A one-off 
 
 #### Global Defaults
 
-You can set default warning periods in Settings → Warning period:
+You can set default warning periods in Settings → Warning periods:
 
 - **Deadline advance notice (days)**: Default advance notice for all deadlines (0 = disabled)
 - **Scheduled delay (days)**: Default delayed notice for all scheduled dates (0 = disabled)

@@ -74,11 +74,11 @@ When a task has both SCHEDULED and DEADLINE dates, both warning periods may appl
 | Skip deadline instead  | June 13 (10+3)          | June 20 (warning ignored) | June 13                   | Deadline uses raw date  |
 | Skip both              | June 10 (raw)           | June 20 (raw)             | June 10                   | Both use raw dates      |
 
-For full details on the formulas and all setting permutations, see [Warning Period Settings](settings.md#warning-periods).
+For full details on the formulas and all setting permutations, see [Warning periods](settings.md#warning-periods).
 
 ## Global Defaults
 
-You can set default warning periods that apply to all tasks in [Settings → Warning Period Settings](settings.md#warning-periods):
+You can set default warning periods that apply to all tasks in [Settings → Warning periods](settings.md#warning-periods):
 
 - **Deadline advance notice (days)**: Default advance notice for all deadlines (0 = disabled)
 - **Scheduled delay (days)**: Default delay for all scheduled dates (0 = disabled)
@@ -94,7 +94,7 @@ Warning periods interact with several TODOseq features:
 - **[Sort Methods](sort-methods.md#note-on-warning-periods)** — Warning periods affect visibility but not sort order
 - **[Task List Date Displays](task-list.md#date-displays)** — Warning period arrow indicators (`→` and `←`) show at a glance when a task's visibility is shifted
 - **[Date Picker](task-list.md#date-picker)** — Set warning periods via the UI when editing scheduled or deadline dates
-- **[Embedded Task Lists](embedded-task-lists.md#warning-period-overrides)** — Override warning period settings per code block with `upcoming-period:`, `scheduled-warning-period:`, `deadline-warning-period:`, and skip toggles
+- **[Embedded Task Lists](embedded-task-lists.md#warning-period-overrides)** — Override warning periods per code block with `upcoming-period:`, `scheduled-warning-period:`, `deadline-warning-period:`, and skip toggles
 - **[Urgency](urgency.md#warning-periods-and-urgency)** — Warning periods do **not** affect urgency calculations; urgency always uses the raw scheduled and deadline dates
 
 ### Visual Indicators

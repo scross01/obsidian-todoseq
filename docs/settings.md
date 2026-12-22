@@ -18,9 +18,7 @@ Access TODOseq settings through Obsidian's settings interface:
 
 When you install TODOseq for the first time, it starts with the defaults below, including in a shared or template vault. Review the options on this page and adjust them for the vault. Updating an existing install keeps your current settings.
 
-> [!note]
-> On Obsidian 1.16.2 and later, numeric settings show − / + stepper buttons.
-> On earlier versions they are plain numeric fields.
+> **Note:** On Obsidian 1.16.2 and later, numeric settings show − / + stepper buttons. On earlier versions they are plain numeric fields.
 
 ## Editor Integration Settings
 
@@ -149,6 +147,40 @@ With **Sunday start**:
 
 ## Task detection
 
+### Include Tasks Inside Quote and Callout Blocks
+
+**Setting**: "Include tasks inside quote and callout blocks" (toggle)
+
+**Description**: Enable or disable task detection in quoted lines and callout blocks.
+
+**Default**: Enabled
+
+**Supported Formats:**
+
+<pre>
+> TODO Task in a quote block
+
+> [!info]
+> TODO Task in an info callout
+
+> [!todo]-
+> - [ ] TODO Checkbox task in collapsible todo block
+</pre>
+
+**Use Cases:**
+
+- Capture tasks from meeting notes in quotes
+- Track action items in callout blocks
+- Manage tasks in collapsible sections
+
+### Include Tasks Inside Comment Blocks
+
+**Setting**: "Include tasks inside comments" (toggle)
+
+**Description**: Enable or disable task detection inside multiline comment blocks.
+
+**Default**: Disabled
+
 ### Include Tasks Inside Code Blocks
 
 **Setting**: "Include tasks inside code blocks" (toggle)
@@ -216,43 +248,9 @@ FIXME Handle edge cases
 - Falls back to generic comment parsing if language unknown
 - Supports 20 programming languages
 
-### Include Tasks Inside Quote and Callout Blocks
-
-**Setting**: "Include tasks inside quote and callout blocks" (toggle)
-
-**Description**: Enable or disable task detection in quoted lines and callout blocks.
-
-**Default**: Enabled
-
-**Supported Formats:**
-
-<pre>
-> TODO Task in a quote block
-
-> [!info]
-> TODO Task in an info callout
-
-> [!todo]-
-> - [ ] TODO Checkbox task in collapsible todo block
-</pre>
-
-**Use Cases:**
-
-- Capture tasks from meeting notes in quotes
-- Track action items in callout blocks
-- Manage tasks in collapsible sections
-
-### Include Tasks Inside Comment Blocks
-
-**Setting**: "Include tasks inside comments" (toggle)
-
-**Description**: Enable or disable task detection inside multiline comment blocks.
-
-**Default**: Disabled
-
 ### Smart Date Recognition
 
-**Setting**: "Smart date recognition" section
+**Setting**: "Smart date recognition" subsection
 
 **Description**: Automatically convert natural language date expressions to structured Org-mode dates.
 
@@ -571,7 +569,7 @@ Common use cases for terminal states:
 - No STARTED date is added automatically
 - Manual STARTED dates in notes are still recognized and parsed
 
-#### STARTED Date Records
+#### Started Date Records
 
 **Setting**: "STARTED date records" (dropdown, only applies while "Track started date" is enabled)
 
@@ -604,7 +602,7 @@ Both modes are per-occurrence for recurring tasks: the rollover clears the finis
 
 ### Migrated State Keyword
 
-**Setting**: "Migrated state keyword" text field in the Task Keywords section
+**Setting**: "Migrated state keyword" text field in the Task state transitions section
 
 **Description**: Define the keyword used to mark tasks that have been migrated to today's daily note via the [Migrate to Today](moving-tasks.md) action. Leave empty to disable the migrate feature.
 

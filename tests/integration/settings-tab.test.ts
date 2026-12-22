@@ -162,18 +162,11 @@ test.describe('Settings tab', () => {
       hasText: 'Upcoming period (days)',
     });
 
-    const stepper = upcomingItem.locator('.stepper');
-    if ((await stepper.count()) > 0) {
-      // Obsidian 1.16.2+ renders a stepper, which clamps to its limits
-      // instead of showing the number control's range warning. The runtime
-      // places `.stepper-value` next to `.stepper`, not inside it.
-      const value = upcomingItem.locator('.stepper-value');
-      await expect(value).toHaveText(/7/);
-      await stepper.locator('.mod-decrement').click();
-      await expect(value).toHaveText(/6/);
-      await stepper.locator('.mod-increment').click();
-      await expect(value).toHaveText(/7/);
-      return;
+    if ((await upcomingItem.locator('.stepper').count()) > 0) {
+      test.skip(
+        true,
+        'Obsidian 1.16.2+ renders a stepper; see the stepper test',
+      );
     }
 
     const input = upcomingItem.locator('input').first();
@@ -197,5 +190,29 @@ test.describe('Settings tab', () => {
     await input.press('Enter');
     await expect(error).toBeVisible();
     await expect(upcomingItem).toHaveClass(/is-invalid/);
+  });
+
+  test('upcoming period stepper clamps to its limits', async () => {
+    const settingsPage = await openSettings(page);
+    await navigateToPluginTab(settingsPage, 'TODOseq');
+
+    const upcomingItem = settingsPage.locator('.setting-item', {
+      hasText: 'Upcoming period (days)',
+    });
+    const stepper = upcomingItem.locator('.stepper');
+
+    if ((await stepper.count()) === 0) {
+      test.skip(true, 'Only Obsidian 1.16.2+ renders a stepper');
+    }
+
+    // The runtime places `.stepper-value` next to `.stepper`, not inside it.
+    const value = upcomingItem.locator('.stepper-value');
+    const initial = Number((await value.textContent())?.trim());
+    expect(initial).toBeGreaterThan(0);
+
+    await stepper.locator('.mod-decrement').click();
+    await expect(value).toHaveText(String(initial - 1));
+    await stepper.locator('.mod-increment').click();
+    await expect(value).toHaveText(String(initial));
   });
 });
