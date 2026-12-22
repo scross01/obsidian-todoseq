@@ -8,7 +8,9 @@ Some copy/move actions require a daily-note provider: the Daily Notes core plugi
 
 Copy, move and drag-and-drop take the whole task block: the task line, its consecutive metadata lines and its indented child tasks. Metadata means `SCHEDULED:`, `DEADLINE:`, `CLOSED:`, `STARTED:` and `DESCRIPTION:` lines directly below the task — no blank line or prose in between. A line that is not one of those ends the block, so a sibling task or paragraph is never dragged along.
 
-Migrate is the exception: the copy keeps the full block, while the source line keeps `STARTED:`, `CLOSED:` and `DESCRIPTION:` and loses only the `SCHEDULED:` and `DEADLINE:` dates it is moving to the new copy. This applies to both today and another page.
+A task in a table cell keeps that metadata inline in the same cell, separated by `<br>`. Copy, move and drag-and-drop write it to the destination as ordinary consecutive lines in the original order, with every date token preserved exactly as written, including repeaters and warning periods. If the cell holds content after the task that TODOseq cannot read as metadata, the transfer stops before writing anything rather than dropping it.
+
+Migrate is the exception: the copy keeps the full block, while the source line keeps `STARTED:`, `CLOSED:` and `DESCRIPTION:` and loses only the `SCHEDULED:` and `DEADLINE:` dates it is moving to the new copy. This applies to both today and another page, and to table cells as well: the source cell keeps its history segments and loses only the transferred dates.
 
 A task with an `ID` or block anchor keeps it, and the references TODOseq can find are updated to follow the task. See [Task IDs and Anchors](task-ids.md) for how identities work and what [Task Dependencies](task-dependencies.md#moving-and-copying-tasks) does with them.
 

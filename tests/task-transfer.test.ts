@@ -471,6 +471,186 @@ describe('TaskWriter transfers', () => {
   });
 });
 
+describe('TaskWriter table transfer metadata', () => {
+  const CELL =
+    'TODO Water the plants<br>SCHEDULED: <2026-03-01 .+1w -2d><br>DEADLINE: <2026-02-28><br>CLOSED: [2026-02-27]<br>DESCRIPTION: desc';
+  const ROW = `| a | ${CELL} | keep |\n`;
+  const TRANSFERRED = [
+    'TODO Water the plants',
+    'SCHEDULED: <2026-03-01 .+1w -2d>',
+    'DEADLINE: <2026-02-28>',
+    'CLOSED: [2026-02-27]',
+    'DESCRIPTION: desc',
+  ].join('\n');
+
+  const tableTask = (row: string, overrides: Partial<Task> = {}): Task =>
+    task({
+      line: 0,
+      text: 'Water the plants',
+      rawText: row.split('|')[2]?.trim() ?? row,
+      isTableTask: true,
+      tableCell: { cellIndex: 1 },
+      ...overrides,
+    });
+
+  it('moves every inline metadata segment to standalone lines', async () => {
+    const h = harness({ [SOURCE]: ROW, [DEST]: '' });
+
+    const result = await h.writer.transferTask(
+      tableTask(ROW),
+      h.file(DEST),
+      'move',
+    );
+
+    expect(result.status).toBe('success');
+    expect(h.store.get(DEST)).toBe(TRANSFERRED + '\n');
+    expect(h.store.get(SOURCE)).toBe('| a |  | keep |\n');
+  });
+
+  it('copies inline metadata and leaves the source row untouched', async () => {
+    const h = harness({ [SOURCE]: ROW, [DEST]: 'Existing\n' });
+
+    const result = await h.writer.transferTask(
+      tableTask(ROW),
+      h.file(DEST),
+      'copy',
+    );
+
+    expect(result.status).toBe('success');
+    expect(h.store.get(DEST)).toBe('Existing\n\n' + TRANSFERRED + '\n');
+    expect(h.store.get(SOURCE)).toBe(ROW);
+  });
+
+  it('migrates inline metadata and keeps history in the source cell', async () => {
+    const h = harness({ [SOURCE]: ROW, [DEST]: '' });
+
+    const result = await h.writer.transferTask(
+      tableTask(ROW),
+      h.file(DEST),
+      'migrate',
+    );
+
+    expect(result.status).toBe('success');
+    expect(h.store.get(DEST)).toBe(TRANSFERRED + '\n');
+    expect(h.store.get(SOURCE)).toBe(
+      '| a | DONE Water the plants<br>CLOSED: [2026-02-27]<br>DESCRIPTION: desc | keep |\n',
+    );
+  });
+
+  it.each(['<br>', '<br/>', '<BR />'])(
+    'recognizes the %s break variant',
+    async (breakTag) => {
+      const cell = `TODO Water the plants${breakTag}SCHEDULED: <2026-03-01>${breakTag}DEADLINE: <2026-02-28 .+1w -2d>`;
+      const row = `| ${cell} |\n`;
+      const h = harness({ [SOURCE]: row, [DEST]: '' });
+
+      const result = await h.writer.transferTask(
+        tableTask(row, { tableCell: { cellIndex: 0 } }),
+        h.file(DEST),
+        'move',
+      );
+
+      expect(result.status).toBe('success');
+      expect(h.store.get(DEST)).toBe(
+        'TODO Water the plants\nSCHEDULED: <2026-03-01>\nDEADLINE: <2026-02-28 .+1w -2d>\n',
+      );
+      expect(h.store.get(SOURCE)).toBe('');
+    },
+  );
+
+  it('keeps a trailing block anchor on the first line when copying', async () => {
+    const row = '| TODO Water the plants ^water<br>SCHEDULED: <2026-03-01> |\n';
+    const h = harness({ [SOURCE]: row, [DEST]: '' });
+
+    const result = await h.writer.transferTask(
+      tableTask(row, {
+        tableCell: { cellIndex: 0 },
+        embedReference: '^water',
+      }),
+      h.file(DEST),
+      'copy',
+    );
+
+    expect(result.status).toBe('success');
+    const destination = h.store.get(DEST) ?? '';
+    expect(destination.split('\n')[0]).toMatch(/^TODO Water the plants \^\S+$/);
+    expect(destination).toContain('SCHEDULED: <2026-03-01>');
+  });
+
+  it('keeps interleaved history when migrating a dated cell', async () => {
+    const row =
+      '| TODO Water the plants<br>SCHEDULED: <2026-03-01><br>CLOSED: [2026-02-27]<br>DEADLINE: <2026-02-28> |\n';
+    const h = harness({ [SOURCE]: row, [DEST]: '' });
+
+    const result = await h.writer.transferTask(
+      tableTask(row, { tableCell: { cellIndex: 0 } }),
+      h.file(DEST),
+      'migrate',
+    );
+
+    expect(result.status).toBe('success');
+    expect(h.store.get(SOURCE)).toBe(
+      '| DONE Water the plants<br>CLOSED: [2026-02-27] |\n',
+    );
+    expect(h.store.get(DEST)).toBe(
+      'TODO Water the plants\nSCHEDULED: <2026-03-01>\nCLOSED: [2026-02-27]\nDEADLINE: <2026-02-28>\n',
+    );
+  });
+
+  it('removes an otherwise empty row after moving a dated task', async () => {
+    const row = '| TODO Water the plants<br>SCHEDULED: <2026-03-01> |\n';
+    const h = harness({ [SOURCE]: row, [DEST]: '' });
+
+    const result = await h.writer.transferTask(
+      tableTask(row, { tableCell: { cellIndex: 0 } }),
+      h.file(DEST),
+      'move',
+    );
+
+    expect(result.status).toBe('success');
+    expect(h.store.get(SOURCE)).toBe('');
+    expect(h.store.get(DEST)).toBe(
+      'TODO Water the plants\nSCHEDULED: <2026-03-01>\n',
+    );
+  });
+
+  it('leaves a dated table task intact when the destination write fails', async () => {
+    const h = harness({ [SOURCE]: ROW });
+    const app = (h.writer as unknown as { plugin: { app: App } }).plugin.app;
+    const originalProcess = app.vault.process;
+    app.vault.process = async () => {
+      throw new Error('disk full');
+    };
+    try {
+      const result = await h.writer.transferTask(
+        tableTask(ROW),
+        h.file(DEST),
+        'move',
+      );
+      expect(result.status).toBe('destination-failed');
+      expect(h.store.get(SOURCE)).toBe(ROW);
+    } finally {
+      app.vault.process = originalProcess;
+    }
+  });
+
+  it('rejects a cell with unrecognized trailing content before appending', async () => {
+    const row =
+      '| TODO Water the plants<br>SCHEDULED: <2026-03-01><br>mystery note |\n';
+    const h = harness({ [SOURCE]: row, [DEST]: 'Existing\n' });
+
+    const result = await h.writer.transferTask(
+      tableTask(row, { tableCell: { cellIndex: 0 } }),
+      h.file(DEST),
+      'move',
+    );
+
+    expect(result.status).toBe('stale-source');
+    expect(h.store.get(DEST)).toBe('Existing\n');
+    expect(h.store.get(SOURCE)).toBe(row);
+  });
+});
+
 describe('TaskWriter transfer reference repair', () => {
   const ANCHORED_SOURCE = [
     'Intro',
