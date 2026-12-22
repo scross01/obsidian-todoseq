@@ -74,11 +74,11 @@ When a task has both SCHEDULED and DEADLINE dates, both warning periods may appl
 | Skip deadline instead  | June 13 (10+3)          | June 20 (warning ignored) | June 13                   | Deadline uses raw date  |
 | Skip both              | June 10 (raw)           | June 20 (raw)             | June 10                   | Both use raw dates      |
 
-For full details on the formulas and all setting permutations, see [Warning Period Settings](settings.md#warning-period-settings).
+For full details on the formulas and all setting permutations, see [Warning Period Settings](settings.md#warning-periods).
 
 ## Global Defaults
 
-You can set default warning periods that apply to all tasks in [Settings → Warning Period Settings](settings.md#warning-period-settings):
+You can set default warning periods that apply to all tasks in [Settings → Warning Period Settings](settings.md#warning-periods):
 
 - **Deadline advance notice (days)**: Default advance notice for all deadlines (0 = disabled)
 - **Scheduled delay (days)**: Default delay for all scheduled dates (0 = disabled)
@@ -89,7 +89,7 @@ Per-task warning periods (set via `-Nd` syntax) override these defaults. A value
 
 Warning periods interact with several TODOseq features:
 
-- **[Settings](settings.md#warning-period-settings)** — Configure global defaults and skip behavior
+- **[Settings](settings.md#warning-periods)** — Configure global defaults and skip behavior
 - **[Task Entry Structure](task-entry.md#warning-periods-advance-notice--delayed-notice)** — Full syntax reference with examples for SCHEDULED, DEADLINE, and recurring dates
 - **[Sort Methods](sort-methods.md#note-on-warning-periods)** — Warning periods affect visibility but not sort order
 - **[Task List Date Displays](task-list.md#date-displays)** — Warning period arrow indicators (`→` and `←`) show at a glance when a task's visibility is shifted

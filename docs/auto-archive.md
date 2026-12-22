@@ -83,7 +83,7 @@ Automatic runs always use the days threshold (never date mode), respect the same
 
 ## Settings Reference
 
-See [Settings](settings.md) for every option: [Auto-Archive Settings](settings.md#auto-archive-settings).
+See [Settings](settings.md) for every option: [Auto-Archive Settings](settings.md#auto-archive-completed-tasks).
 
 ## Keyboard and pop-out windows
 

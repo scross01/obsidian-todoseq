@@ -833,15 +833,106 @@ describe('TodoTrackerSettingTab', () => {
       });
       expect(groups).toHaveLength(8);
       expect(groups.map((g) => g.heading)).toEqual([
+        'Task list',
         'Task detection',
-        'Smart date recognition',
-        'Task list search and filter',
         'Task keywords',
         'Task state transitions',
+        'Task dependencies',
+        'Warning periods',
         'Auto-archive completed tasks',
-        'Warning period',
-        '⚠︎ Experimental features',
+        'Experimental',
       ]);
+    });
+
+    it('renders each group in the target layout order', () => {
+      const defs = settingTab.getSettingDefinitions();
+
+      const namesIn = (items: SettingDefinitionItem[]): string[] => {
+        const names: string[] = [];
+        const walk = (list: SettingDefinitionItem[]) => {
+          for (const item of list) {
+            if ('name' in item) names.push(item.name);
+            if ('items' in item && Array.isArray(item.items)) walk(item.items);
+          }
+        };
+        walk(items);
+        return names;
+      };
+
+      const group = (heading: string): GroupDef => {
+        const found = defs.find(
+          (d): d is GroupDef =>
+            'type' in d && d.type === 'group' && d.heading === heading,
+        );
+        expect(found).toBeDefined();
+        return found!;
+      };
+
+      const expected: Record<string, string[]> = {
+        'Task list': [
+          'Completed tasks',
+          'Future dated tasks',
+          'Task descriptions',
+          'Upcoming period (days)',
+          'Default sort method',
+          'Week starts on',
+        ],
+        'Task detection': [
+          'Include tasks inside quote and callout blocks',
+          'Include tasks inside comments',
+          'Include tasks inside code blocks',
+          'Enable language comment support',
+          'Enable smart date recognition',
+          'Remove date keywords',
+        ],
+        'Task keywords': [
+          'Inactive keywords',
+          'Active keywords',
+          'Waiting keywords',
+          'Completed keywords',
+          'Archived keywords',
+        ],
+        'Task state transitions': [
+          'State transitions',
+          'Default inactive state',
+          'Default active state',
+          'Default completed state',
+          'Track started date',
+          'Started date records',
+          'Track closed date',
+          'Migrated state keyword',
+        ],
+        'Task dependencies': [
+          'Enforce blocked tasks',
+          'Respect parent and ordered task dependencies',
+          'Require checkboxes to be complete',
+          'Show task issues',
+        ],
+        'Warning periods': [
+          'Deadline advance notice (days)',
+          'Scheduled delay (days)',
+          'Ignore scheduled delay when deadline is set',
+          'Ignore deadline advance notice when scheduled is set',
+        ],
+        'Auto-archive completed tasks': [
+          'Enable automatic archiving',
+          'Archive threshold (days)',
+          'DONE →',
+          'CANCELED →',
+          'CANCELLED →',
+          'Preview and archive',
+        ],
+        Experimental: [
+          'Experimental features',
+          'Detect org-mode files',
+          'Scan code files for comments',
+          'Use extended Markdown checkbox styles',
+        ],
+      };
+
+      for (const [heading, names] of Object.entries(expected)) {
+        expect(namesIn(group(heading).items)).toEqual(names);
+      }
     });
 
     it('uses the expected control shapes for spot-checked settings', () => {
@@ -892,6 +983,44 @@ describe('TodoTrackerSettingTab', () => {
           max: 30,
           step: 1,
         });
+      }
+    });
+
+    it('exposes search aliases on the named settings', () => {
+      const defs = settingTab.getSettingDefinitions();
+      const expected: Record<string, string[]> = {
+        'Format task keywords': ['highlight', 'color', 'bold'],
+        'Hide task properties in Reading view': [
+          'properties',
+          'drawer',
+          'reading view',
+        ],
+        'Completed tasks': ['done', 'filter'],
+        'Future dated tasks': ['upcoming', 'filter'],
+        'Upcoming period (days)': ['days', 'window'],
+        'Week starts on': ['calendar', 'week'],
+        'Enable smart date recognition': ['natural language', 'dates'],
+        'Inactive keywords': ['todo', 'states'],
+        'Active keywords': ['doing', 'states'],
+        'Waiting keywords': ['blocked', 'states'],
+        'State transitions': ['workflow', 'cycle', 'status'],
+        'Enforce blocked tasks': ['blocked', 'blocker', 'dependencies'],
+        'Respect parent and ordered task dependencies': [
+          'parent',
+          'ordered',
+          'blocked',
+        ],
+        'Require checkboxes to be complete': ['checkbox', 'blocked'],
+        'Deadline advance notice (days)': ['warning', 'notice'],
+        'Scheduled delay (days)': ['warning', 'delay'],
+        'Detect org-mode files': ['org', 'extension'],
+        'Scan code files for comments': ['code', 'comments', 'todo'],
+      };
+
+      for (const [name, aliases] of Object.entries(expected)) {
+        const def = findSetting(defs, name) as
+          { aliases?: string[] } | undefined;
+        expect(def?.aliases).toEqual(aliases);
       }
     });
 

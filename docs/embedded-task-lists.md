@@ -88,11 +88,11 @@ against the note containing the block. This makes a block portable: the same
 block works in every note, follows renames and moves automatically, and keeps
 relative-date queries current.
 
-| Placeholder      | Resolves to                                                                           |
-| ---------------- | ------------------------------------------------------------------------------------- |
-| <code v-pre>{{title}}</code>      | The containing note's file name, without extension                                    |
-| <code v-pre>{{folder}}</code>     | The immediate parent folder's name (empty at the vault root)                          |
-| <code v-pre>{{folderPath}}</code> | The vault-relative parent folder path, no trailing slash (empty at the vault root)    |
+| Placeholder                       | Resolves to                                                                                            |
+| --------------------------------- | ------------------------------------------------------------------------------------------------------ |
+| <code v-pre>{{title}}</code>      | The containing note's file name, without extension                                                     |
+| <code v-pre>{{folder}}</code>     | The immediate parent folder's name (empty at the vault root)                                           |
+| <code v-pre>{{folderPath}}</code> | The vault-relative parent folder path, no trailing slash (empty at the vault root)                     |
 | <code v-pre>{{date}}</code>       | Today's date (default `YYYY-MM-DD`) — or a Moment.js format via <code v-pre>{{date:YYYY-MM-DD}}</code> |
 | <code v-pre>{{time}}</code>       | The current time (default `HH:mm`) — or a Moment.js format via <code v-pre>{{time:HH:mm}}</code>       |
 
@@ -363,7 +363,7 @@ Clicking the header rotates the chevron and reveals the list:
 
 ### Warning Period Overrides
 
-The warning period parameters override the global [warning period settings](settings.md#warning-period-settings) for one embedded list, so different views can use different visibility rules.
+The warning period parameters override the global [warning period settings](settings.md#warning-periods) for one embedded list, so different views can use different visibility rules.
 
 ````txt
 ```todoseq
@@ -384,7 +384,7 @@ skip-deadline-warning-if-scheduled: false
 ```
 ````
 
-> **Note:** When not specified, these parameters fall back to the global settings. See [Warning Period Settings](settings.md#warning-period-settings) for details on how these settings interact.
+> **Note:** When not specified, these parameters fall back to the global settings. See [Warning Period Settings](settings.md#warning-periods) for details on how these settings interact.
 
 ### Combined Parameters
 

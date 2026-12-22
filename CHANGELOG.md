@@ -2,6 +2,7 @@
 
 ## 0.25.0
 
+- Reorganized the TODOseq settings into task list, detection, keywords, state transitions, dependencies, warning periods, archive and experimental groups, with clearer descriptions and searchable synonyms.
 - Numeric settings now use Obsidian's − / + stepper buttons on Obsidian 1.16.2 and later, while older versions keep the plain numeric field.
 - TODOseq commands can now be found in the Command palette and Hotkeys search by extra terms, such as "tasks" for Show task list or "reindex" for Rescan vault (Obsidian 1.16.2 and later).
 - Fixed changing a task from one archived state to another (for example `ARCHIVED` → `ABANDONED`) being ignored.
