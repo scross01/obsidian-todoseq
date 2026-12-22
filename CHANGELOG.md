@@ -18,6 +18,7 @@
 - Fixed the Task List's bottom rows being hidden behind the Android keyboard in the phone sidebar.
 - On mobile, pressing the keyboard's Search key now confirms the search and dismisses the keyboard.
 - The search options menu now shows a short description for the `description:`, `heading:` and `started:` prefixes, like the other prefixes.
+- Fixed table-cell tasks losing their inline `SCHEDULED:`, `DEADLINE:` and `CLOSED:` dates when copied, moved or migrated: the dates now travel with the task, and a migrated source cell keeps its history.
 
 ## 0.24.0
 

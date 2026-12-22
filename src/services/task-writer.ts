@@ -608,15 +608,38 @@ export class TaskWriter {
     return { lines, text };
   }
 
-  /** The task as standalone lines: a table cell becomes a plain task line. */
+  /**
+   * Flatten a table cell into standalone lines: the task line first, then one
+   * line per `<br>`-delimited metadata segment in its original order. Date
+   * tokens are kept verbatim so repeaters and warning offsets survive.
+   * Returns null when a segment is not metadata: flattening it would silently
+   * drop content, so the caller refuses the transfer instead.
+   */
+  private tableCellTransferLines(content: string): string[] | null {
+    const parts = content.split(/<br\s*\/?>/i);
+    const taskLine = parts[0]?.trim() ?? '';
+    if (!taskLine) return [];
+    const lines = [taskLine];
+    for (let i = 1; i < parts.length; i++) {
+      const part = parts[i].trim();
+      if (part === '') continue;
+      if (/^(SCHEDULED|DEADLINE|CLOSED|STARTED|DESCRIPTION):/i.test(part)) {
+        lines.push(part);
+        continue;
+      }
+      return null;
+    }
+    return lines;
+  }
+
+  /** The task as standalone lines: a table cell becomes plain task lines. */
   private buildTransferBlock(lines: string[], task: Task): string[] {
     if (task.isTableTask && task.tableCell) {
       const cell = parseTableCells(lines[task.line] ?? '')[
         task.tableCell.cellIndex
       ];
       if (!cell) return [];
-      const taskLine = cell.content.split(/<br\s*\/?>/i)[0]?.trim();
-      return taskLine ? [taskLine] : [];
+      return this.tableCellTransferLines(cell.content) ?? [];
     }
     return readTaskBlockFromLines(lines, task);
   }
@@ -694,10 +717,16 @@ export class TaskWriter {
               new RegExp(`\\b${escaped}\\b`, 'i'),
               migrateState,
             );
+      // Migration moves only the SCHEDULED/DEADLINE dates to the copy;
+      // CLOSED, STARTED and DESCRIPTION stay as history on the source cell.
+      const retained = migrated.replace(
+        /<br\s*\/?>\s*(?:SCHEDULED|DEADLINE):[^]*?(?=<br\s*\/?>|$)/gi,
+        '',
+      );
       const updated = replaceTableCellContent(
         lines[task.line],
         task.tableCell.cellIndex,
-        migrated,
+        retained,
       );
       if (updated === null) return lines;
       const out = [...lines];
