@@ -134,6 +134,8 @@ export class TaskContextMenu extends BaseDialog {
   private levelFocusedIndex: number[] = [];
   private submenuEl: HTMLElement | null = null;
   private submenuParentRow: HTMLElement | null = null;
+  /** Monotonic id of the latest show call; older opens must not finish. */
+  private openRequest = 0;
 
   constructor(
     callbacks: TaskContextMenuCallbacks,
@@ -157,7 +159,7 @@ export class TaskContextMenu extends BaseDialog {
 
   /**
    * Show the context menu at the given position for the given task.
-   * If already showing, hides the previous menu first.
+   * A newer show replaces an older one, even one still awaiting its data.
    * Also closes any open date picker.
    */
   async show(
@@ -168,17 +170,19 @@ export class TaskContextMenu extends BaseDialog {
     // Close any other active dialog before showing this one
     this.closeActiveDialog();
 
-    if (this.isShowing) {
-      this.hide();
-    }
+    // Invalidates a pending open and tears down a visible menu.
+    this.hide();
 
     // Close any open date picker
     if (this.datePicker && this.datePicker.isVisible()) {
       this.datePicker.hide();
     }
 
+    const request = ++this.openRequest;
     this.task = task;
-    await this.buildMenu(host);
+    const built = await this.buildMenu(host, request);
+    if (!built || !this.ownsRequest(request)) return;
+
     this.positionDialog(position.x, position.y);
     this.attachGlobalListeners();
 
@@ -189,6 +193,17 @@ export class TaskContextMenu extends BaseDialog {
 
     this.isShowing = true;
     this.registerAsActiveDialog();
+  }
+
+  /** True while `request` is still the latest show call. */
+  private ownsRequest(request: number): boolean {
+    return this.openRequest === request;
+  }
+
+  /** Remove only the superseded request's nodes, never a newer menu's. */
+  private discardRequestContainer(container: HTMLElement | null): void {
+    container?.remove();
+    if (this.containerEl === container) this.containerEl = null;
   }
 
   /**
@@ -205,10 +220,25 @@ export class TaskContextMenu extends BaseDialog {
   }
 
   /**
-   * Hide and destroy the context menu.
+   * Hide and destroy the context menu. Also invalidates an open that is still
+   * awaiting its data, so a late continuation cannot resurrect the menu.
    */
   hide(): void {
-    if (!this.isShowing) return;
+    this.openRequest++;
+
+    if (!this.isShowing) {
+      // A pending open may already have built DOM; drop only that.
+      this.discardRequestContainer(this.containerEl);
+      this.menuStack = [];
+      this.levelFocusables = [];
+      this.levelFocusedIndex = [];
+      this.submenuEl = null;
+      this.submenuParentRow = null;
+      this.focusedIndex = -1;
+      this.focusableItems = [];
+      this.task = null;
+      return;
+    }
 
     // Unregister as active dialog
     this.unregisterAsActiveDialog();
@@ -315,25 +345,33 @@ export class TaskContextMenu extends BaseDialog {
 
   // ─── DOM Building ──────────────────────────────────────────────
 
-  private async buildMenu(host?: Document): Promise<void> {
+  private async buildMenu(
+    host: Document | undefined,
+    request: number,
+  ): Promise<boolean> {
     const doc = host ?? activeDocument;
-    this.containerEl = doc.body.createDiv({
+    const container = doc.body.createDiv({
       cls: 'menu todoseq-task-context-menu',
       attr: { role: 'menu' },
     });
+    this.containerEl = container;
 
     this.focusableItems = [];
-    this.menuStack = [this.containerEl];
+    this.menuStack = [container];
     this.levelFocusables = [this.focusableItems];
     this.levelFocusedIndex = [-1];
 
     // Close an open submenu once the pointer moves to another menu item.
-    this.containerEl.addEventListener('mouseover', (evt: MouseEvent) => {
+    container.addEventListener('mouseover', (evt: MouseEvent) => {
       this.handleMenuMouseOver(evt);
     });
 
     // One async check per build feeds every daily-note row.
     const dailyNotesEnabled = await isDailyNotesPluginEnabled(this.app);
+    if (!this.ownsRequest(request)) {
+      this.discardRequestContainer(container);
+      return false;
+    }
 
     this.buildGoToTaskRow();
     this.addSeparator();
@@ -348,7 +386,12 @@ export class TaskContextMenu extends BaseDialog {
     this.buildTransferSubmenuRow(dailyNotesEnabled);
 
     // Identity actions and the completion escape hatch.
-    await this.buildDependencySection();
+    await this.buildDependencySection(request);
+    if (!this.ownsRequest(request)) {
+      this.discardRequestContainer(container);
+      return false;
+    }
+    return true;
   }
 
   private buildGoToTaskRow(): void {
@@ -377,7 +420,7 @@ export class TaskContextMenu extends BaseDialog {
     this.focusableItems.push(row);
   }
 
-  private async buildDependencySection(): Promise<void> {
+  private async buildDependencySection(request: number): Promise<void> {
     if (!this.containerEl || !this.task) return;
     const writer = this.config.taskWriter ?? null;
     const manager = this.config.dependencyManager ?? null;
@@ -401,6 +444,10 @@ export class TaskContextMenu extends BaseDialog {
         taskStateManager: this.taskStateManager,
         coordinator: this.config.taskUpdateCoordinator ?? null,
       };
+      // Resolve clipboard data before attaching interactive rows, so a
+      // superseded open has nothing to mix into the newer menu.
+      const blockerReference = await findClipboardDependency(deps, task);
+      if (!this.ownsRequest(request)) return;
 
       this.addSeparator();
       this.focusableItems.push(
@@ -418,7 +465,6 @@ export class TaskContextMenu extends BaseDialog {
         }),
       );
 
-      const blockerReference = await findClipboardDependency(deps, task);
       if (blockerReference) {
         this.addSeparator();
         this.focusableItems.push(

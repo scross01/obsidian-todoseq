@@ -137,7 +137,7 @@ The date picker adds a calendar view, a time picker and repeat options.
 
 - **Copy ID** / **Copy anchor** - Copy a stable reference to the task for links, embeds or a dependency. See [Task IDs and Anchors](task-ids.md).
 
-- **Add copied link as blocker** - Appears while the clipboard holds one ID or block-anchor link that resolves to exactly one task. Adds it to this task's blocker list. See [Task Dependencies](task-dependencies.md#copying-identities).
+- **Add copied link as blocker** - Appears while the clipboard holds one ID or block-anchor link that resolves to exactly one task. Adds it to this task's blocker list. See [Task Dependencies](task-dependencies.md#copying-identities). If you reopen the menu for another task while it is still loading, the latest task wins and clipboard availability is checked again for it.
 
 Inside **Copy/Move to...**:
 
