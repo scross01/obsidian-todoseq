@@ -104,6 +104,17 @@ export class TodoTrackerSettingTab extends PluginSettingTab {
     KeywordSettingKey,
     KeywordFieldBinding
   >();
+  /** Monotonic revision of keyword field edits, bumped on every change. */
+  private keywordEditRevision = 0;
+  /** Latest edit revision per field, including drafts not yet committed. */
+  private readonly keywordFieldRevisions = new Map<KeywordSettingKey, number>();
+  /** Revision each field's latest commit captured when it started. */
+  private readonly keywordCommitRevisions = new Map<
+    KeywordSettingKey,
+    number
+  >();
+  /** Latest guarded tab refresh; a newer commit or tab close supersedes it. */
+  private keywordRefreshRequest = 0;
   // Store dropdown components for default state settings to update when keywords change
   private defaultStateDropdowns: {
     inactive?: DropdownComponent;
@@ -1061,6 +1072,7 @@ export class TodoTrackerSettingTab extends PluginSettingTab {
    * restoration for that case (acceptable degradation per plan).
    */
   private async refreshPreservingEditingState(): Promise<void> {
+    const request = this.keywordRefreshRequest;
     const active =
       typeof activeDocument !== 'undefined'
         ? activeDocument.activeElement
@@ -1090,6 +1102,9 @@ export class TodoTrackerSettingTab extends PluginSettingTab {
     await new Promise<void>((resolve) => {
       window.setTimeout(() => resolve(), 0);
     });
+
+    // A later commit or a closed tab superseded this rebuild while waiting.
+    if (request !== this.keywordRefreshRequest) return;
 
     if (focusedBinding && caret) {
       const fresh = Array.from(this.keywordFieldBindings.values()).find(
@@ -1198,6 +1213,10 @@ export class TodoTrackerSettingTab extends PluginSettingTab {
         .setValue(formatKeywordsForInput(currentValue))
         .setPlaceholder('Comma-separated keywords')
         .onChange((value) => {
+          this.keywordFieldRevisions.set(
+            settingKey,
+            ++this.keywordEditRevision,
+          );
           this.keywordFieldBindings.set(settingKey, {
             settingKey,
             inputEl: text.inputEl,
@@ -1271,6 +1290,11 @@ export class TodoTrackerSettingTab extends PluginSettingTab {
   ): Promise<void> {
     // Clear the timer from the map when it executes
     this.keywordGroupDebounceTimers.delete(settingKey);
+    const refreshRequest = ++this.keywordRefreshRequest;
+    this.keywordCommitRevisions.set(
+      settingKey,
+      this.keywordFieldRevisions.get(settingKey) ?? 0,
+    );
 
     // Parse and validate all keyword fields so all groups get updated warnings/errors
     const parsedBySetting = this.parseKeywordInputsFromUI();
@@ -1289,10 +1313,13 @@ export class TodoTrackerSettingTab extends PluginSettingTab {
     );
 
     // Persist parsed values that pass regex safety. KeywordManager handles
-    // semantic validation for duplicates/group placement conflicts.
+    // semantic validation for duplicates/group placement conflicts. A field
+    // with a newer uncommitted draft is saved by its own commit, never early
+    // as part of this one.
     for (const [key, values] of Object.entries(
       regexValidation.validBySetting,
     )) {
+      if (this.hasNewerKeywordDraft(key as KeywordSettingKey)) continue;
       this.plugin.settings[key as KeywordSettingKey] = values;
     }
     await this.plugin.saveSettings();
@@ -1317,12 +1344,38 @@ export class TodoTrackerSettingTab extends PluginSettingTab {
     // Keyword sets changed → the archive mapping rows (derived at
     // render time) are stale. Re-render the tab once, guarded to
     // preserve focus/caret/scroll (plan 014 Step 2). Runs after
-    // recreateParser so plugin.keywordManager is already fresh.
-    try {
-      await this.refreshPreservingEditingState();
-    } catch (refreshError) {
-      console.debug('TODOseq: archive mapping refresh skipped:', refreshError);
+    // recreateParser so plugin.keywordManager is already fresh. A newer
+    // draft or a later commit owns the refresh, so this one must not
+    // rebuild over it.
+    if (
+      refreshRequest === this.keywordRefreshRequest &&
+      !this.hasNewerKeywordDrafts()
+    ) {
+      try {
+        await this.refreshPreservingEditingState();
+      } catch (refreshError) {
+        console.debug(
+          'TODOseq: archive mapping refresh skipped:',
+          refreshError,
+        );
+      }
     }
+  }
+
+  /** True when the field holds edits newer than its latest commit. */
+  private hasNewerKeywordDraft(settingKey: KeywordSettingKey): boolean {
+    return (
+      (this.keywordFieldRevisions.get(settingKey) ?? 0) >
+      (this.keywordCommitRevisions.get(settingKey) ?? 0)
+    );
+  }
+
+  /** True when any field holds a draft a later commit still owns. */
+  private hasNewerKeywordDrafts(): boolean {
+    for (const settingKey of this.keywordFieldRevisions.keys()) {
+      if (this.hasNewerKeywordDraft(settingKey)) return true;
+    }
+    return false;
   }
 
   private parseKeywordInputsFromUI(): Record<KeywordSettingKey, string[]> {
@@ -1736,5 +1789,14 @@ export class TodoTrackerSettingTab extends PluginSettingTab {
     if (textArea) {
       textArea.classList.add('todoseq-invalid-input');
     }
+  }
+
+  /**
+   * Invalidate pending UI refresh work when the settings tab closes. Saves
+   * already in flight still complete; only the DOM rebuild is dropped.
+   */
+  override hide(): void {
+    this.keywordRefreshRequest++;
+    super.hide();
   }
 }

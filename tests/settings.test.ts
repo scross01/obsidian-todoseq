@@ -28,6 +28,7 @@ jest.mock('obsidian', () => ({
     setControlValue(_key: string, _value: unknown) {}
     update() {}
     refreshDomState() {}
+    hide() {}
   },
   requireApiVersion: jest.fn(() => false),
   Setting: class MockSetting {
@@ -1597,6 +1598,181 @@ describe('TodoTrackerSettingTab', () => {
 
       expect(pluginMock.saveSettings).not.toHaveBeenCalled();
       expect(pluginMock.scanVault).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('keyword drafts during delayed refreshes', () => {
+    interface FakeField {
+      inputEl: HTMLInputElement;
+      change: (value: string) => void;
+    }
+
+    const fields = new Map<string, FakeField>();
+
+    const deferred = <T>() => {
+      let resolve!: (value: T) => void;
+      const promise = new Promise<T>((res) => {
+        resolve = res;
+      });
+      return { promise, resolve };
+    };
+
+    /** A keyword field wired through the real onChange/binding code. */
+    const keywordField = (
+      settingKey: string,
+      currentValue: string[],
+    ): FakeField => {
+      const inputEl = activeDocument.createElement('input');
+      activeDocument.body.appendChild(inputEl);
+      let changeHandler: ((value: string) => void) | null = null;
+      const text = {
+        inputEl,
+        setValue: jest.fn((value: string) => {
+          inputEl.value = value;
+          return text;
+        }),
+        setPlaceholder: jest.fn(() => text),
+        onChange: jest.fn((cb: (value: string) => void) => {
+          changeHandler = cb;
+          return text;
+        }),
+      };
+      const settingEl = activeDocument.createElement('div');
+      const setting = {
+        setName: jest.fn(function (this: unknown) {
+          return this;
+        }),
+        setDesc: jest.fn(function (this: unknown) {
+          return this;
+        }),
+        addText: jest.fn((cb: (component: typeof text) => void) => {
+          cb(text);
+          return setting;
+        }),
+        settingEl,
+      };
+      (settingTab as any).configureKeywordGroupSetting(
+        setting,
+        settingKey,
+        settingKey,
+        'desc',
+        currentValue,
+      );
+      const field: FakeField = {
+        inputEl,
+        change: (value: string) => {
+          inputEl.value = value;
+          changeHandler?.(value);
+        },
+      };
+      fields.set(settingKey, field);
+      return field;
+    };
+
+    /**
+     * The tab's real update() rebuilds every keyword input from persisted
+     * settings. Re-render through the same production wiring.
+     */
+    const renderFromPersisted = (): void => {
+      for (const key of [...fields.keys()]) {
+        keywordField(
+          key,
+          (pluginMock.settings as Record<string, string[]>)[key] ?? [],
+        );
+      }
+    };
+
+    beforeEach(() => {
+      jest.useFakeTimers();
+      fields.clear();
+      jest.spyOn(settingTab, 'update').mockImplementation(() => {
+        renderFromPersisted();
+      });
+    });
+
+    afterEach(() => {
+      jest.useRealTimers();
+      activeDocument.body.innerHTML = '';
+    });
+
+    it('keeps a draft typed while an earlier commit scans', async () => {
+      const a = keywordField('additionalActiveKeywords', []);
+      const b = keywordField('additionalWaitingKeywords', []);
+      const scan = deferred<void>();
+      (pluginMock.scanVault as jest.Mock).mockReturnValueOnce(scan.promise);
+
+      a.change('STARTED');
+      a.inputEl.dispatchEvent(new Event('blur'));
+      await jest.advanceTimersByTimeAsync(0);
+      expect(pluginMock.saveSettings).toHaveBeenCalledTimes(1);
+
+      b.change('ON-HOLD, ');
+      b.inputEl.focus();
+      b.inputEl.setSelectionRange(8, 8);
+
+      scan.resolve();
+      await jest.advanceTimersByTimeAsync(0);
+
+      const freshB = (settingTab as any).keywordFieldBindings.get(
+        'additionalWaitingKeywords',
+      ).inputEl;
+      expect(freshB).toBe(b.inputEl);
+      expect(freshB.value).toBe('ON-HOLD, ');
+      expect(activeDocument.activeElement).toBe(freshB);
+      expect(freshB.selectionStart).toBe(8);
+      expect(
+        (pluginMock.settings as Record<string, string[]>)
+          .additionalWaitingKeywords,
+      ).not.toContain('ON-HOLD');
+
+      // Completing B commits exactly once more and refreshes the tab then.
+      b.change('ON-HOLD, WAITING');
+      await jest.advanceTimersByTimeAsync(1500);
+      expect(pluginMock.saveSettings).toHaveBeenCalledTimes(2);
+      expect(pluginMock.scanVault).toHaveBeenCalledTimes(2);
+      expect(settingTab.update).toHaveBeenCalledTimes(1);
+    });
+
+    it('keeps a draft typed while a later edit scans in reverse order', async () => {
+      const a = keywordField('additionalActiveKeywords', []);
+      const b = keywordField('additionalWaitingKeywords', []);
+      const scan = deferred<void>();
+      (pluginMock.scanVault as jest.Mock).mockReturnValueOnce(scan.promise);
+
+      b.change('WAITING');
+      b.inputEl.dispatchEvent(new Event('blur'));
+      await jest.advanceTimersByTimeAsync(0);
+
+      a.change('STARTED, ');
+      a.inputEl.focus();
+      a.inputEl.setSelectionRange(9, 9);
+
+      scan.resolve();
+      await jest.advanceTimersByTimeAsync(0);
+
+      const freshA = (settingTab as any).keywordFieldBindings.get(
+        'additionalActiveKeywords',
+      ).inputEl;
+      expect(freshA).toBe(a.inputEl);
+      expect(freshA.value).toBe('STARTED, ');
+      expect(freshA.selectionStart).toBe(9);
+    });
+
+    it('drops the pending rebuild when the tab closes but keeps the save', async () => {
+      const a = keywordField('additionalActiveKeywords', []);
+      const scan = deferred<void>();
+      (pluginMock.scanVault as jest.Mock).mockReturnValueOnce(scan.promise);
+
+      a.change('STARTED');
+      a.inputEl.dispatchEvent(new Event('blur'));
+      await jest.advanceTimersByTimeAsync(0);
+
+      settingTab.hide();
+      scan.resolve();
+      await jest.advanceTimersByTimeAsync(0);
+
+      expect(pluginMock.saveSettings).toHaveBeenCalledTimes(1);
+      expect(settingTab.update).not.toHaveBeenCalled();
     });
   });
 
