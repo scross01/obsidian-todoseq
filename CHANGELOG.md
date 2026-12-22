@@ -19,6 +19,7 @@
 - On mobile, pressing the keyboard's Search key now confirms the search and dismisses the keyboard.
 - The search options menu now shows a short description for the `description:`, `heading:` and `started:` prefixes, like the other prefixes.
 - Fixed table-cell tasks losing their inline `SCHEDULED:`, `DEADLINE:` and `CLOSED:` dates when copied, moved or migrated: the dates now travel with the task, and a migrated source cell keeps its history.
+- Fixed a transfer overwriting a task that was edited while it was being copied: the edited original is kept, the copy stays at the destination, and the notice reports the partial result.
 
 ## 0.24.0
 

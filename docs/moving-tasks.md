@@ -88,4 +88,6 @@ A transfer writes the editor's current content, including unsaved changes, and c
 
 A failed write to the destination leaves the original untouched. If the destination succeeds but the original cannot be updated, the notice says the task was copied but not updated. A table cell is changed in place: only that cell is cleared, and the row is removed only when it is empty.
 
+If the task changes while the copy is being written — its text, dates, children or anchor — the newer version is never overwritten. The copy stays at the destination, the original keeps your edit, and the notice reports the partial result. Compare both notes before retrying, and remove whichever copy you no longer need.
+
 Links to the task are updated during the transfer. If any could not be updated, the notice names the notes that could not be read and the links that could not be written, and Retry repeats the link updates only.

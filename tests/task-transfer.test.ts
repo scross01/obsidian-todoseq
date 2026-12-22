@@ -1310,3 +1310,374 @@ describe('Transfer identity with an anchored drawer end', () => {
     expect(retained).not.toContain(':PROPERTIES:');
   });
 });
+
+describe('TaskWriter transfer source conflicts', () => {
+  interface MemoryEditor {
+    lines: string[];
+    lineCount(): number;
+    getLine(line: number): string;
+    getValue(): string;
+    replaceRange(
+      text: string,
+      from: { line: number; ch: number },
+      to: { line: number; ch: number },
+    ): void;
+  }
+
+  const appOf = (h: Harness): App =>
+    (h.writer as unknown as { plugin: { app: App } }).plugin.app;
+
+  const memoryEditor = (text: string): MemoryEditor => {
+    const lines = text.split('\n');
+    const offset = (position: { line: number; ch: number }): number => {
+      let result = 0;
+      for (let i = 0; i < position.line; i++) {
+        result += (lines[i] ?? '').length + 1;
+      }
+      return result + position.ch;
+    };
+    return {
+      lines,
+      lineCount: () => lines.length,
+      getLine: (line) => lines[line] ?? '',
+      getValue: () => lines.join('\n'),
+      replaceRange: (text, from, to) => {
+        const value = lines.join('\n');
+        const next =
+          value.slice(0, offset(from)) + text + value.slice(offset(to));
+        lines.splice(0, lines.length, ...next.split('\n'));
+      },
+    };
+  };
+
+  const useSourceEditor = (h: Harness, editor: MemoryEditor): (() => void) => {
+    const app = appOf(h);
+    const original = app.workspace.getActiveViewOfType;
+    app.workspace.getActiveViewOfType = (() => ({
+      file: h.file(SOURCE),
+      editor,
+    })) as unknown as typeof app.workspace.getActiveViewOfType;
+    return () => {
+      app.workspace.getActiveViewOfType = original;
+    };
+  };
+
+  /** Edit the source right after the destination write lands. */
+  const transferWithEdit = async (
+    h: Harness,
+    transferred: Task,
+    action: 'copy' | 'move' | 'migrate',
+    edit: (lines: string[]) => void,
+    editor?: MemoryEditor,
+  ): Promise<Awaited<ReturnType<TaskWriter['transferTask']>>> => {
+    const app = appOf(h);
+    const originalProcess = app.vault.process;
+    app.vault.process = async (file: TFile, fn: (data: string) => string) => {
+      const next = fn(h.store.get(file.path) ?? '');
+      h.store.set(file.path, next);
+      if (file.path === DEST) {
+        if (editor) {
+          edit(editor.lines);
+        } else {
+          const lines = (h.store.get(SOURCE) ?? '').split('\n');
+          edit(lines);
+          h.store.set(SOURCE, lines.join('\n'));
+        }
+      }
+      return next;
+    };
+    try {
+      return await h.writer.transferTask(transferred, h.file(DEST), action);
+    } finally {
+      app.vault.process = originalProcess;
+    }
+  };
+
+  const ANCHORED_SOURCE = [
+    '- [ ] TODO Water the plants ^water',
+    'SCHEDULED: <2026-03-01>',
+    '',
+  ].join('\n');
+  const DEPENDENT = 'See [[notes/source#^water]].\n';
+
+  it('keeps a deadline edited during a move and reports partial', async () => {
+    const h = harness({
+      [SOURCE]: ANCHORED_SOURCE,
+      [DEST]: '',
+      'notes/dependent.md': DEPENDENT,
+    });
+
+    const result = await transferWithEdit(
+      h,
+      task({
+        line: 0,
+        rawText: '- [ ] TODO Water the plants ^water',
+        embedReference: '^water',
+      }),
+      'move',
+      (lines) => {
+        lines[1] = 'SCHEDULED: <2026-04-01>';
+      },
+    );
+
+    expect(result.status).toBe('partial');
+    expect(h.store.get(DEST)).toBe(
+      '- [ ] TODO Water the plants ^water\nSCHEDULED: <2026-03-01>\n',
+    );
+    expect(h.store.get(SOURCE)).toContain('SCHEDULED: <2026-04-01>');
+    expect(h.store.get(SOURCE)).toContain('Water the plants');
+    expect(h.store.get('notes/dependent.md')).toBe(DEPENDENT);
+  });
+
+  it('keeps a child inserted during a move and reports partial', async () => {
+    const source = '- [ ] TODO Water the plants\n';
+    const h = harness({ [SOURCE]: source, [DEST]: '' });
+
+    const result = await transferWithEdit(
+      h,
+      task({ line: 0 }),
+      'move',
+      (lines) => {
+        lines.splice(1, 0, '  - [ ] TODO Child');
+      },
+    );
+
+    expect(result.status).toBe('partial');
+    expect(h.store.get(SOURCE)).toBe(
+      '- [ ] TODO Water the plants\n  - [ ] TODO Child\n',
+    );
+    expect(h.store.get(DEST)).toBe('- [ ] TODO Water the plants\n');
+  });
+
+  it('keeps an extended title and reports partial', async () => {
+    const h = harness({
+      [SOURCE]: '- [ ] TODO Water the plants\n',
+      [DEST]: '',
+    });
+
+    const result = await transferWithEdit(
+      h,
+      task({ line: 0 }),
+      'move',
+      (lines) => {
+        lines[0] = '- [ ] TODO Water the plants now';
+      },
+    );
+
+    expect(result.status).toBe('partial');
+    expect(h.store.get(SOURCE)).toBe('- [ ] TODO Water the plants now\n');
+    expect(h.store.get(DEST)).toBe('- [ ] TODO Water the plants\n');
+  });
+
+  it('keeps a renamed anchor and skips reference repair', async () => {
+    const h = harness({
+      [SOURCE]: ANCHORED_SOURCE,
+      [DEST]: '',
+      'notes/dependent.md': DEPENDENT,
+    });
+
+    const result = await transferWithEdit(
+      h,
+      task({
+        line: 0,
+        rawText: '- [ ] TODO Water the plants ^water',
+        embedReference: '^water',
+      }),
+      'move',
+      (lines) => {
+        lines[0] = '- [ ] TODO Water the plants ^renamed';
+      },
+    );
+
+    expect(result.status).toBe('partial');
+    expect(h.store.get('notes/dependent.md')).toBe(DEPENDENT);
+    expect(h.store.get(SOURCE)).toContain('^renamed');
+    expect(h.store.get(DEST)).toContain('^water');
+  });
+
+  it('keeps a deadline edited during a migrate and reports partial', async () => {
+    const source = [
+      '- [ ] TODO Water the plants',
+      'SCHEDULED: <2026-03-01>',
+      'DEADLINE: <2026-02-28>',
+      '',
+    ].join('\n');
+    const h = harness({ [SOURCE]: source, [DEST]: '' });
+
+    const result = await transferWithEdit(
+      h,
+      task({ line: 0 }),
+      'migrate',
+      (lines) => {
+        lines[2] = 'DEADLINE: <2026-03-15>';
+      },
+    );
+
+    expect(result.status).toBe('partial');
+    expect(h.store.get(SOURCE)).toContain('DEADLINE: <2026-03-15>');
+    expect(h.store.get(SOURCE)).toContain('SCHEDULED: <2026-03-01>');
+    expect(h.store.get(DEST)).toContain('DEADLINE: <2026-02-28>');
+  });
+
+  it('keeps a target cell date edited during a table move and reports partial', async () => {
+    const row = '| TODO Water the plants<br>SCHEDULED: <2026-03-01> | keep |\n';
+    const h = harness({ [SOURCE]: row, [DEST]: '' });
+
+    const result = await transferWithEdit(
+      h,
+      task({
+        line: 0,
+        rawText: 'TODO Water the plants',
+        isTableTask: true,
+        tableCell: { cellIndex: 0 },
+      }),
+      'move',
+      (lines) => {
+        lines[0] = lines[0].replace('<2026-03-01>', '<2026-04-01>');
+      },
+    );
+
+    expect(result.status).toBe('partial');
+    expect(h.store.get(SOURCE)).toBe(
+      '| TODO Water the plants<br>SCHEDULED: <2026-04-01> | keep |\n',
+    );
+    expect(h.store.get(DEST)).toBe(
+      'TODO Water the plants\nSCHEDULED: <2026-03-01>\n',
+    );
+  });
+
+  it('keeps a target cell date edited during a table migrate and reports partial', async () => {
+    const row = '| TODO Water the plants<br>DEADLINE: <2026-02-28> | keep |\n';
+    const h = harness({ [SOURCE]: row, [DEST]: '' });
+
+    const result = await transferWithEdit(
+      h,
+      task({
+        line: 0,
+        rawText: 'TODO Water the plants',
+        isTableTask: true,
+        tableCell: { cellIndex: 0 },
+      }),
+      'migrate',
+      (lines) => {
+        lines[0] = lines[0].replace('<2026-02-28>', '<2026-03-15>');
+      },
+    );
+
+    expect(result.status).toBe('partial');
+    expect(h.store.get(SOURCE)).toBe(
+      '| TODO Water the plants<br>DEADLINE: <2026-03-15> | keep |\n',
+    );
+    expect(h.store.get(DEST)).toBe(
+      'TODO Water the plants\nDEADLINE: <2026-02-28>\n',
+    );
+  });
+
+  it('keeps a deadline edited in the live editor during a move', async () => {
+    const source = '- [ ] TODO Water the plants\nSCHEDULED: <2026-03-01>\n';
+    const h = harness({ [SOURCE]: source, [DEST]: '' });
+    const editor = memoryEditor(source);
+    const restore = useSourceEditor(h, editor);
+
+    try {
+      const result = await transferWithEdit(
+        h,
+        task({ line: 0 }),
+        'move',
+        (lines) => {
+          lines[1] = 'SCHEDULED: <2026-04-01>';
+        },
+        editor,
+      );
+
+      expect(result.status).toBe('partial');
+      expect(editor.getValue()).toContain('SCHEDULED: <2026-04-01>');
+      expect(editor.getValue()).toContain('Water the plants');
+      expect(h.store.get(DEST)).toBe(
+        '- [ ] TODO Water the plants\nSCHEDULED: <2026-03-01>\n',
+      );
+    } finally {
+      restore();
+    }
+  });
+
+  it('still moves when the edit lands outside the block', async () => {
+    const source = [
+      '- [ ] TODO Water the plants',
+      '- [ ] TODO Neighbor',
+      'SCHEDULED: <2026-03-01>',
+      '',
+    ].join('\n');
+    const h = harness({ [SOURCE]: source, [DEST]: '' });
+
+    const result = await transferWithEdit(
+      h,
+      task({ line: 0 }),
+      'move',
+      (lines) => {
+        lines[2] = 'SCHEDULED: <2026-04-01>';
+      },
+    );
+
+    expect(result.status).toBe('success');
+    expect(h.store.get(SOURCE)).toBe(
+      '- [ ] TODO Neighbor\nSCHEDULED: <2026-04-01>\n',
+    );
+  });
+
+  it('still moves a table task when a sibling cell changes', async () => {
+    const row = '| TODO Water the plants | keep |\n';
+    const h = harness({ [SOURCE]: row, [DEST]: '' });
+
+    const result = await transferWithEdit(
+      h,
+      task({
+        line: 0,
+        rawText: 'TODO Water the plants',
+        isTableTask: true,
+        tableCell: { cellIndex: 0 },
+      }),
+      'move',
+      (lines) => {
+        lines[0] = lines[0].replace('keep', 'edited');
+      },
+    );
+
+    expect(result.status).toBe('success');
+    expect(h.store.get(SOURCE)).toBe('|  | edited |\n');
+  });
+
+  it('still moves an unchanged task', async () => {
+    const h = harness({
+      [SOURCE]: '- [ ] TODO Water the plants\n',
+      [DEST]: '',
+    });
+
+    const result = await transferWithEdit(h, task({ line: 0 }), 'move', () => {
+      // no edit
+    });
+
+    expect(result.status).toBe('success');
+    expect(h.store.get(SOURCE)).toBe('');
+  });
+
+  it('copies the snapshot even when the source is edited meanwhile', async () => {
+    const h = harness({
+      [SOURCE]: '- [ ] TODO Water the plants\n',
+      [DEST]: '',
+    });
+
+    const result = await transferWithEdit(
+      h,
+      task({ line: 0 }),
+      'copy',
+      (lines) => {
+        lines[0] = '- [ ] TODO Water the plants now';
+      },
+    );
+
+    expect(result.status).toBe('success');
+    expect(h.store.get(SOURCE)).toBe('- [ ] TODO Water the plants now\n');
+    expect(h.store.get(DEST)).toBe('- [ ] TODO Water the plants\n');
+  });
+});
