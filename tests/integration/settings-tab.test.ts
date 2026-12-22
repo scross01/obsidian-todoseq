@@ -89,19 +89,22 @@ test.describe('Settings tab', () => {
 
     // Obsidian 1.13 toggles render as a `.checkbox-container` label whose
     // `.is-enabled` class (not the raw input `checked`) reflects the value.
-    const codeBlocksToggle = settingsPage
-      .locator('.setting-item', { hasText: 'Include tasks inside code blocks' })
-      .locator('.checkbox-container');
-    const languageCommentToggle = settingsPage
-      .locator('.setting-item', {
-        hasText: 'Enable language comment support',
-      })
-      .locator('.checkbox-container');
-    const languageCommentInput = settingsPage
-      .locator('.setting-item', {
-        hasText: 'Enable language comment support',
-      })
-      .locator('input');
+    // Scope each locator to the row whose name matches exactly: descriptions
+    // cross-reference other settings, so hasText on the whole row is ambiguous.
+    const row = (name: string) =>
+      settingsPage.locator('.setting-item').filter({
+        has: settingsPage.locator('.setting-item-name', { hasText: name }),
+      });
+
+    const codeBlocksToggle = row('Include tasks inside code blocks').locator(
+      '.checkbox-container',
+    );
+    const languageCommentToggle = row(
+      'Enable language comment support',
+    ).locator('.checkbox-container');
+    const languageCommentInput = row('Enable language comment support').locator(
+      'input',
+    );
 
     const isOn = (toggle: import('playwright').Locator) =>
       toggle.evaluate((el) => el.classList.contains('is-enabled'));
@@ -158,6 +161,21 @@ test.describe('Settings tab', () => {
     const upcomingItem = settingsPage.locator('.setting-item', {
       hasText: 'Upcoming period (days)',
     });
+
+    const stepper = upcomingItem.locator('.stepper');
+    if ((await stepper.count()) > 0) {
+      // Obsidian 1.16.2+ renders a stepper, which clamps to its limits
+      // instead of showing the number control's range warning. The runtime
+      // places `.stepper-value` next to `.stepper`, not inside it.
+      const value = upcomingItem.locator('.stepper-value');
+      await expect(value).toHaveText(/7/);
+      await stepper.locator('.mod-decrement').click();
+      await expect(value).toHaveText(/6/);
+      await stepper.locator('.mod-increment').click();
+      await expect(value).toHaveText(/7/);
+      return;
+    }
+
     const input = upcomingItem.locator('input').first();
     const error = upcomingItem.locator('.setting-item-error');
 
