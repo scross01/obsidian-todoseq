@@ -61,6 +61,11 @@ import { TaskPropertiesWriter } from './task-properties-writer';
 /** A SCHEDULED/DEADLINE/CLOSED/STARTED date line kind. */
 type DateLineType = 'SCHEDULED' | 'DEADLINE' | 'CLOSED' | 'STARTED';
 
+/** The exact source slice a transfer will rewrite, captured before appending. */
+type TransferSourceSnapshot =
+  | { kind: 'cell'; line: number; cellIndex: number; content: string }
+  | { kind: 'block'; start: number; end: number; lines: string[] };
+
 export type TaskTransferStatus =
   | 'success'
   | 'already-there'
@@ -632,6 +637,57 @@ export class TaskWriter {
     return lines;
   }
 
+  /**
+   * Capture the exact source slice a transfer intends to rewrite: the whole
+   * indexed cell for a table task, the removal range for an ordinary block.
+   * The snapshot is compared raw, because indentation and bounds decide what
+   * the rewrite removes.
+   */
+  private captureTransferSource(
+    lines: string[],
+    task: Task,
+  ): TransferSourceSnapshot {
+    if (task.isTableTask && task.tableCell) {
+      const cell = parseTableCells(lines[task.line] ?? '')[
+        task.tableCell.cellIndex
+      ];
+      return {
+        kind: 'cell',
+        line: task.line,
+        cellIndex: task.tableCell.cellIndex,
+        content: cell?.content ?? '',
+      };
+    }
+    const { start, end } = getTaskRemovalRange(lines, task);
+    return { kind: 'block', start, end, lines: lines.slice(start, end + 1) };
+  }
+
+  /**
+   * True when the source still holds exactly what the transfer captured. A
+   * concurrent edit to the task, its metadata, its children or its anchor
+   * makes the appended copy stale, so the source must not be rewritten. The
+   * removal range is recomputed because an inserted child grows its bounds.
+   */
+  private transferSourceMatches(
+    lines: string[],
+    task: Task,
+    snapshot: TransferSourceSnapshot,
+  ): boolean {
+    if (snapshot.kind === 'cell') {
+      const cell = parseTableCells(lines[snapshot.line] ?? '')[
+        snapshot.cellIndex
+      ];
+      return (cell?.content ?? '') === snapshot.content;
+    }
+    if (snapshot.start < 0 || snapshot.end >= lines.length) return false;
+    const { start, end } = getTaskRemovalRange(lines, task);
+    if (start !== snapshot.start || end !== snapshot.end) return false;
+    for (let i = start; i <= end; i++) {
+      if (lines[i] !== snapshot.lines[i - start]) return false;
+    }
+    return true;
+  }
+
   /** The task as standalone lines: a table cell becomes plain task lines. */
   private buildTransferBlock(lines: string[], task: Task): string[] {
     if (task.isTableTask && task.tableCell) {
@@ -1187,10 +1243,16 @@ export class TaskWriter {
   private removePropertiesDrawer: TaskPropertiesWriter['removePropertiesDrawer'] =
     (...args) => this.propertiesWriter.removePropertiesDrawer(...args);
 
-  /** Revalidate the source and rewrite it, or report that nothing changed. */
+  /**
+   * Revalidate the source and rewrite it, or report that nothing changed.
+   * `snapshot` is the slice captured before the destination append: if the
+   * source no longer matches it, the appended copy is stale and the source is
+   * left untouched. Both checks run synchronously with their mutation.
+   */
   private async rewriteSource(
     task: Task,
     mutate: (lines: string[]) => string[],
+    snapshot: TransferSourceSnapshot,
   ): Promise<boolean> {
     const file = this.app.vault.getAbstractFileByPath(task.path);
     if (!(file instanceof TFile)) return false;
@@ -1201,6 +1263,7 @@ export class TaskWriter {
       for (let i = 0; i < editor.lineCount(); i++)
         lines.push(editor.getLine(i));
       if (!this.lineMatchesTask(lines[task.line], task)) return false;
+      if (!this.transferSourceMatches(lines, task, snapshot)) return false;
       const next = mutate(lines).join('\n');
       const last = editor.lineCount() - 1;
       editor.replaceRange(
@@ -1218,6 +1281,7 @@ export class TaskWriter {
     await this.app.vault.process(file, (data) => {
       const lines = data.split('\n');
       if (!this.lineMatchesTask(lines[task.line], task)) return data;
+      if (!this.transferSourceMatches(lines, task, snapshot)) return data;
       changed = true;
       return mutate(lines).join('\n');
     });
@@ -1246,6 +1310,9 @@ export class TaskWriter {
         reason: 'The task is no longer at its recorded location.',
       };
     }
+    // Capture the exact slice the source rewrite will touch, before the
+    // destination append opens an async gap for concurrent edits.
+    const snapshot = this.captureTransferSource(source.lines, task);
     let block = this.buildTransferBlock(source.lines, task);
     if (block.length === 0) {
       return { status: 'stale-source', reason: 'The task could not be read.' };
@@ -1273,15 +1340,19 @@ export class TaskWriter {
     if (action === 'copy') return { status: 'success' };
 
     const migrateState = this.settings.migrateToTodayState || '';
-    const changed = await this.rewriteSource(task, (lines) => {
-      if (action === 'move') return this.removeFromLines(lines, task);
-      return this.removeRetainedIdentity(
-        this.migrateInLines(lines, task, migrateState),
-        task,
-        anchors,
-        transferredIds,
-      );
-    });
+    const changed = await this.rewriteSource(
+      task,
+      (lines) => {
+        if (action === 'move') return this.removeFromLines(lines, task);
+        return this.removeRetainedIdentity(
+          this.migrateInLines(lines, task, migrateState),
+          task,
+          anchors,
+          transferredIds,
+        );
+      },
+      snapshot,
+    );
     if (!changed) {
       return {
         status: 'partial',
