@@ -4,6 +4,7 @@
  */
 
 import { TaskWriter } from '../src/services/task-writer';
+import type { TaskPropertiesWriter } from '../src/services/task-properties-writer';
 import { TFile } from 'obsidian';
 import {
   createBaseSettings,
@@ -20,7 +21,12 @@ class MockTFile extends TFile {
 }
 
 interface DrawerHarness {
-  writer: TaskWriter;
+  // The drawer mutations are private TaskWriter delegates; type them through
+  // the extracted writer's public surface so the tests stay type-checkable.
+  writer: Pick<
+    TaskPropertiesWriter,
+    'updateOrInsertPropertiesDrawer' | 'removePropertiesDrawer'
+  >;
   read: () => string;
   write: (text: string) => void;
 }
@@ -46,7 +52,7 @@ function createDrawerHarness(initial: string): DrawerHarness {
     createTestKeywordManager(createBaseSettings()),
   );
   return {
-    writer,
+    writer: writer as unknown as DrawerHarness['writer'],
     read: () => fileText,
     write: (text: string) => {
       fileText = text;
