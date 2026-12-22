@@ -2312,4 +2312,302 @@ describe('blocker context-menu visibility', () => {
 
     expect(findBlockerRow()).toBeUndefined();
   });
+
+  const deferred = <T>() => {
+    let resolve!: (value: T) => void;
+    let reject!: (reason?: unknown) => void;
+    const promise = new Promise<T>((res, rej) => {
+      resolve = res;
+      reject = rej;
+    });
+    return { promise, resolve, reject };
+  };
+
+  const flush = async (): Promise<void> => {
+    for (let i = 0; i < 25; i++) await Promise.resolve();
+  };
+
+  const findRow = (
+    label: string,
+    root: ParentNode = activeDocument,
+  ): HTMLElement | undefined =>
+    Array.from(
+      root.querySelectorAll<HTMLElement>('.todoseq-context-menu-row'),
+    ).find(
+      (row) =>
+        row.querySelector('.todoseq-context-menu-row-label')?.textContent ===
+        label,
+    );
+
+  const makeMenu = (
+    options: {
+      blockedKey?: string;
+      extraTasks?: Task[];
+      destination?: { path: string } | null;
+    } = {},
+  ): { menu: TaskContextMenu; callbacks: Record<string, jest.Mock> } => {
+    const app: any = new App();
+    app.metadataCache = {
+      getFirstLinkpathDest: jest
+        .fn()
+        .mockReturnValue(options.destination ?? null),
+    };
+    const callbacks = {
+      onGoToTask: jest.fn(),
+      onCopyTask: jest.fn(),
+      onCopyTaskToToday: jest.fn(),
+      onMoveTaskToToday: jest.fn(),
+      onMigrateTaskToToday: jest.fn(),
+      onPriorityChange: jest.fn(),
+      onScheduledDateChange: jest.fn(),
+      onDeadlineDateChange: jest.fn(),
+      onCompleteAnyway: jest.fn(),
+    };
+    const menu = new TaskContextMenu(
+      callbacks,
+      {
+        weekStartsOn: 'Monday',
+        taskWriter: {} as TaskWriter,
+        taskUpdateCoordinator: {
+          updateTaskDependency: jest.fn(),
+        } as never,
+        dependencyManager: {
+          isBlocked: jest.fn((key: string) => key === options.blockedKey),
+        } as never,
+        enforceBlockedTasks: true,
+      },
+      app,
+      { getTasks: () => [...(options.extraTasks ?? [])] } as never,
+    );
+    openMenus.push(menu);
+    return { menu, callbacks };
+  };
+
+  const menuTask = (text: string, line: number): Task =>
+    createBaseTask({
+      path: 'notes/source.md',
+      line,
+      text,
+      rawText: `TODO ${text}`,
+    });
+
+  it.each(['newest settles first', 'oldest settles first'])(
+    'binds the surviving menu to the latest task (%s)',
+    async (order) => {
+      const taskA = menuTask('Task A', 0);
+      const taskB = menuTask('Task B', 1);
+      const dependency = createBaseTask({
+        path: 'notes/dep.md',
+        line: 0,
+        id: 'dep-1',
+      });
+      const readA = deferred<string>();
+      const readB = deferred<string>();
+      const readText = jest
+        .fn()
+        .mockReturnValueOnce(readA.promise)
+        .mockReturnValueOnce(readB.promise);
+      setClipboard({ readText });
+      const { menu, callbacks } = makeMenu({
+        blockedKey: 'notes/source.md:0',
+        extraTasks: [taskA, taskB, dependency],
+      });
+
+      const showA = menu.show(taskA, { x: 10, y: 10 });
+      await flush();
+      expect(readText).toHaveBeenCalledTimes(1);
+      const showB = menu.show(taskB, { x: 20, y: 20 });
+      await flush();
+      expect(readText).toHaveBeenCalledTimes(2);
+
+      if (order === 'newest settles first') {
+        readB.resolve('');
+        await flush();
+        readA.resolve('dep-1');
+        await flush();
+      } else {
+        readA.resolve('dep-1');
+        await flush();
+        readB.resolve('');
+        await flush();
+      }
+      await Promise.all([showA, showB]);
+
+      const containers = activeDocument.querySelectorAll(
+        '.todoseq-task-context-menu',
+      );
+      expect(containers).toHaveLength(1);
+      // A-only rows: its blocker reference and its blocked escape hatch.
+      expect(findRow('Add copied link as blocker')).toBeUndefined();
+      expect(findRow('Complete anyway')).toBeUndefined();
+      expect(
+        activeDocument.querySelectorAll('.todoseq-context-menu-row'),
+      ).toHaveLength(
+        containers[0].querySelectorAll('.todoseq-context-menu-row').length,
+      );
+
+      findRow('Copy')!.click();
+      expect(callbacks.onCopyTask).toHaveBeenCalledTimes(1);
+      expect(callbacks.onCopyTask).toHaveBeenCalledWith(taskB);
+    },
+  );
+
+  it.each(['hide', 'cleanup'] as const)(
+    'drops a pending open when %s runs during the clipboard read',
+    async (method) => {
+      const taskA = menuTask('Task A', 0);
+      const readA = deferred<string>();
+      const readText = jest.fn().mockReturnValueOnce(readA.promise);
+      setClipboard({ readText });
+      const { menu } = makeMenu({ extraTasks: [taskA] });
+
+      const showA = menu.show(taskA, { x: 10, y: 10 });
+      await flush();
+      expect(readText).toHaveBeenCalledTimes(1);
+
+      if (method === 'hide') menu.hide();
+      else menu.cleanup();
+      readA.resolve('dep-1');
+      await flush();
+      await showA;
+
+      expect(menu.isVisible()).toBe(false);
+      expect(
+        activeDocument.querySelectorAll('.todoseq-task-context-menu'),
+      ).toHaveLength(0);
+      expect(activeDocument.querySelectorAll('.todoseq-backdrop')).toHaveLength(
+        0,
+      );
+    },
+  );
+
+  it('keeps only the latest menu when daily-note detection settles out of order', async () => {
+    const taskA = menuTask('Task A', 0);
+    const taskB = menuTask('Task B', 1);
+    const dailyA = deferred<boolean>();
+    const dailyB = deferred<boolean>();
+    (isDailyNotesPluginEnabled as jest.Mock)
+      .mockReturnValueOnce(dailyA.promise)
+      .mockReturnValueOnce(dailyB.promise);
+    setClipboard({ readText: jest.fn().mockResolvedValue('') });
+    const { menu, callbacks } = makeMenu({ extraTasks: [taskA, taskB] });
+
+    const showA = menu.show(taskA, { x: 10, y: 10 });
+    await flush();
+    const showB = menu.show(taskB, { x: 20, y: 20 });
+    await flush();
+
+    dailyB.resolve(true);
+    await flush();
+    dailyA.resolve(true);
+    await flush();
+    await Promise.all([showA, showB]);
+
+    expect(
+      activeDocument.querySelectorAll('.todoseq-task-context-menu'),
+    ).toHaveLength(1);
+    const goToRows = Array.from(
+      activeDocument.querySelectorAll<HTMLElement>('.todoseq-context-menu-row'),
+    ).filter(
+      (row) =>
+        row.querySelector('.todoseq-context-menu-row-label')?.textContent ===
+        'Go to task',
+    );
+    expect(goToRows).toHaveLength(1);
+    goToRows[0].click();
+    expect(callbacks.onGoToTask).toHaveBeenCalledWith(taskB);
+  });
+
+  it('ignores a clipboard denial from a superseded open', async () => {
+    const taskA = menuTask('Task A', 0);
+    const taskB = menuTask('Task B', 1);
+    const readA = deferred<string>();
+    const readB = deferred<string>();
+    setClipboard({
+      readText: jest
+        .fn()
+        .mockReturnValueOnce(readA.promise)
+        .mockReturnValueOnce(readB.promise),
+    });
+    const { menu } = makeMenu({ extraTasks: [taskA, taskB] });
+
+    const showA = menu.show(taskA, { x: 10, y: 10 });
+    await flush();
+    const showB = menu.show(taskB, { x: 20, y: 20 });
+    await flush();
+
+    readA.reject(new Error('denied'));
+    await flush();
+    readB.resolve('');
+    await flush();
+    await Promise.all([showA, showB]);
+
+    expect(
+      activeDocument.querySelectorAll('.todoseq-task-context-menu'),
+    ).toHaveLength(1);
+    expect(menu.isVisible()).toBe(true);
+  });
+
+  it('reopening the same task leaves one menu, one backdrop and one key listener', async () => {
+    mockIsPhoneDevice = true;
+    try {
+      const taskA = menuTask('Task A', 0);
+      const first = deferred<string>();
+      const second = deferred<string>();
+      setClipboard({
+        readText: jest
+          .fn()
+          .mockReturnValueOnce(first.promise)
+          .mockReturnValueOnce(second.promise),
+      });
+      const add = jest.spyOn(activeDocument, 'addEventListener');
+      const remove = jest.spyOn(activeDocument, 'removeEventListener');
+      const { menu } = makeMenu({ extraTasks: [taskA] });
+
+      const show1 = menu.show(taskA, { x: 10, y: 10 });
+      await flush();
+      const show2 = menu.show(taskA, { x: 20, y: 20 });
+      await flush();
+      second.resolve('');
+      await flush();
+      first.resolve('');
+      await flush();
+      await Promise.all([show1, show2]);
+
+      expect(
+        activeDocument.querySelectorAll('.todoseq-task-context-menu'),
+      ).toHaveLength(1);
+      expect(activeDocument.querySelectorAll('.todoseq-backdrop')).toHaveLength(
+        1,
+      );
+      const keydownAdds = add.mock.calls.filter(
+        ([type]) => type === 'keydown',
+      ).length;
+      const keydownRemoves = remove.mock.calls.filter(
+        ([type]) => type === 'keydown',
+      ).length;
+      expect(keydownAdds - keydownRemoves).toBe(1);
+
+      activeDocument.dispatchEvent(
+        new KeyboardEvent('keydown', { key: 'ArrowDown' }),
+      );
+      const container = activeDocument.querySelector(
+        '.todoseq-task-context-menu',
+      );
+      expect(container?.querySelector('.is-focused')).not.toBeNull();
+
+      menu.hide();
+      expect(
+        activeDocument.querySelectorAll('.todoseq-task-context-menu'),
+      ).toHaveLength(0);
+      expect(activeDocument.querySelectorAll('.todoseq-backdrop')).toHaveLength(
+        0,
+      );
+      expect(
+        remove.mock.calls.filter(([type]) => type === 'keydown').length,
+      ).toBe(keydownAdds);
+    } finally {
+      mockIsPhoneDevice = false;
+    }
+  });
 });
