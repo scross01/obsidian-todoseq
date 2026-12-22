@@ -1458,9 +1458,11 @@ describe('TodoTrackerSettingTab', () => {
         ) => void;
         onChange(120);
         expect(settings.taskArchive.criterionDays).toBe(120);
-        expect(pluginMock.saveSettings).toHaveBeenCalled();
+        expect(pluginMock.saveSettings).toHaveBeenCalledTimes(1);
         onChange(0);
         expect(settings.taskArchive.criterionDays).toBe(120);
+        // Out-of-range values are ignored, not persisted.
+        expect(pluginMock.saveSettings).toHaveBeenCalledTimes(1);
       });
     });
   });
