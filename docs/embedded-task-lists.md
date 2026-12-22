@@ -363,7 +363,7 @@ Clicking the header rotates the chevron and reveals the list:
 
 ### Warning Period Overrides
 
-The warning period parameters override the global [warning period settings](settings.md#warning-periods) for one embedded list, so different views can use different visibility rules.
+The warning period parameters override the global [warning periods](settings.md#warning-periods) for one embedded list, so different views can use different visibility rules.
 
 ````txt
 ```todoseq
@@ -384,7 +384,7 @@ skip-deadline-warning-if-scheduled: false
 ```
 ````
 
-> **Note:** When not specified, these parameters fall back to the global settings. See [Warning Period Settings](settings.md#warning-periods) for details on how these settings interact.
+> **Note:** When not specified, these parameters fall back to the global settings. See [Warning periods](settings.md#warning-periods) for details on how these settings interact.
 
 ### Combined Parameters
 

@@ -480,6 +480,12 @@ describe('PluginLifecycleManager', () => {
       for (const [id, aliases] of Object.entries(expected)) {
         expect(aliasesById.get(id)).toEqual(aliases);
       }
+
+      expect(aliasesById.size).toBe(Object.keys(expected).length);
+      for (const aliases of aliasesById.values()) {
+        expect(aliases).toBeDefined();
+        expect(aliases).toEqual(aliases!.map((alias) => alias.toLowerCase()));
+      }
     });
 
     it('names the blocked-completion override Complete anyway (plan 138)', async () => {
@@ -527,6 +533,41 @@ describe('PluginLifecycleManager', () => {
           ),
         ).toBe(false);
       }
+    });
+
+    it('keeps the coordinator requirement for the blocker identity command', async () => {
+      await lifecycleManager.onload();
+      const calls = (pluginMock.addCommand as jest.Mock).mock.calls;
+      const command = calls.find(
+        (call) =>
+          (call[0] as { id: string }).id === 'add-copied-link-as-blocker',
+      )?.[0] as {
+        editorCheckCallback: (
+          checking: boolean,
+          editor: { getCursor: () => { line: number } },
+          ctx: unknown,
+        ) => boolean;
+      };
+
+      (
+        pluginMock.taskStateManager as {
+          findTaskByPathAndLine: jest.Mock;
+        }
+      ).findTaskByPathAndLine.mockReturnValue({ path: 'note.md', line: 0 });
+      (pluginMock as { taskEditor: unknown }).taskEditor = {};
+
+      const editor = { getCursor: () => ({ line: 0 }) };
+      const view = new (MarkdownView as unknown as new () => object)();
+
+      // Without the coordinator the command must not run...
+      (pluginMock as { taskUpdateCoordinator: unknown }).taskUpdateCoordinator =
+        null;
+      expect(command.editorCheckCallback(true, editor, view)).toBe(false);
+
+      // ...and it must run once the coordinator exists.
+      (pluginMock as { taskUpdateCoordinator: unknown }).taskUpdateCoordinator =
+        {};
+      expect(command.editorCheckCallback(true, editor, view)).toBe(true);
     });
 
     it('should add settings tab', async () => {

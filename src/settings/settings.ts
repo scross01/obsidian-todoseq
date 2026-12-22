@@ -990,7 +990,7 @@ export class TodoTrackerSettingTab extends PluginSettingTab {
         return {
           name: `${source} \u2192`,
           desc: targetInvalid
-            ? `Target "${target}" is not a valid archived keyword. Add it under Archived keywords (General) or pick another.`
+            ? `Target "${target}" is not a valid archived keyword. Add it under Archived keywords or pick another.`
             : `Archive ${source} tasks as ${target}.`,
           render: (setting: Setting) => {
             // Mobile layout hook: Obsidian's phone rules only stack setting
@@ -1037,7 +1037,7 @@ export class TodoTrackerSettingTab extends PluginSettingTab {
                     const nowInvalid = !archivedKeywords.includes(value);
                     setting.setDesc(
                       nowInvalid
-                        ? `Target "${value}" is not a valid archived keyword. Add it under Archived keywords (General) or pick another.`
+                        ? `Target "${value}" is not a valid archived keyword. Add it under Archived keywords or pick another.`
                         : `Archive ${source} tasks as ${value}.`,
                     );
                   }),

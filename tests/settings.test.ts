@@ -976,13 +976,17 @@ describe('TodoTrackerSettingTab', () => {
         ['Deadline advance notice (days)', 'defaultDeadlineWarningPeriod'],
         ['Scheduled delay (days)', 'defaultScheduledWarningPeriod'],
       ] as const) {
-        expect(controlOf(findSetting(defs, name))).toMatchObject({
+        const control = controlOf(findSetting(defs, name));
+        expect(control).toMatchObject({
           type: 'stepper',
           key,
           min: 0,
           max: 30,
           step: 1,
         });
+        // The stepper clamps, so the number control's range-warning hook
+        // must not be carried over.
+        expect(control?.validate).toBeUndefined();
       }
     });
 
@@ -1022,6 +1026,22 @@ describe('TodoTrackerSettingTab', () => {
           { aliases?: string[] } | undefined;
         expect(def?.aliases).toEqual(aliases);
       }
+
+      // No other row may carry aliases, and every alias is lowercase.
+      const withAliases: string[] = [];
+      const walk = (items: SettingDefinitionItem[]) => {
+        for (const item of items) {
+          if ('name' in item && 'aliases' in item && item.aliases) {
+            withAliases.push(item.name);
+            expect(item.aliases).toEqual(
+              item.aliases.map((alias) => alias.toLowerCase()),
+            );
+          }
+          if ('items' in item && Array.isArray(item.items)) walk(item.items);
+        }
+      };
+      walk(defs);
+      expect(withAliases.sort()).toEqual(Object.keys(expected).sort());
     });
 
     it('setControlValue writes the value, persists, and refreshes task list views', async () => {
@@ -1418,13 +1438,29 @@ describe('TodoTrackerSettingTab', () => {
             lastStepper: {
               setLimits: jest.Mock;
               setValue: jest.Mock;
+              onChange: jest.Mock;
             } | null;
           }
         ).lastStepper;
 
         expect(setting.settingEl.querySelector('.stepper')).not.toBeNull();
+        // The stepper replaces the text input; rendering both would be a bug.
+        expect(setting.settingEl.querySelector('input')).toBeNull();
         expect(stepper?.setLimits).toHaveBeenCalledWith(1, 3650, 1);
         expect(stepper?.setValue).toHaveBeenCalledWith(90);
+
+        // Valid stepper values persist; out-of-range values are ignored.
+        const settings = pluginMock.settings as unknown as {
+          taskArchive: { criterionDays: number };
+        };
+        const onChange = stepper?.onChange.mock.calls[0][0] as (
+          value: number,
+        ) => void;
+        onChange(120);
+        expect(settings.taskArchive.criterionDays).toBe(120);
+        expect(pluginMock.saveSettings).toHaveBeenCalled();
+        onChange(0);
+        expect(settings.taskArchive.criterionDays).toBe(120);
       });
     });
   });
