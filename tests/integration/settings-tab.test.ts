@@ -192,7 +192,7 @@ test.describe('Settings tab', () => {
     await expect(upcomingItem).toHaveClass(/is-invalid/);
   });
 
-  test('upcoming period stepper clamps to its limits', async () => {
+  test('upcoming period stepper clamps to its minimum', async () => {
     const settingsPage = await openSettings(page);
     await navigateToPluginTab(settingsPage, 'TODOseq');
 
@@ -210,9 +210,20 @@ test.describe('Settings tab', () => {
     const initial = Number((await value.textContent())?.trim());
     expect(initial).toBeGreaterThan(0);
 
-    await stepper.locator('.mod-decrement').click();
-    await expect(value).toHaveText(String(initial - 1));
-    await stepper.locator('.mod-increment').click();
+    const decrement = stepper.locator('.mod-decrement');
+    for (let i = 0; i < initial && !(await decrement.isDisabled()); i += 1) {
+      await decrement.click();
+    }
+
+    // The control clamps at the configured minimum instead of warning.
+    await expect(value).toHaveText('0');
+    await expect(decrement).toBeDisabled();
+
+    // Leave the shared instance at its starting value.
+    const increment = stepper.locator('.mod-increment');
+    for (let i = 0; i < initial; i += 1) {
+      await increment.click();
+    }
     await expect(value).toHaveText(String(initial));
   });
 });

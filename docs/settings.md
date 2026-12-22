@@ -435,25 +435,6 @@ Within each group, keywords are sorted by effective definition order in settings
 
 **Description**: Configure how task states transition when clicked or cycled. This section allows you to define custom state sequences for your workflow.
 
-### Default States
-
-Default states are used when no explicit transition is defined for a keyword. Each category has its own default:
-
-- **Default inactive state**: The default state for inactive tasks when no explicit transition is defined
-  - **Default**: `TODO`
-  - **Purpose**: Provides a fallback for inactive keywords without explicit transitions
-  - **Validation**: If the default state is removed from keywords, it automatically recovers to the built-in default (`TODO`)
-
-- **Default active state**: The default state for active tasks when no explicit transition is defined
-  - **Default**: `DOING`
-  - **Purpose**: Provides a fallback for active keywords without explicit transitions
-  - **Validation**: If the default state is removed from keywords, it automatically recovers to the built-in default (`DOING`)
-
-- **Default completed state**: The default state for completed tasks when no explicit transition is defined
-  - **Default**: `DONE`
-  - **Purpose**: Provides a fallback for completed keywords without explicit transitions
-  - **Validation**: If the default state is removed from keywords, it automatically recovers to the built-in default (`DONE`)
-
 ### Transition Declarations
 
 Transition declarations define how states transition when clicked. Each line represents one or more transitions.
@@ -514,6 +495,25 @@ IDEA -> BACKLOG
 (REVIEW | TESTING) -> DONE
 ```
 
+### Default States
+
+Default states are used when no explicit transition is defined for a keyword. Each category has its own default:
+
+- **Default inactive state**: The default state for inactive tasks when no explicit transition is defined
+  - **Default**: `TODO`
+  - **Purpose**: Provides a fallback for inactive keywords without explicit transitions
+  - **Validation**: If the default state is removed from keywords, it automatically recovers to the built-in default (`TODO`)
+
+- **Default active state**: The default state for active tasks when no explicit transition is defined
+  - **Default**: `DOING`
+  - **Purpose**: Provides a fallback for active keywords without explicit transitions
+  - **Validation**: If the default state is removed from keywords, it automatically recovers to the built-in default (`DOING`)
+
+- **Default completed state**: The default state for completed tasks when no explicit transition is defined
+  - **Default**: `DONE`
+  - **Purpose**: Provides a fallback for completed keywords without explicit transitions
+  - **Validation**: If the default state is removed from keywords, it automatically recovers to the built-in default (`DONE`)
+
 ### Validation and Error Handling
 
 The settings include real-time validation:
@@ -571,7 +571,7 @@ Common use cases for terminal states:
 
 #### Started Date Records
 
-**Setting**: "STARTED date records" (dropdown, only applies while "Track started date" is enabled)
+**Setting**: "Started date records" (dropdown, only applies while "Track started date" is enabled)
 
 **Options:**
 
